@@ -319,6 +319,52 @@ class DPDLookupStrategy(LookupStrategy):
         return False
 
 
+class SpellingCorrectionStrategy(LookupStrategy):
+    """Follow DPD's spelling-mistake table to the corrected form.
+
+    DPD keeps known misspellings out of its headwords and records the correct
+    form in the lookup table's `spelling` column (abhinivejjetvā ->
+    abhinivajjetvā, sūdāni -> sūdā hi). The corrected form is resolved with the
+    full pipeline; a multi-word correction becomes a sandhi split.
+    """
+
+    stat_key = "spelling_corrections"
+
+    def try_lookup(self, word: str, token: TokenInfo, ctx: 'Lemmatizer') -> bool:
+        row = ctx._lookup_dpd(word)
+        if not row or not row['spelling']:
+            return False
+        try:
+            corrections = json.loads(row['spelling'])
+        except (json.JSONDecodeError, TypeError):
+            return False
+        for correction in corrections:
+            parts = correction.split()
+            if not parts or word in parts:
+                continue
+            resolved = [ctx.lookup_word(part) for part in parts]
+            if not all(t.lemma or t.sandhi for t in resolved):
+                continue
+            if len(parts) == 1:
+                fixed = resolved[0]
+                token.lemma, token.pos, token.root = fixed.lemma, fixed.pos, fixed.root
+                token.sandhi, token.components = fixed.sandhi, fixed.components
+            else:
+                token.sandhi, token.components = [], []
+                for part, t in zip(parts, resolved):
+                    if t.sandhi:
+                        token.sandhi += t.sandhi
+                        token.components += t.components
+                    else:
+                        token.sandhi.append(part)
+                        comp = {'lemma': t.lemma, 'pos': t.pos}
+                        if t.root:
+                            comp['root'] = t.root
+                        token.components.append(comp)
+            return True
+        return False
+
+
 class ShortPronounStrategy(LookupStrategy):
     """Handle short pronoun variants (m, man, tan, etc.)."""
 
@@ -775,6 +821,7 @@ class EnhancedCompoundSplitStrategy(LookupStrategy):
 # Default strategy pipeline - order matters!
 DEFAULT_STRATEGIES: list[LookupStrategy] = [
     DPDLookupStrategy(),
+    SpellingCorrectionStrategy(),
     ShortPronounStrategy(),
     SandhiNcaStrategy(),
     ParticleSplitStrategy(),
@@ -793,6 +840,7 @@ DEFAULT_STRATEGIES: list[LookupStrategy] = [
 # Enhanced strategy pipeline with sandhi-aware splitting
 ENHANCED_STRATEGIES: list[LookupStrategy] = [
     DPDLookupStrategy(),
+    SpellingCorrectionStrategy(),
     ShortPronounStrategy(),
     SandhiNcaStrategy(),
     ParticleSplitStrategy(),
@@ -828,6 +876,9 @@ class Lemmatizer:
         # instance) cannot serve a result computed under the other pipeline.
         self._cache_pipeline = self._active_strategies
         self.sandhi_engine = SandhiRuleEngine(sandhi_rules_path)
+        row = self.conn.execute(
+            "SELECT value FROM db_info WHERE key = 'dpd_release_version'").fetchone()
+        self.dpd_version = row['value'] if row else None
         self.stats = {
             "total_words": 0,
             "unique_words": set(),
@@ -852,6 +903,7 @@ class Lemmatizer:
             "sandhi_nca": 0,
             "english_words": 0,
             "custom_lemmas": 0,
+            "spelling_corrections": 0,
         }
 
         # Load DPPN proper names
@@ -1081,9 +1133,11 @@ class Lemmatizer:
         """Check if a word exists in the DPD lookup table (cached)."""
         if word in self._valid_word_cache:
             return self._valid_word_cache[word]
-        cursor = self.conn.execute(
-            "SELECT 1 FROM lookup WHERE lookup_key = ? LIMIT 1", (word,))
-        result = cursor.fetchone() is not None
+        # Only rows that analyse the word count. DPD's lookup table also holds
+        # rows for bare roots, variant readings and misspellings (patikuṭ), which
+        # would otherwise license spurious compound splits.
+        row = self._lookup_dpd(word)
+        result = bool(row and self._has_useful_data(row))
         self._valid_word_cache[word] = result
         return result
 
@@ -1218,7 +1272,8 @@ class Lemmatizer:
     def _lookup_dpd(self, word: str) -> Optional[sqlite3.Row]:
         """Look up a word in the DPD lookup table."""
         cursor = self.conn.execute("""
-            SELECT headwords, deconstructor FROM lookup WHERE lookup_key = ?
+            SELECT headwords, deconstructor, spelling, variant
+            FROM lookup WHERE lookup_key = ?
         """, (word,))
         return cursor.fetchone()
 
@@ -1271,6 +1326,24 @@ class Lemmatizer:
         except (json.JSONDecodeError, TypeError):
             pass
         return False
+
+    def _primary_is_finite_verb(self, word: str) -> bool:
+        """True if DPD's FIRST headword for `word` is a finite verb.
+
+        Stricter than _is_finite_verb for the -nti test: DPD keeps adding rare
+        verbs whose forms are homographs of common quotatives (v0.4 added
+        dukkhati, making dukkhanti a 3pl verb as well as dukkhaṃ + iti). The
+        verb reading wins only where DPD ranks it first (santi, bhavissanti).
+        """
+        row = self._lookup_dpd(word)
+        if not row or not row['headwords']:
+            return False
+        try:
+            ids = json.loads(row['headwords'])
+        except (json.JSONDecodeError, TypeError):
+            return False
+        info = self._get_headword_by_id(ids[0]) if ids else None
+        return bool(info and info.get('pos') in FINITE_VERB_POS)
 
     def _is_finite_verb(self, word: str) -> bool:
         """True if any DPD headword for `word` is a finite verb (pr/aor/fut/...).
@@ -1393,6 +1466,17 @@ class Lemmatizer:
             return None
         first = [p for p in deconstructions[0].replace(' ', '').split('+') if p]
         if not (len(first) == 2 and first[-1] == 'iti'):
+            # Since DPD v0.4 the ranking can put a non-quotative pair ahead of
+            # a valid quotative (visesīti: "vise + asīti" before "visesī +
+            # iti"). A two-piece primary yields to a quotative split that
+            # reconstructs the surface; longer primaries keep DPD's choice.
+            if len(first) == 2:
+                for dec in deconstructions[1:]:
+                    parts = [p for p in dec.replace(' ', '').split('+') if p]
+                    if (len(parts) == 2 and parts[-1] == 'iti'
+                            and word in self._iti_surface_forms(parts[0])
+                            and not self._is_finite_verb(word)):
+                        return parts
             return first or None
         candidates = []
         for dec in deconstructions:
@@ -1408,7 +1492,7 @@ class Lemmatizer:
         # so also test that shortened form for finite-verb status.
         if word.endswith(('nti', 'ntī')):
             short = word[:-1] + 'i' if word.endswith('ntī') else word
-            if self._is_finite_verb(word) or self._is_finite_verb(short):
+            if self._primary_is_finite_verb(word) or self._primary_is_finite_verb(short):
                 return None
         return candidates[0]
 
@@ -1441,7 +1525,8 @@ class Lemmatizer:
 
             result = {"lemma": lemma, "pos": row['pos']}
             if row['root_key']:
-                result["root"] = f"√{row['root_key']}"
+                # DPD root keys already carry the sign ("√vajj"); don't double it.
+                result["root"] = f"√{row['root_key'].lstrip('√')}"
             return result
         return None
 
@@ -1477,6 +1562,7 @@ class Lemmatizer:
         words_not_found = 0
         lemma_counts = Counter()
         unknown_words = Counter()
+        known_variants = 0  # unresolved, but recorded by DPD as a variant reading
         for word in unique:
             token = self.cache.get(word)
             if token and (token.lemma or token.sandhi):
@@ -1486,9 +1572,13 @@ class Lemmatizer:
             else:
                 words_not_found += 1
                 unknown_words[word] += 1
+                row = self._lookup_dpd(word)
+                if row and row['variant']:
+                    known_variants += 1
 
         num_unique = len(unique)
         result = {
+            "dpd_version": self.dpd_version,
             "total_words": self.stats["total_words"],
             "unique_words": num_unique,
             "words_found": words_found,
@@ -1511,6 +1601,8 @@ class Lemmatizer:
             "short_pronouns": self.stats["short_pronouns"],
             "sandhi_nca": self.stats["sandhi_nca"],
             "custom_lemmas": self.stats["custom_lemmas"],
+            "spelling_corrections": self.stats["spelling_corrections"],
+            "unknown_dpd_variant_readings": known_variants,
             "english_words": self.stats["english_words"],
             "coverage": f"{words_found / max(1, num_unique) * 100:.1f}%",
             "top_lemmas": lemma_counts.most_common(100),
@@ -1602,6 +1694,7 @@ def main() -> None:
     print("=" * 60)
 
     with Lemmatizer() as lemmatizer:
+        print(f"DPD release: {lemmatizer.dpd_version}")
         lemmatizer._active_strategies = strategies
         for collection in args.collections:
             print(f"\nProcessing {collection.upper()}...")
@@ -1639,6 +1732,8 @@ def main() -> None:
         print(f"Short pronouns:      {stats['short_pronouns']:,}")
         print(f"Sandhi -ñcā:         {stats['sandhi_nca']:,}")
         print(f"Custom lemmas:       {stats['custom_lemmas']:,}")
+        print(f"Spelling corrected:  {stats['spelling_corrections']:,}")
+        print(f"Unknown, DPD variant:{stats['unknown_dpd_variant_readings']:,}")
         print(f"Coverage:            {stats['coverage']}")
         print(f"\nOutput saved to: {LEMMATIZED_DIR}")
 
