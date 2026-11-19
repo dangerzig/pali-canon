@@ -579,6 +579,28 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
     return data
 
 
+def _load_sc_canonical(collection: str, sc_name) -> dict | None:
+    """SC (Mahāsaṅgīti) text from data/canonical/<coll>/ with its segments, for
+    texts the loaders otherwise read from sc-parsed (Vinaya, Abhidhamma). The
+    segments give SuttaCentral locators and let headings be excluded.
+    sc_name: a file stem, a list of stems, or a stem prefix (yamaka -> yamaka1, yamaka2)."""
+    base = DATA_DIR / "canonical" / collection
+    names = [sc_name] if isinstance(sc_name, str) else list(sc_name or [])
+    files = []
+    for nm in names:
+        f = base / f"{nm}.json"
+        if f.exists():
+            files.append(f)
+        else:
+            files.extend(sorted(x for x in base.glob(f"{nm}*.json") if not x.name.startswith("_")))
+    segs = []
+    for f in files:
+        segs.extend(json.loads(f.read_text()).get("segments", []))
+    if not segs:
+        return None
+    return {"segments": segs, "text": clean_sc_segments(segs)}
+
+
 def load_text_data_vinaya(name: str, gretil_name: str, vri_codes: list,
                          sc_name: str = None, bjt_name: str = None,
                          thai_name: str = None) -> dict:
@@ -618,8 +640,11 @@ def load_text_data_vinaya(name: str, gretil_name: str, vri_codes: list,
                 'raw_text': raw_text,
             }
 
-    # SC
-    if sc_name:
+    # SC: canonical segments if available, else the sc-parsed text
+    sc_canon = _load_sc_canonical("vinaya", sc_name) if sc_name else None
+    if sc_canon:
+        data['sc'] = sc_canon
+    elif sc_name:
         sc_file = sc_dir / f"{sc_name}.json"
         if sc_file.exists():
             sc = json.loads(sc_file.read_text())
@@ -711,8 +736,11 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
                 'raw_text': raw_text,
             }
 
-    # SC (may be single file or multi-file via glob)
-    if sc_name:
+    # SC: canonical segments if available, else sc-parsed (single file or multi-file via glob)
+    sc_canon = _load_sc_canonical("abhidhamma", sc_name) if sc_name else None
+    if sc_canon:
+        data['sc'] = sc_canon
+    elif sc_name:
         sc_names = [sc_name] if isinstance(sc_name, str) else sc_name
         sc_file = sc_dir / f"{sc_names[0]}.json"
         if len(sc_names) == 1 and sc_file.exists():
