@@ -130,7 +130,11 @@ def transliterate_thai_to_roman(text):
     while i < n:
         ch = text[i]
 
-        # Pre-positioned vowel (เ, โ): appears before consonant in Thai
+        # Pre-positioned vowel (เ, โ): written before the whole syllable onset
+        # in Thai script, but pronounced (and romanized) after it. When the
+        # onset is a consonant cluster, the cluster is written C1 + phinthu
+        # + C2 (+ phinthu + C3 ...), and the vowel follows the LAST consonant:
+        #   เทฺว = d-v-e -> "dve" (not "deva"), ตุเมฺห = tu-m-h-e -> "tumhe".
         if ch in VOWEL_SIGNS_BEFORE:
             vowel = VOWEL_SIGNS_BEFORE[ch]
             i += 1
@@ -141,21 +145,24 @@ def transliterate_thai_to_roman(text):
                     # เอ = e, โอ = o (just the vowel)
                     result.append(vowel)
                     i += 1
-                elif cons_char in THAI_CONSONANTS:
-                    cons = THAI_CONSONANTS[cons_char]
-                    i += 1
-                    # Check for phinthu after this consonant (consonant cluster)
-                    # e.g., เกฺ would be unusual but handle it
-                    if i < n and text[i] == PHINTHU:
-                        result.append(cons)
-                        i += 1
-                        # The vowel applies to the next consonant
-                        # Push vowel back for later
-                        result.append(vowel)
-                    else:
-                        result.append(cons + vowel)
                 else:
-                    result.append(vowel)
+                    onset = THAI_CONSONANTS[cons_char]
+                    i += 1
+                    # Consume the rest of the cluster: each phinthu means the
+                    # preceding consonant has no vowel and another follows.
+                    while (i + 1 < n and text[i] == PHINTHU
+                           and text[i + 1] in THAI_CONSONANTS):
+                        onset += THAI_CONSONANTS[text[i + 1]]
+                        i += 2
+                    if i < n and text[i] == PHINTHU:
+                        # Stray final phinthu (no following consonant):
+                        # drop it; the vowel still follows the onset.
+                        i += 1
+                    result.append(onset + vowel)
+                    # Niggahīta after a pre-posed vowel (rare: e.g. "teṃ")
+                    if i < n and text[i] == NIKKHAHIT:
+                        result.append('ṃ')
+                        i += 1
             else:
                 result.append(vowel)
             continue
