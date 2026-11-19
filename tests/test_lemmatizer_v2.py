@@ -292,6 +292,30 @@ class TestOverrides:
     def test_pe_is_peyyala(self, v2):
         assert v2.lookup_word("pe").lemma == "peyyāla"
 
+    def test_pe_is_flagged_editorial(self, v2):
+        t = v2.lookup_word("pe")
+        assert t.editorial == "peyyala" and t.to_dict()["editorial"] == "peyyala"
+        assert v2.lookup_word("dhammo").editorial is None
+
+    def test_particle_split_ti_is_iti(self, v2):
+        from lemmatize_canon import SANDHI_PARTICLES
+        assert SANDHI_PARTICLES["ti"]["lemma"] == "iti"
+        assert SANDHI_PARTICLES["tī"]["lemma"] == "iti"
+
+    def test_sato_is_sata_with_santa_alternative(self, v2):
+        t = v2.lookup_word("sato")
+        assert (t.lemma, t.pos) == ("sata", "pp")
+        assert "santa" in (t.lemma_alternatives or [])
+
+    def test_chandas_merged_into_chanda(self, v2):
+        for w in ("chando", "chandaṃ"):
+            assert v2.lookup_word(w).lemma == "chanda"
+        ids = v2_ids(v2, "chando")
+        assert "chandas" not in {r.lemma for r in v2._readings(ids, True, "chando")}
+
+    def test_ti_override_has_no_spurious_alternatives(self, v2):
+        assert v2.lookup_word("ti").lemma_alternatives is None
+
     def test_sati_family_and_ve(self, v2):
         for w in ("sati", "satiṃ", "satiyā"):
             assert v2.lookup_word(w).lemma == "sati"
@@ -354,3 +378,32 @@ class TestCommittedPriorTable:
         data = json.loads(PRIORS_FILE.read_text(encoding="utf-8"))
         assert data["em_rounds"] < 20000          # converged, not capped
         assert data["corpus_tokens"] > 2_800_000
+
+
+class TestEditorialExclusion:
+    def _data_dir(self, tmp_path):
+        import json
+        d = tmp_path / "lemmatized" / "dn"
+        d.mkdir(parents=True)
+        seg = {"id": "dn99:1", "pali": "x",
+               "tokens": [{"word": "dhammo", "lemma": "dhamma", "pos": "masc"},
+                          {"word": "pe", "lemma": "peyyāla", "pos": "nt", "editorial": "peyyala"}]}
+        (d / "dn99.json").write_text(json.dumps({"id": "dn99", "segments": [seg]}), encoding="utf-8")
+        return tmp_path
+
+    def test_counts_skip_editorial_by_default(self, tmp_path):
+        from pali.vocab import Vocabulary
+        v = Vocabulary(self._data_dir(tmp_path))
+        stats = v.get_vocabulary(nikaya="dn")
+        assert "peyyāla" not in stats.lemma_counts and stats.total_tokens == 1
+
+    def test_counts_can_include_editorial(self, tmp_path):
+        from pali.vocab import Vocabulary
+        v = Vocabulary(self._data_dir(tmp_path), include_editorial=True)
+        stats = v.get_vocabulary(nikaya="dn")
+        assert stats.lemma_counts.get("peyyāla") == 1 and stats.total_tokens == 2
+
+    def test_token_model_roundtrip(self):
+        d = {"id": "x", "pali": "pe",
+             "tokens": [{"word": "pe", "lemma": "peyyāla", "pos": "nt", "editorial": "peyyala"}]}
+        assert Segment.from_dict(d).tokens[0].to_dict() == d["tokens"][0]
