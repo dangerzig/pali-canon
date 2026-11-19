@@ -118,6 +118,13 @@ def _finish(scope):
     for k in ("readings_by_witness", "singular_readings", "tokens_by_witness", "dpd_by_category"):
         out[k] = {w: dict(c) for w, c in sorted(scope[k].items())}
     out["weak_pairings"] = dict(scope["weak_pairings"])
+    # Peyyāla (abbreviation against written-out text) is reported separately;
+    # variant totals exclude it.
+    out["peyyala_entries"] = out["entries_by_category"].get("peyyala", 0)
+    out["variant_entries"] = scope["entries"] - out["peyyala_entries"]
+    out["variant_readings_by_witness"] = {
+        w: sum(n for c, n in cnt.items() if c not in ("agrees_with_base", "peyyala"))
+        for w, cnt in out["readings_by_witness"].items()}
     al = {}
     for w, c in scope["alignment"].items():
         al[w] = dict(c)
@@ -186,7 +193,8 @@ def main(argv=None):
     out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     a = res["scopes"]["all"].get("ALL")
     if a:
-        print(f"{a['texts']} texts, {a['base_tokens']:,} Ee tokens, {a['entries']:,} entries")
+        print(f"{a['texts']} texts, {a['base_tokens']:,} Ee tokens, {a['entries']:,} entries "
+              f"({a['variant_entries']:,} variants + {a['peyyala_entries']:,} peyyāla)")
         print("entries by category:", a["entries_by_category"])
     print(f"suspect witness-text mappings (< {args.suspect}): {len(res['suspect_mappings'])}")
     print(f"wrote {out}")

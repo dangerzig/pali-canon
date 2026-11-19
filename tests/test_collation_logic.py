@@ -369,8 +369,27 @@ class TestCollatorGlue:
         import collate_nikaya as cn
         for raw, keys in [("saddho hoti Text as in xxxiii. xvi ante. Atha", ["saddho", "hoti", "pe", "atha"]),
                           ("ghānāy. . . . pe . . . hoti", ["ghānāy", "pe", "hoti"]),
+                          ("dhammā [Text as in xxxiii. 2.1 (xvi), ante,237] Atha", ["dhammā", "pe", "atha"]),
                           ("dhammā (as in last corresponding answer) Yassa", ["dhammā", "pe", "yassa"])]:
             assert cc.tokenize_witness(cn.clean_gretil_text(raw), "pts").keys == keys
+
+    def test_pts_word_abbreviations_and_references(self):
+        import collate_nikaya as cn
+        cases = [
+            ("kodho c. u., upanāho c. u., makkho", ["kodho", "pe", "upanāho", "pe", "makkho"]),
+            ("na so bhikkhu ā. u. dh. deseyya", ["na", "so", "bhikkhu", "pe", "deseyya"]),
+            ("ekissā āp. saṃc. sukkav. pañcāhaparivāsaṃ", ["ekissā", "pe", "pañcāhaparivāsaṃ"]),
+            ("bhāvessati a- a- maggam || pe || Kūṭam (I--IV). 1. Sāvatthi",
+             ["bhāvessati", "pe", "maggam", "pe", "kūṭam", "sāvatthi"]),
+            ("assamaṃ. // ApTha_1,1.2 // Asakkharā", ["assamaṃ", "asakkharā"]),
+            ("Kāmasuttaniddeso. Sn_IV,1.1(=766): Kāmaṃ", ["kāmasuttaniddeso", "kāmaṃ"]),
+            ("pāpaṃ (Cfr. Dhp. vv.328-30 & p.108.) saddhiṃ", ["pāpaṃ", "saddhiṃ"]),
+            ("dve? (i) Nāmañ ca. (ii) Avijjā", ["dve", "nāmañ", "ca", "avijjā"]),
+            ("I. Tena samayena", ["tena", "samayena"]),
+            ("Subhan t' eva hoti so. Atha. na ca. ahan. Tena", ["subhan", "t", "eva", "hoti", "so", "atha", "na", "ca", "ahan", "tena"]),
+        ]
+        for raw, keys in cases:
+            assert cc.tokenize_witness(cn.clean_gretil_text(raw), "pts").keys == keys, raw
 
     def test_sc_headings_excluded(self):
         import collate_nikaya as cn
@@ -480,6 +499,32 @@ class TestBoundarySlips:
         nb = {"pts": ((), ()), "sc": (("d",), ("d",))}
         res = cc.collate_tokens(toks, neighbours=nb)
         assert res["apparatus"][0]["category"] == "omission"
+
+
+class TestPeyyalaPerReading:
+    def test_abbreviation_does_not_hide_spelling(self):
+        cat, feats = cc.classify_reading(("vacīsaṃkhārā", "pe"), ("vacīsaṅkhārā", "rūpaṃ", "aniccaṃ"))
+        assert cat == "orthographic" and "peyyala" in feats
+
+    def test_abbreviation_does_not_hide_division(self):
+        cat, _ = cc.classify_reading(("catutthajjhānaṃ", "pe"), ("catutthaṃ", "jhānaṃ", "upasampajja"))
+        assert cat == "word_division"
+
+    def test_pure_abbreviation(self):
+        assert cc.classify_reading(("pe",), ("rūpaṃ", "aniccaṃ"))[0] == "peyyala"
+        assert cc.classify_reading(("eko", "pe"), ("eko", "rūpaṃ"))[0] == "peyyala"
+
+    def test_entry_category_prefers_real_variant(self):
+        res = collate(pts="eko rūpaṃ aniccaṃ vedanā aniccā dve tayo", sc="eko pe dve tayo",
+                      bjt="eko rūpaṃ aniccaṃ vedanā aniccā dvi tayo")
+        cats = [e["category"] for e in res["apparatus"]]
+        assert "lexical" in cats or "morphological" in cats
+
+    def test_addition_not_masked_when_base_does_not_abbreviate(self):
+        # Se abbreviates, Ce adds a word Ee lacks: Ce's addition is real
+        res = collate(pts="eko dve tayo cattāro", thai="eko pe cattāro", bjt="eko dve bhikkhave tayo cattāro")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if r["wits"] == ["bjt"]}
+        assert "addition" in cats
 
 
 class TestPeyyalaRuns:

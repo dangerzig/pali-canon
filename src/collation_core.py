@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.1.2"
+ALGORITHM_VERSION = "2.2.0"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -90,7 +90,7 @@ _PEYYALA_RE = re.compile(
 _TOKEN_RE = re.compile(
     rf"\x00PB(?P<pb>[^\x00]*)\x00"
     rf"|\x01(?P<pe>[^\x01]*)\x01"
-    rf"|(?P<w>[{_L}]+(?:(?:-|[{_QUOTE}]+)[{_L}]+)*)(?P<el>['’];?(?=\s|$))?")
+    rf"|(?P<lel>(?<![^\s])['’](?=[{_L}]))?(?P<w>[{_L}]+(?:(?:-|[{_QUOTE}]+)[{_L}]+)*)(?P<el>['’];?(?=\s|$))?")
 
 FLAG_ELIDED = 1      # PTS elision mark after the token (yev' assa)
 FLAG_PEYYALA = 2     # canonical abbreviation marker
@@ -183,6 +183,9 @@ def tokenize_witness(text: str, witness: str = "", offsets: bool = False) -> Tok
         if el and witness == "pts":
             f |= FLAG_ELIDED
             w = w + el[0]
+        if m.group("lel") and witness == "pts":   # initial elision: niggahīto 'si
+            f |= FLAG_ELIDED
+            w = m.group("lel") + w
         keys.append(k)
         surface.append(w)
         flags.append(f)
@@ -713,6 +716,37 @@ def _morph(x: str, y: str) -> bool:
     return p >= 3 and p * 2 >= min(len(x), len(y)) and max(tx, ty) <= 4
 
 
+def _classify_around_peyyala(base: tuple, rdg: tuple):
+    """A reading pair in which one side abbreviates (contains pe).
+
+    The abbreviation marker and the words the other side writes out in its place
+    are not a variant (category peyyala). But the words both sides have are
+    compared as usual: the abbreviation must not hide a real difference
+    (vacī-saṃkhārā pe / vacīsaṅkhārā ... is orthographic, not peyyāla). The pe
+    tokens are removed, the remaining words aligned, and paired words classified;
+    unpaired words are the written-out expansion. Returns the most significant
+    category among the paired words (feature 'peyyala'), or peyyala if none."""
+    B = tuple(t for t in base if t != PEYYALA_TOKEN)
+    R = tuple(t for t in rdg if t != PEYYALA_TOKEN)
+    if B == R or not B or not R:
+        return "peyyala", (["expansion"] if B != R else [])
+    worst, feats = None, []
+    for a0, a1, b0, b1 in align_pair(list(B), list(R)):
+        if a1 == a0 or b1 == b0:
+            continue
+        c, f = classify_reading(B[a0:a1], R[b0:b1])
+        if c is None:
+            continue
+        for x in [c] + list(f):
+            if x not in feats:
+                feats.append(x)
+        if worst is None or _RANK[c] < _RANK[worst]:
+            worst = c
+    if worst is None:
+        return "peyyala", ["expansion"]
+    return worst, feats + ["peyyala"]
+
+
 def classify_reading(base: tuple, rdg: tuple):
     """Classify a reading against the base reading (both tuples of token keys).
 
@@ -736,7 +770,7 @@ def classify_reading(base: tuple, rdg: tuple):
     if not rdg:
         return ("peyyala" if all(t == PEYYALA_TOKEN for t in base) else "omission"), []
     if PEYYALA_TOKEN in base or PEYYALA_TOKEN in rdg:
-        return "peyyala", []
+        return _classify_around_peyyala(base, rdg)
     jb, jr = "".join(base), "".join(rdg)
     if jb == jr:
         return "word_division", ["word_division"]
@@ -892,7 +926,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         varying += 1
         apparatus.append(_entry(u, keys, toks, base, witnesses, dpd, sc_segments,
                                 page_prefix))
-    _peyyala_runs(apparatus)
+    _peyyala_runs(apparatus, base)
     slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
     apparatus = [e for e in apparatus if not e.get("_slip_only")]
     apparatus = _merge_omission_runs(apparatus, base)
@@ -914,17 +948,28 @@ def _recategorize(e):
     cats = [r["category"] for r in e["readings"]
             if not r.get("base") and not r.get("boundary_slip")]
     e["categories"] = sorted(set(cats), key=lambda c: _RANK[c])
-    e["category"] = min(cats, key=lambda c: _RANK[c]) if cats else None
+    e["category"] = _primary(cats)
 
 
-def _peyyala_runs(app):
+def _primary(cats):
+    """Entry category: the most significant non-peyyāla category of its readings;
+    peyyala only if every differing reading is an abbreviation effect."""
+    real = [c for c in cats if c != "peyyala"]
+    if real:
+        return min(real, key=lambda c: _RANK[c])
+    return "peyyala" if cats else None
+
+
+def _peyyala_runs(app, base="pts"):
     """Abbreviation against written-out text is not an omission or addition.
 
     Entries that are contiguous in the base (no agreeing unit between them)
-    form a run; if any reading in the run (base included) contains the
-    abbreviation marker, its omission and addition readings are recategorized
-    as peyyala with feature 'expansion' (one witness abbreviates what another
-    writes out)."""
+    form a run. The abbreviating witnesses of a run are those with the
+    abbreviation marker in any of its readings. An omission by a witness that
+    abbreviates in the run, and an addition by any witness where the base
+    abbreviates in the run, are the two sides of one abbreviation: they are
+    recategorized as peyyala (feature 'expansion'). Other readings keep their
+    category, so an abbreviation never hides a real difference."""
     runs, cur = [], []
     for e in app:
         if cur and e["pts"][0] <= cur[-1]["pts"][1]:
@@ -936,16 +981,29 @@ def _peyyala_runs(app):
     if cur:
         runs.append(cur)
     for run in runs:
-        if not any(PEYYALA_TOKEN in r["_keys"] for e in run for r in e["readings"]):
+        abbrev = {w for e in run for r in e["readings"] if PEYYALA_TOKEN in r["_keys"]
+                  for w in r["wits"]}
+        if not abbrev:
             continue
         for e in run:
-            changed = False
+            new_readings, changed = [], False
             for r in e["readings"]:
-                if r.get("category") in ("omission", "addition"):
-                    r["features"] = [r["category"], "expansion"]
-                    r["category"] = "peyyala"
+                cat = r.get("category")
+                if cat == "omission":
+                    hit = [w for w in r["wits"] if w in abbrev]
+                elif cat == "addition":
+                    hit = list(r["wits"]) if base in abbrev else []
+                else:
+                    hit = []
+                rest = [w for w in r["wits"] if w not in hit]
+                if hit:
                     changed = True
+                    new_readings.append(dict(r, wits=hit, category="peyyala",
+                                             features=[cat, "expansion"]))
+                if rest:
+                    new_readings.append(dict(r, wits=rest) if hit else r)
             if changed:
+                e["readings"] = new_readings
                 _recategorize(e)
 
 
@@ -1087,7 +1145,7 @@ def _entry(u, keys, toks, base, witnesses, dpd, sc_segments, page_prefix):
             r["dpd"] = [dpd(k) for k in rk]
         readings.append(r)
     readings.sort(key=lambda r: (not r.get("base", False), WITNESSES.index(r["wits"][0])))
-    primary = min(cats, key=lambda c: _RANK[c]) if cats else None
+    primary = _primary(cats)
     e = {
         "pts": [g0, g1],
         "base": " ".join(toks[base].surface[g0:g1]),

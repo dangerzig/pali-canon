@@ -165,9 +165,44 @@ _STRADDLE_RE = re.compile(r"\[\.\.\. content straddling page break[^\]]*\]")
 # PTS editorial abbreviations: "(as in last corresponding answer, ...)", "(as above ...)",
 # "Text as in xxxiii. xvi ante", and spaced dots ". . ." standing for omitted repetition.
 _PTS_ABBREV_RE = re.compile(
-    r"\((?:as in|as above|Text as in|etc|repeat|read as)\b[^)]{0,300}\)"
-    r"|\bText as in\b[^\n]{0,60}?\bante\b\.?"
+    r"\((?:as|Text as in|etc|repeat|read as|and so on)\b[^)]{0,300}\)"
+    r"|\[?\bText as in\b[^\n]{0,60}?\bante\b(?:[,\s]*\d*\])?\.?"
     r"|(?:\.\s){2,}\.")
+
+# PTS editorial apparatus that is not text (removed; see clean_gretil_text):
+# GRETIL verse/text references (Sn_IV,1.1(=766):, ApTha_1,1.1, Vv_IV,7[=45].15-18,
+# Dhp_3, Bv_I.5, Ja_IV:1), cross-reference notes in parentheses ((Cfr. Dhp. vv.328-30),
+# (= vv. 6-7 above), (cf. ...)), numbered list markers ((i), (ii)), and section
+# numerals ((I--IV), I., IV.).
+_PTS_REF_RE = re.compile(
+    r"(?<![\w])[A-Z][A-Za-z]{0,7}_[^\s/|]*"
+    r"|\((?:Cfr|cf|Cf|=|see|See|vide|Comp)\b[^)]{0,300}\)"
+    r"|\((?:[ivxlc]+|\d+|[IVXLC]+(?:\s*-+\s*[IVXLC]+)?)\)"
+    r"|(?<![\w'’])[IVXLC]+\.(?=\s)")
+_L_PTS = "A-Za-zāīūṭḍṇṅñṃḷĀĪŪṬḌṆṄÑṂḶ"
+# Real Pāli words of one or two letters (never treated as abbreviations).
+SHORT_WORDS = frozenset("ca na vā pi hi te me so no ti ce sā yo tu ve mā ko va vo ye yā tā "
+                        "ma ha ta tvaṃ taṃ yaṃ kaṃ maṃ naṃ aho he re bho nu su ve".split())
+# PTS word abbreviations: "c. u." (cittassa upakkileso), "ā. u. dh.", "Y. kāma.",
+# "āp. saṃc. sukkav. pañc.": a one- or two-letter non-word, or a word ending in a
+# consonant other than ṃ (Pāli words end in a vowel or ṃ), followed by a full stop.
+_PTS_WORD_ABBREV_RE = re.compile(
+    rf"(?<![{_L_PTS}'’-])([{_L_PTS}]{{1,2}}|[{_L_PTS}]{{1,8}}[kgcjṭḍtdpbṅñṇyrlḷvsh])\.(?=[\s,;:)]|$)")
+# Truncated words ending in a hyphen before a space ("a- a- maggam",
+# "nivāpabhojanā- pe --"): abbreviations of the rest of the word or phrase.
+_PTS_TRUNC_RE = re.compile(rf"(?<![{_L_PTS}])([{_L_PTS}]+)-(?=\s)")
+
+
+def _abbrev_word(m):
+    w = m.group(1)
+    if w.lower() in SHORT_WORDS:
+        return m.group(0)
+    return " …pe… "
+
+
+def _trunc(m):
+    w = m.group(1)
+    return " …pe… " if len(w) <= 2 else f"{w} …pe… "
 
 
 def _sentinel(label) -> str:
@@ -216,6 +251,9 @@ def clean_gretil_text(text: str) -> str:
     text = _strip_repeated_heads(text)
     # PTS editorial abbreviations stand for repeated text: mark them as peyyāla
     text = _PTS_ABBREV_RE.sub(" …pe… ", text)
+    text = _PTS_REF_RE.sub(" ", text)
+    text = _PTS_WORD_ABBREV_RE.sub(_abbrev_word, text)
+    text = _PTS_TRUNC_RE.sub(_trunc, text)
     text = re.sub(r"\d+\.\d+\.", " ", text)
     text = re.sub(r"^\s*\d+\.\s*$", " ", text, flags=re.MULTILINE)
     text = re.sub(r"\[[DMSA]\.\s*[ivx]+\.\s*\d+(?:\.\s*\d+)?", " ", text)
@@ -323,7 +361,7 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
                 # GRETIL apadana.json contains both sections; split at "THERĪAPADĀNA ATHA"
                 # (hyphen removed by clean_gretil_text)
                 if gretil_name == 'apadana':
-                    theri_marker = re.search(r'THERĪAPADĀNA\s+ATHA', full_text, re.IGNORECASE)
+                    theri_marker = re.search(r'THERĪ-?APADĀNA\s+ATHA', full_text, re.IGNORECASE)
                     if theri_marker:
                         if sc_abbrev == 'tha-ap':
                             # Thera-Apadāna: use text before Therī section
