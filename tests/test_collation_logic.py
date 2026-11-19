@@ -362,6 +362,13 @@ class TestCollatorGlue:
         assert toks.keys == ["bhāseyyuṃ", "tatra", "tumhehi", "hoti", "atha", "kho", "bhagavā"]
         assert toks.page_breaks == [(1, "3"), (4, "2")]
 
+    def test_pts_editorial_abbreviations_are_peyyala(self):
+        import collate_nikaya as cn
+        for raw, keys in [("saddho hoti Text as in xxxiii. xvi ante. Atha", ["saddho", "hoti", "pe", "atha"]),
+                          ("ghānāy. . . . pe . . . hoti", ["ghānāy", "pe", "hoti"]),
+                          ("dhammā (as in last corresponding answer) Yassa", ["dhammā", "pe", "yassa"])]:
+            assert cc.tokenize_witness(cn.clean_gretil_text(raw), "pts").keys == keys
+
     def test_sc_headings_excluded(self):
         import collate_nikaya as cn
         assert cn.is_sc_heading("dn1:0.2") and cn.is_sc_heading("dn1:1.0") and cn.is_sc_heading("dn1:1.11.0")
@@ -398,3 +405,44 @@ class TestCollatorGlue:
         cn.dump_collation(obj, p)
         assert json.loads(p.read_text()) == obj
         assert cn._is_current(p)
+
+
+class TestCollatorSmoke:
+    """End-to-end on a tiny synthetic data tree (catches loader/glue errors)."""
+
+    def _tree(self, tmp_path):
+        def w(rel, obj):
+            f = tmp_path / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+        w("gretil-parsed/sn/sn1_1.json", {"text": "Evam me sutaṃ. [page 002] 2 DEVATĀ-SAṂYUTTA I. ekaṃ samayaṃ bhagavā", "volume": 1})
+        w("vri-parsed/sn/sn1_1.json", {"text": "Evaṃ me sutaṃ ekaṃ samayaṃ bhagavā"})
+        w("vri-parsed/sn/_summary.json", {"samyutta_counts": {"1": 1}})
+        w("canonical/sn/sn1.json", {"suttas": [{"id": "sn1.1", "segments": [
+            {"id": "sn1.1:0.1", "pali": "Saṁyutta Nikāya"},
+            {"id": "sn1.1:1.1", "pali": "Evaṁ me sutaṁ—ekaṁ samayaṁ bhagavā"}]}]})
+        w("alignment/sn_bjt_mapping.json", {"mappings": {"sn1.1": {"bjt_files": ["sn1-1"], "confidence": 0.9}}})
+        w("bjt-parsed/sn/sn1-1.json", {"text": "Evaṃ me sutaṃ ekaṃ samayaṃ bhagavā"})
+        w("thai-parsed/sn/sn1_1.json", {"text": "evaṃ me sutaṃ [3] ekaṃ samayaṃ bhikkhave bhagavā"})
+
+    def test_sn_end_to_end(self, tmp_path, monkeypatch):
+        import collate_nikaya as cn
+        self._tree(tmp_path)
+        monkeypatch.setattr(cn, "DATA_DIR", tmp_path)
+        monkeypatch.setattr(cn, "_dpd", lambda k: None)
+        cn._bjt_mappings.clear()
+        cn._sc_file_cache.clear()
+        jobs = cn.collection_jobs("sn")
+        assert [j[0] for j in jobs] == ["sn1_1"]
+        res = cn.collate_sutta_sn("sn1.1")
+        assert "error" not in res, res
+        assert res["witnesses"] == ["pts", "sc", "vri", "bjt", "thai"]
+        cats = {e["base"]: e["category"] for e in res["apparatus"]}
+        assert cats["Evam"] == "orthographic"
+        assert any(e["category"] == "addition" for e in res["apparatus"])   # Se bhikkhave
+        assert res["pts_page_breaks"] == 1
+        assert all(e.get("sc_seg", "").startswith("sn1.1:1") for e in res["apparatus"])
+        out = cn.run_collection("sn", out_dir=tmp_path / "out")
+        assert out["texts_collated"] == 1
+        cn._bjt_mappings.clear()
+        cn._sc_file_cache.clear()
