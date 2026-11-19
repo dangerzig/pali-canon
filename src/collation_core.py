@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.0.1"
+ALGORITHM_VERSION = "2.1.0"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -835,12 +835,15 @@ def _page_at(page_breaks, idx):
 
 
 def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
-                   page_prefix: str = "") -> dict:
+                   page_prefix: str = "", neighbours: Optional[dict] = None) -> dict:
     """Collate the token streams of the available witnesses.
 
     toks: witness -> Tokens (only witnesses that exist for this text).
     dpd: optional callable key -> attestation (DpdAnnotator).
     sc_segments: optional list mapping each SC token index to its segment id.
+    neighbours: optional {witness: (prev_tail_keys, next_head_keys)}, the last and
+    first words of the neighbouring units in each witness (incl. the base), used
+    to recognize unit-boundary slips (see _boundary_slips).
     Returns {'apparatus': [...], 'stats': {...}, 'alignment': {...}}.
     """
     if base not in toks:
@@ -886,12 +889,161 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         varying += 1
         apparatus.append(_entry(u, keys, toks, base, witnesses, dpd, sc_segments,
                                 page_prefix))
+    _peyyala_runs(apparatus)
+    slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
+    apparatus = [e for e in apparatus if not e.get("_slip_only")]
     apparatus = _merge_omission_runs(apparatus, base)
+    for e in apparatus + slips:
+        e.pop("_slip_only", None)
+        for r in e["readings"]:
+            r.pop("_keys", None)
     for i, e in enumerate(apparatus, 1):
         e["n"] = i
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
+    stats["boundary_slips_suppressed"] = len(slips)
+    stats["boundary_slip_readings_flagged"] = sum(
+        1 for e in apparatus for r in e["readings"] if r.get("boundary_slip"))
     return {"apparatus": apparatus, "stats": stats, "alignment": diag,
-            "witnesses": witnesses, "base": base}
+            "witnesses": witnesses, "base": base, "boundary_slips": slips}
+
+
+def _recategorize(e):
+    cats = [r["category"] for r in e["readings"]
+            if not r.get("base") and not r.get("boundary_slip")]
+    e["categories"] = sorted(set(cats), key=lambda c: _RANK[c])
+    e["category"] = min(cats, key=lambda c: _RANK[c]) if cats else None
+
+
+def _peyyala_runs(app):
+    """Abbreviation against written-out text is not an omission or addition.
+
+    Entries that are contiguous in the base (no agreeing unit between them)
+    form a run; if any reading in the run (base included) contains the
+    abbreviation marker, its omission and addition readings are recategorized
+    as peyyala with feature 'expansion' (one witness abbreviates what another
+    writes out)."""
+    runs, cur = [], []
+    for e in app:
+        if cur and e["pts"][0] <= cur[-1]["pts"][1]:
+            cur.append(e)
+        else:
+            if cur:
+                runs.append(cur)
+            cur = [e]
+    if cur:
+        runs.append(cur)
+    for run in runs:
+        if not any(PEYYALA_TOKEN in r["_keys"] for e in run for r in e["readings"]):
+            continue
+        for e in run:
+            changed = False
+            for r in e["readings"]:
+                if r.get("category") in ("omission", "addition"):
+                    r["features"] = [r["category"], "expansion"]
+                    r["category"] = "peyyala"
+                    changed = True
+            if changed:
+                _recategorize(e)
+
+
+BOUNDARY_WINDOW = 3
+
+
+def _okeys(keys):
+    return tuple(ortho_key(k) for k in keys)
+
+
+def _boundary_slips(app, n, base, neighbours, window=BOUNDARY_WINDOW):
+    """Unit-boundary slips (the unit boundary drawn a word or two differently).
+
+    For each witness and each edge of the unit, take the entries that run
+    contiguously from the edge (starting within `window` base words of it).
+    If, after each of them, the base text and the witness text become equal
+    once up to three words from the end (start) of the neighbouring unit are
+    put in front of (after) either of them (compared after the spelling folds,
+    word division ignored), the witness's differing readings in those entries
+    are boundary slips: flagged boundary_slip and not counted. Examples: AN
+    4.10, PTS and Ce begin "me bhikkhave" (Cattāro ends AN 4.9) where M Be Se
+    have "Cattārome bhikkhave"; Se AN 8.1 lacks "evaṃ me", which ends Se's
+    AN 7. Entries whose every difference is a slip are removed from the
+    apparatus and returned."""
+    def concat(keys):
+        return ortho_key("".join(keys))
+
+    others = sorted({w for e in app for r in e["readings"] for w in r["wits"] if w != base})
+    slipped = {}  # id(entry) -> set of witnesses
+    for w in others:
+        tail_b, head_b = neighbours.get(base, ((), ()))
+        tail_w, head_w = neighbours.get(w, ((), ()))
+        for edge in ("start", "end"):
+            if edge == "start":
+                seq = [e for e in app if e["pts"][0] <= window]
+                pos = 0
+            else:
+                seq = [e for e in reversed(app) if e["pts"][1] >= n - window]
+                pos = n
+            acc_b, acc_w, run = [], [], []
+            for e in seq:
+                if edge == "start" and e["pts"][0] != pos:
+                    break
+                if edge == "end" and e["pts"][1] != pos:
+                    break
+                pos = e["pts"][1] if edge == "start" else e["pts"][0]
+                rb = next(r for r in e["readings"] if r.get("base"))
+                rw = next((r for r in e["readings"] if w in r["wits"]), None)
+                if rw is None:
+                    break
+                if edge == "start":
+                    acc_b, acc_w = acc_b + list(rb["_keys"]), acc_w + list(rw["_keys"])
+                else:
+                    acc_b, acc_w = list(rb["_keys"]) + acc_b, list(rw["_keys"]) + acc_w
+                run.append(e)
+                if not acc_b and not acc_w:
+                    continue
+                ok = False
+                for k in range(0, 4):
+                    for j in range(0, 4):
+                        if k and j or (k == 0 and j == 0):
+                            continue
+                        if edge == "start":
+                            nb, nw = list(tail_b[len(tail_b) - k:]) if k else [], list(tail_w[len(tail_w) - j:]) if j else []
+                            if (k and len(tail_b) < k) or (j and len(tail_w) < j):
+                                continue
+                            ok = concat(nb + acc_b) == concat(nw + acc_w)
+                        else:
+                            nb, nw = list(head_b[:k]), list(head_w[:j])
+                            if len(nb) < k or len(nw) < j:
+                                continue
+                            ok = concat(acc_b + nb) == concat(acc_w + nw)
+                        if ok:
+                            break
+                    if ok:
+                        break
+                if ok:
+                    for e2 in run:
+                        slipped.setdefault(id(e2), set()).add(w)
+    removed = []
+    for e in app:
+        ws = slipped.get(id(e))
+        if not ws:
+            continue
+        new = []
+        for r in e["readings"]:
+            if r.get("base"):
+                new.append(r)
+                continue
+            keep = [x for x in r["wits"] if x not in ws]
+            slip = [x for x in r["wits"] if x in ws]
+            if keep:
+                new.append(dict(r, wits=keep))
+            if slip:
+                new.append(dict(r, wits=slip, boundary_slip=True))
+        e["readings"] = new
+        _recategorize(e)
+        if e["category"] is None:
+            e["_slip_only"] = True
+            removed.append(e)
+    return removed
 
 
 def _entry(u, keys, toks, base, witnesses, dpd, sc_segments, page_prefix):
@@ -907,7 +1059,7 @@ def _entry(u, keys, toks, base, witnesses, dpd, sc_segments, page_prefix):
         w0 = wits[0]
         lo, hi = u.spans[w0]
         text = " ".join(toks[w0].surface[lo:hi])
-        r = {"text": text, "wits": wits}
+        r = {"text": text, "wits": wits, "_keys": rk}
         if rk == base_keys:
             r["base"] = True
         else:
@@ -992,6 +1144,8 @@ def _stats(app, base, witnesses, n_base, n_units, varying):
     weak = Counter()
     for e in app:
         for r in e["readings"]:
+            if r.get("boundary_slip"):
+                continue
             for w in r["wits"]:
                 if w == base:
                     continue

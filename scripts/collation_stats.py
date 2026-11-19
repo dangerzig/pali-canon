@@ -16,6 +16,10 @@ and writes one JSON with, for each scope (collection, piṭaka, ALL):
   where a witness's identical rate is below --suspect (default 0.10), i.e. the
   witness file is probably a different text (mapping problem, not variation).
 
+Texts marked excluded_from_stats by the collator (the Cullaniddesa: GRETIL has Part I
+only) are listed and left out. Boundary slips (readings caused by where a unit boundary
+falls) are not counted; their number is reported.
+
 Every count is given twice: 'all', and 'reliable', which leaves out a witness's
 readings in the texts where that witness is suspect.
 
@@ -41,7 +45,8 @@ COLLECTIONS = tuple(PITAKA)
 
 def _new_scope():
     return {
-        "texts": 0, "base_tokens": 0, "units": 0, "varying_units": 0, "entries": 0,
+        "texts": 0, "boundary_slips_suppressed": 0, "boundary_slip_readings_flagged": 0,
+        "base_tokens": 0, "units": 0, "varying_units": 0, "entries": 0,
         "entries_by_category": Counter(),
         "readings_by_witness": defaultdict(Counter),
         "singular_readings": defaultdict(Counter),
@@ -62,6 +67,8 @@ def _dpd_class(r):
 def _add_text(scope, d, suspect_wits):
     st = d["stats"]
     scope["texts"] += 1
+    scope["boundary_slips_suppressed"] += st.get("boundary_slips_suppressed", 0)
+    scope["boundary_slip_readings_flagged"] += st.get("boundary_slip_readings_flagged", 0)
     for k in ("base_tokens", "units", "varying_units"):
         scope[k] += st[k]
     for e in d["apparatus"]:
@@ -69,6 +76,8 @@ def _add_text(scope, d, suspect_wits):
         rel_cats = []
         for r in e["readings"]:
             wits = [w for w in r["wits"] if w != "pts" and w not in suspect_wits]
+            if r.get("boundary_slip"):
+                continue
             if r.get("base"):
                 for w in wits:
                     scope["readings_by_witness"][w]["agrees_with_base"] += 1
@@ -131,6 +140,7 @@ def git_commit():
 def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
     scopes = {"all": defaultdict(_new_scope), "reliable": defaultdict(_new_scope)}
     suspect_list = []
+    excluded = []
     versions = set()
     for coll in COLLECTIONS:
         for f in sorted((collation_dir / coll).glob("*_collation.json")):
@@ -138,6 +148,9 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
             if d.get("schema") != "collation/2":
                 continue
             versions.add(d.get("algorithm_version"))
+            if d.get("excluded_from_stats"):
+                excluded.append({"collection": coll, "id": d["id"], "reason": d["excluded_from_stats"]})
+                continue
             sus = {w for w, a in d["alignment"].items() if a["identical_rate"] < suspect}
             for w in sorted(sus):
                 suspect_list.append({"collection": coll, "id": d["id"], "witness": w,
@@ -157,6 +170,7 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
         "categories": list(core.CATEGORIES),
         "suspect_threshold": suspect,
         "suspect_mappings": suspect_list,
+        "excluded_texts": excluded,
         "scopes": {name: {k: _finish(v) for k, v in sc.items()} for name, sc in scopes.items()},
     }
 
