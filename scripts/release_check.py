@@ -18,7 +18,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 CRITICAL_DIR = REPO / "data" / "critical"
-REQUIRED_CRITICAL_KEYS = {"schema_version", "apparatus", "apparatus_count", "provenance"}
+REQUIRED_CRITICAL_KEYS = {"schema_version", "apparatus", "apparatus_count", "provenance",
+                          "witnesses", "base", "sigla"}
+CRITICAL_SCHEMA_VERSION = 2
 
 
 def _run(label: str, cmd: list[str]) -> bool:
@@ -47,6 +49,10 @@ def check_critical_schema() -> bool:
         missing = REQUIRED_CRITICAL_KEYS - set(d)
         if missing:
             bad.append(f"{p}: missing {sorted(missing)}")
+        elif d["schema_version"] != CRITICAL_SCHEMA_VERSION:
+            bad.append(f"{p}: schema_version {d['schema_version']} != {CRITICAL_SCHEMA_VERSION}")
+        elif d["apparatus_count"] != len(d["apparatus"]):
+            bad.append(f"{p}: apparatus_count != len(apparatus) (truncated?)")
     if bad:
         print(f"  -> FAILED: {len(bad)}/{n} critical files off-schema")
         for b in bad[:10]:

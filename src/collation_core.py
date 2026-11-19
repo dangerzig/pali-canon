@@ -103,6 +103,7 @@ class Tokens:
     surface: list         # display forms
     flags: list           # bit flags per token
     page_breaks: list = field(default_factory=list)  # [(token_index, label)]
+    offsets: Optional[list] = None  # [(start, end)] char spans in the input (if requested)
 
     def __len__(self):
         return len(self.keys)
@@ -116,12 +117,37 @@ def encoding_key(word: str) -> str:
     return w
 
 
-def tokenize_witness(text: str, witness: str = "") -> Tokens:
-    """Tokenize one witness's cleaned text (see module docstring)."""
+def _substitute_peyyala(text: str, track: bool):
+    """Replace abbreviation markers by \\x01marker\\x01; optionally map positions back."""
+    if not track:
+        return _PEYYALA_RE.sub(lambda m: " \x01" + m.group(0).strip() + "\x01 ", text), None, None
+    out, ms, me, last = [], [], [], 0
+    for m in _PEYYALA_RE.finditer(text):
+        out.append(text[last:m.start()])
+        ms.extend(range(last, m.start()))
+        me.extend(range(last, m.start()))
+        rep = " \x01" + m.group(0).strip() + "\x01 "
+        out.append(rep)
+        ms.extend([m.start()] * len(rep))
+        me.extend([m.end() - 1] * len(rep))
+        last = m.end()
+    out.append(text[last:])
+    ms.extend(range(last, len(text)))
+    me.extend(range(last, len(text)))
+    return "".join(out), ms, me
+
+
+def tokenize_witness(text: str, witness: str = "", offsets: bool = False) -> Tokens:
+    """Tokenize one witness's cleaned text (see module docstring).
+
+    With offsets=True, also record each token's (start, end) span in the
+    NFC-normalized input text (used to typeset the apparatus on a witness text).
+    """
     text = unicodedata.normalize("NFC", text or "")
-    text = _PEYYALA_RE.sub(lambda m: " \x01" + m.group(0).strip() + "\x01 ", text)
+    sub, ms, me = _substitute_peyyala(text, offsets)
     keys, surface, flags, pbs = [], [], [], []
-    for m in _TOKEN_RE.finditer(text):
+    spans = [] if offsets else None
+    for m in _TOKEN_RE.finditer(sub):
         if m.group("pb") is not None:
             pbs.append((len(keys), m.group("pb")))
             continue
@@ -129,6 +155,8 @@ def tokenize_witness(text: str, witness: str = "") -> Tokens:
             keys.append(PEYYALA_TOKEN)
             surface.append(m.group("pe"))
             flags.append(FLAG_PEYYALA)
+            if offsets:
+                spans.append((ms[m.start()], me[m.end() - 1] + 1))
             continue
         w = m.group("w")
         k = encoding_key(w)
@@ -144,7 +172,9 @@ def tokenize_witness(text: str, witness: str = "") -> Tokens:
         keys.append(k)
         surface.append(w)
         flags.append(f)
-    return Tokens(keys, surface, flags, pbs)
+        if offsets:
+            spans.append((ms[m.start("w")], me[m.end("w") - 1] + 1))
+    return Tokens(keys, surface, flags, pbs, spans)
 
 
 # ---------------------------------------------------------------------------

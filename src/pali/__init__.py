@@ -577,6 +577,27 @@ class Canon:
         """
         self._get_vocab().export_tipitaka_wide(output_path, use_lemmas, by_sutta, min_freq)
 
+    def export_apparatus(self, output_path: str, collections=None) -> int:
+        """Export the five-witness critical apparatus (schema v2) as a long CSV.
+
+        One row per distinct reading of every apparatus entry: collection,
+        text_id, entry, PTS token span and page, SC segment, base (Ee) reading,
+        reading, witness sigla (Ee M Be Ce Se), descriptive category
+        (orthographic, word_division, morphological, lexical, omission,
+        addition, peyyala), features, singular flag, DPD attestation. Tidy
+        format for R. Returns the number of rows.
+
+        Example:
+            canon.export_apparatus("../tipitaka.critical/data-raw/apparatus.csv")
+        """
+        from .apparatus import export_apparatus_csv
+        return export_apparatus_csv(self._store.data_dir, output_path, collections)
+
+    def export_apparatus_stats(self, output_path: str, collections=None) -> int:
+        """Export apparatus counts by collection x witness x category as CSV."""
+        from .apparatus import export_apparatus_stats_csv
+        return export_apparatus_stats_csv(self._store.data_dir, output_path, collections)
+
     def export_tipitaka_texts(self, output_path: str) -> None:
         """Export both surface and lemmatized text per text unit.
 

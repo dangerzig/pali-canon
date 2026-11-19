@@ -27,10 +27,12 @@ Uses the reledmac package for critical edition features.
 import json
 import re
 import argparse
+import sys
 from pathlib import Path
 from datetime import datetime
 from typing import Optional
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 DATA_DIR = Path(__file__).parent.parent / "data"
 OUTPUT_DIR = DATA_DIR / "typeset"
 
@@ -232,17 +234,98 @@ def load_lemmatized(collection: str, sutta_id: str) -> Optional[dict]:
     return None
 
 
+def _crit_id(sutta_id: str) -> str:
+    return sutta_id.replace('.', '_')
+
+
+def _anchors_for_edition(edition: dict, with_categories: bool) -> list:
+    """Apparatus anchors on the Mahāsaṅgīti (SC) token stream of one edition.
+
+    Returns sorted, non-overlapping [lo, hi, [notes]] in SC token indices. An
+    entry where SC has no text (others add, or SC omits) is anchored on the
+    preceding SC token.
+    """
+    from pali.apparatus import note_for_witness_text
+    raw = []
+    for e in edition.get('apparatus', []):
+        loc = e.get('loc', {}).get('sc')
+        if loc is None:
+            continue
+        lo, hi = loc
+        if hi > lo:
+            raw.append([lo, hi, e, None])
+        elif lo > 0:
+            raw.append([lo - 1, lo, e, 'post'])
+    raw.sort(key=lambda a: (a[0], a[1]))
+    merged = []
+    for lo, hi, e, mode in raw:
+        if merged and lo < merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+            merged[-1][2].append((e, mode))
+        else:
+            merged.append([lo, hi, [(e, mode)]])
+    return merged
+
+
+def _segment_latex(pali: str, tok_base: int, anchors: list, verse: bool,
+                   with_categories: bool) -> str:
+    """LaTeX for one SC segment with \\edtext apparatus notes on anchored tokens."""
+    from collation_core import tokenize_witness
+    from pali.apparatus import note_for_witness_text
+
+    def plain(t):
+        t = escape_latex(t)
+        return format_verse(t) if verse else t
+
+    toks = tokenize_witness(pali, 'sc', offsets=True)
+    n = len(toks)
+    out, pos = [], 0
+    for lo, hi, notes in anchors:
+        a, b = lo - tok_base, hi - tok_base
+        if b <= 0 or a >= n:
+            continue
+        a, b = max(a, 0), min(b, n)
+        c0, c1 = toks.offsets[a][0], toks.offsets[b - 1][1]
+        if c0 < pos:
+            continue
+        lemma_text = pali[c0:c1]
+        texts = []
+        for e, mode in notes:
+            note = note_for_witness_text(e, 'sc', with_category=with_categories,
+                                         preceding=lemma_text if mode == 'post' else '',
+                                         lemma_text=None if mode == 'post' else lemma_text,
+                                         include_lemma=False)
+            if note:
+                texts.append(note)
+        if not texts:
+            continue
+        out.append(plain(pali[pos:c0]))
+        out.append('\\edtext{%s}{\\Afootnote{%s}}' % (escape_latex(lemma_text),
+                                                       escape_latex(' | '.join(texts))))
+        pos = c1
+    out.append(plain(pali[pos:]))
+    res = ''.join(out)
+    if verse:
+        res = re.sub(r'(\\\\\s*(\\vin\s*)?)+$', '', res.rstrip())
+    return res
+
+
 def generate_sutta_latex(collection: str, sutta_id: str,
                          include_lemmas: bool = False,
-                         include_variants: bool = True) -> str:
-    """Generate LaTeX for a single sutta."""
+                         include_variants: bool = True,
+                         with_categories: bool = False) -> str:
+    """Generate LaTeX for a single sutta or text, printing the Mahāsaṅgīti (SC)
+    text with the five-witness apparatus (schema v2, data/critical/) as
+    reledmac A-series notes: lemma = the printed M reading, then the other
+    readings with sigla (Ee Be Ce Se), "om." for an omission, "post X add." for
+    material M lacks."""
+    from pali.apparatus import load_critical
 
     data = load_sutta(collection, sutta_id)
-    lemmatized = load_lemmatized(collection, sutta_id) if include_lemmas else None
+    lemmatized = load_lemmatized(collection, sutta_id) if include_lemmas else None  # noqa: F841
 
     lines = []
 
-    # Title
     title = data.get('title_pali', data.get('name_pali', sutta_id.upper()))
     title_eng = data.get('title_eng', data.get('name_eng', ''))
 
@@ -251,67 +334,57 @@ def generate_sutta_latex(collection: str, sutta_id: str,
         lines.append(f'\\begin{{center}}\\textit{{{escape_latex(title_eng)}}}\\end{{center}}')
     lines.append('')
 
-    # Get segments
-    segments = []
+    # Units: (segments, critical edition or None). One unit per collated text.
+    units = []
     if 'segments' in data:
-        segments = data['segments']
+        units.append((data['segments'], sutta_id))
     elif 'suttas' in data:
         for sutta in data['suttas']:
-            segments.extend(sutta.get('segments', []))
+            units.append((sutta.get('segments', []), sutta.get('id', '')))
     elif 'items' in data:
+        segs = []
         for item in data['items']:
-            segments.extend(item.get('segments', []))
+            segs.extend(item.get('segments', []))
+        units.append((segs, sutta_id))
 
-    # Process segments
-    in_verse = False
-    for seg in segments:
-        seg_id = seg.get('id', '')
-        pali = seg.get('pali', '')
-
-        if not pali:
-            continue
-
-        # Skip header segments (usually :0.x)
-        if ':0.' in seg_id:
-            # But include as section headers
-            if pali and not pali.startswith(('Khuddaka', 'Dīgha', 'Majjhima')):
-                lines.append(f'\\section*{{{escape_latex(pali)}}}')
-            continue
-
-        # Check for verse
-        verse_mode = is_verse(pali)
-
-        if verse_mode and not in_verse:
-            lines.append('\\begin{verse}')
-            in_verse = True
-        elif not verse_mode and in_verse:
-            lines.append('\\end{verse}')
-            in_verse = False
-
-        # Format text
-        formatted = format_pali_text(pali)
-
-        if verse_mode:
-            # Format as verse with line breaks
-            formatted = format_verse(formatted)
-            lines.append(formatted)
-            lines.append('')
-        else:
-            # Prose paragraph
-            lines.append(f'\\pstart')
-            lines.append(formatted)
-            lines.append(f'\\pend')
-            lines.append('')
-
-    if in_verse:
-        lines.append('\\end{verse}')
+    for segments, unit_id in units:
+        edition = load_critical(DATA_DIR, collection, _crit_id(unit_id)) if include_variants else None
+        anchors = _anchors_for_edition(edition, with_categories) if edition else []
+        tok_base = 0
+        for seg in segments:
+            seg_id = seg.get('id', '')
+            pali = seg.get('pali', '')
+            if not pali:
+                continue
+            if ':0.' in seg_id:
+                if not pali.startswith(('Khuddaka', 'Dīgha', 'Majjhima')):
+                    lines.append(f'\\section*{{{escape_latex(pali)}}}')
+                continue
+            verse_mode = is_verse(pali)
+            # Verse is set inside numbered paragraphs (reledmac notes require
+            # \\pstart...\\pend) with line breaks, not in a list-based verse env.
+            formatted = _segment_latex(pali, tok_base, anchors, verse_mode, with_categories)
+            tok_base += len(__import__('collation_core').tokenize_witness(pali, 'sc'))
+            if verse_mode:
+                # numbered paragraph (reledmac notes need one), verse line breaks inside
+                lines.append('\\pstart')
+                lines.append(formatted)
+                lines.append('\\pend')
+                lines.append('')
+            else:
+                lines.append('\\pstart')
+                lines.append(formatted)
+                lines.append('\\pend')
+                lines.append('')
 
     return '\n'.join(lines)
 
 
 def generate_document(collection: str, sutta_ids: list,
                       title: str = None,
-                      include_lemmas: bool = False) -> str:
+                      include_lemmas: bool = False,
+                      include_variants: bool = True,
+                      with_categories: bool = False) -> str:
     """Generate complete LaTeX document for one or more suttas."""
 
     if title is None:
@@ -333,7 +406,7 @@ def generate_document(collection: str, sutta_ids: list,
     doc_lines.append(r'\vspace{0.5in}')
     doc_lines.append(r'{\Large Critical Edition}')
     doc_lines.append(r'\vfill')
-    doc_lines.append(r'{\large Based on PTS, VRI, and SuttaCentral witnesses}')
+    doc_lines.append(r'{\large Mahāsaṅgīti text (M) with the readings of Ee, Be, Ce, and Se}')
     doc_lines.append(r'\vspace{0.25in}')
     doc_lines.append(f'{{\\small Generated: {datetime.now().strftime("%Y-%m-%d")}}}')
     doc_lines.append(r'\end{titlepage}')
@@ -348,7 +421,9 @@ def generate_document(collection: str, sutta_ids: list,
     # Generate each sutta
     for sutta_id in sutta_ids:
         try:
-            sutta_latex = generate_sutta_latex(collection, sutta_id, include_lemmas)
+            sutta_latex = generate_sutta_latex(collection, sutta_id, include_lemmas,
+                                               include_variants=include_variants,
+                                               with_categories=with_categories)
             doc_lines.append(sutta_latex)
             doc_lines.append(r'\newpage')
         except FileNotFoundError as e:
@@ -369,6 +444,9 @@ def main():
     parser.add_argument('--title', '-t', help='Custom document title')
     parser.add_argument('--lemmas', action='store_true', help='Include lemmatization')
     parser.add_argument('--compile', action='store_true', help='Compile to PDF')
+    parser.add_argument('--no-apparatus', action='store_true', help='Omit the critical apparatus')
+    parser.add_argument('--categories', action='store_true',
+                        help='Tag apparatus readings with their category (orth., div., morph., ...)')
 
     args = parser.parse_args()
 
@@ -379,7 +457,9 @@ def main():
         args.collection,
         args.suttas,
         title=args.title,
-        include_lemmas=args.lemmas
+        include_lemmas=args.lemmas,
+        include_variants=not args.no_apparatus,
+        with_categories=args.categories,
     )
 
     # Determine output path
