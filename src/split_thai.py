@@ -20,6 +20,8 @@ import sys
 from difflib import SequenceMatcher
 from pathlib import Path
 
+import edition_notes
+
 DATA_DIR = Path(__file__).parent.parent / "data"
 THAI_DIR = DATA_DIR / "thai-parsed"
 
@@ -50,6 +52,9 @@ def save_text(output_dir: Path, filename: str, text_id: str, text: str,
     }
     if extra:
         data.update(extra)
+    notes = edition_notes.notes_for_slice(text)
+    if notes:
+        data["notes"] = notes   # the edition's own footnotes (not collated)
     with open(output_dir / filename, 'w', encoding='utf-8') as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
@@ -57,7 +62,9 @@ def save_text(output_dir: Path, filename: str, text_id: str, text: str,
 def load_thai_json(filepath: Path) -> str:
     """Load Thai volume JSON and return text."""
     with open(filepath, encoding='utf-8') as f:
-        return json.load(f)['text']
+        data = json.load(f)
+    edition_notes.register_volume(data['text'], data.get('notes', []))
+    return data['text']
 
 
 GRETIL_DIR = DATA_DIR / "gretil-parsed"
