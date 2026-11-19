@@ -1,142 +1,145 @@
 {
-  "id": "an5_89",
-  "schema_version": 1,
-  "nikaya": "AN",
-  "witnesses": [
-    "GRETIL/PTS",
-    "SC",
-    "BJT",
-    "Thai"
-  ],
-  "word_counts": {
-    "gretil": 60,
-    "sc": 57,
-    "vri": 0,
-    "bjt": 57,
-    "thai": 55
+ "id": "an5_89",
+ "schema_version": 2,
+ "collection": "an",
+ "base": "pts",
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "bjt",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "bjt": "Ce",
+  "thai": "Se"
+ },
+ "witness_names": {
+  "pts": "PTS edition (Ee), GRETIL digitization",
+  "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+  "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST",
+  "bjt": "Buddha Jayanti Tripiṭaka (Ce)",
+  "thai": "Syāmaraṭṭhassa Tepiṭakaṃ (Se), BUDSIR digitization"
+ },
+ "word_counts": {
+  "pts": 58,
+  "sc": 56,
+  "vri": 56,
+  "bjt": 57,
+  "thai": 55
+ },
+ "categories": [
+  "orthographic",
+  "word_division",
+  "morphological",
+  "lexical",
+  "omission",
+  "addition",
+  "peyyala"
+ ],
+ "apparatus_count": 3,
+ "stats": {
+  "base_tokens": 58,
+  "units": 57,
+  "varying_units": 4,
+  "entries": 3,
+  "entries_by_category": {
+   "orthographic": 0,
+   "word_division": 0,
+   "morphological": 0,
+   "lexical": 2,
+   "omission": 1,
+   "addition": 0,
+   "peyyala": 0
   },
-  "apparatus_count": 6,
-  "apparatus": [
-    {
-      "position": 0,
-      "type": "error",
-      "selected": "pañcime",
-      "confidence": 0.95,
-      "witnesses": {
-        "gretil": "lxxxix",
-        "sc": "pañcime",
-        "vri": null,
-        "bjt": "paṭhamasekhasuttaṃ",
-        "thai": "pañcime"
-      },
-      "rejected": [
-        "lxxxix",
-        "paṭhamasekhasuttaṃ"
-      ],
-      "notes": "PTS \"lxxxix\" not in DPD, SC/Thai \"pañcime\" is valid"
-    },
-    {
-      "position": 1,
-      "type": "missing",
-      "selected": null,
-      "confidence": null,
-      "witnesses": {
-        "gretil": "pañc",
-        "sc": null,
-        "vri": null,
-        "bjt": "sāvatthinidānaṃ",
-        "thai": null
-      },
-      "rejected": [
-        "pañc",
-        "sāvatthinidānaṃ"
-      ],
-      "notes": "One reading missing"
-    },
-    {
-      "position": 2,
-      "type": "missing",
-      "selected": null,
-      "confidence": null,
-      "witnesses": {
-        "gretil": "ime",
-        "sc": null,
-        "vri": null,
-        "bjt": "pañcime",
-        "thai": null
-      },
-      "rejected": [
-        "ime",
-        "pañcime"
-      ],
-      "notes": "One reading missing"
-    },
-    {
-      "position": 28,
-      "type": "variant",
-      "selected": null,
-      "confidence": null,
-      "witnesses": {
-        "gretil": "pañc",
-        "sc": "pañcime",
-        "vri": null,
-        "bjt": "pañcime",
-        "thai": "pañcime"
-      },
-      "rejected": [
-        "pañc",
-        "pañcime"
-      ],
-      "notes": "Textual variant: PTS \"pañc\" vs SC \"pañcime\" (BJT agrees with SC, Thai agrees with SC)"
-    },
-    {
-      "position": 29,
-      "type": "missing",
-      "selected": null,
-      "confidence": null,
-      "witnesses": {
-        "gretil": "ime",
-        "sc": null,
-        "vri": null,
-        "bjt": null,
-        "thai": null
-      },
-      "rejected": [
-        "ime"
-      ],
-      "notes": "One reading missing"
-    },
-    {
-      "position": 59,
-      "type": "error",
-      "selected": "navamaṃ",
-      "confidence": 0.9,
-      "witnesses": {
-        "gretil": "xc",
-        "sc": "navamaṃ",
-        "vri": null,
-        "bjt": null,
-        "thai": null
-      },
-      "rejected": [
-        "xc"
-      ],
-      "notes": "PTS \"xc\" not in DPD, SC \"navamaṃ\" is valid"
-    }
-  ],
-  "provenance": {
-    "generated_at": "2026-06-29T14:02:39.852925+00:00",
-    "builder": "build_critical_edition.py",
-    "collation_source": "data/collation/an/an5_89_collation.json",
-    "dpd_validation_source": "data/dpd/dpd_headwords.json",
-    "collation_stats": {
-      "total_positions": 60,
-      "orthographic": 2,
-      "errors": 2,
-      "variants": 1,
-      "uncertain": 3,
-      "match": 52,
-      "other": 0
-    }
+  "readings_by_witness": {
+   "sc": {
+    "word_division": 1,
+    "omission": 1,
+    "lexical": 1
+   },
+   "vri": {
+    "word_division": 1,
+    "omission": 1,
+    "lexical": 1
+   },
+   "bjt": {
+    "lexical": 2,
+    "omission": 1
+   },
+   "thai": {
+    "word_division": 1,
+    "omission": 2
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 3
+   },
+   "bjt": {
+    "lexical": 2
+   },
+   "thai": {
+    "omission": 1
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {
+    "omitted_base_tokens": 1
+   },
+   "vri": {
+    "omitted_base_tokens": 1
+   },
+   "bjt": {
+    "omitted_base_tokens": 1
+   },
+   "thai": {
+    "omitted_base_tokens": 2
+   }
+  },
+  "weak_pairings": {
+   "bjt": 2,
+   "sc": 1,
+   "vri": 1
+  },
+  "boundary_slips_suppressed": 1,
+  "boundary_slip_readings_flagged": 0
+ },
+ "alignment_quality": {
+  "sc": {
+   "identical_rate": 0.9138,
+   "low_similarity_pairs": 2,
+   "unanchored_base_tokens": 0
+  },
+  "vri": {
+   "identical_rate": 0.9138,
+   "low_similarity_pairs": 2,
+   "unanchored_base_tokens": 0
+  },
+  "bjt": {
+   "identical_rate": 0.9138,
+   "low_similarity_pairs": 3,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "identical_rate": 0.9138,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
   }
+ },
+ "provenance": {
+  "generated_at": "2026-11-19T22:50:36.106754+00:00",
+  "builder": "build_critical_edition.py",
+  "collation_source": "data/collation/an/an5_89_collation.json",
+  "collation_algorithm_version": "2.1.1",
+  "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
+ },
+ "apparatus": [
+{"pts":[54,56],"base":"saṃvattantī ti","category":"lexical","categories":["lexical","word_division"],"readings":[{"text":"saṃvattantī ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"saṃvattantī”ti","wits":["sc","vri","thai"],"category":"word_division","dpd":["form"]},{"text":"saṃvattanti Dutiyasekhasuttaṃ","wits":["bjt"],"category":"lexical","features":["morphological","lexical"],"sim":0.462,"weak_pairing":true,"singular":true,"dpd":["form","form"]}],"loc":{"sc":[54,55],"vri":[54,55],"bjt":[54,56],"thai":[54,55]},"page":"A iii 1","sc_seg":"an5.89:2.4","n":1},
+{"pts":[56,57],"base":"XC","category":"omission","categories":["omission"],"readings":[{"text":"XC","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","vri","bjt","thai"],"category":"omission"}],"loc":{"sc":[55,55],"vri":[55,55],"bjt":[56,56],"thai":[55,55]},"page":"A iii 1","sc_seg":"an5.89:2.5","n":2},
+{"pts":[57,58],"base":"Pañc'","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Pañc'","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Navamaṃ","wits":["sc","vri"],"category":"lexical","sim":0.286,"weak_pairing":true,"dpd":["form"]},{"text":"Sāvatthinidānaṃ","wits":["bjt"],"category":"lexical","sim":0.071,"weak_pairing":true,"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[55,56],"vri":[55,56],"bjt":[56,57],"thai":[55,55]},"page":"A iii 1","sc_seg":"an5.89:2.5","n":3}
+ ]
 }
