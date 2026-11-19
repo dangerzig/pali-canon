@@ -1,52 +1,114 @@
-# Critical-edition JSON schema (v1)
+# Critical apparatus JSON schema (v2)
 
 Produced by `src/build_critical_edition.py` into
-`data/critical/<nikaya>/<id>_critical.json`, assembled from the per-sutta
-collation files under `data/collation/`. Each file is a critical *apparatus* for
-one text: at every position where the witnesses diverge it records the readings,
-the selected reading, and the evidence/confidence for that choice.
+`data/critical/<collection>/<id>_critical.json` from the per-text collation
+files `data/collation/<collection>/<id>_collation.json` (schema `collation/2`,
+written by `src/collate_nikaya.py` with `src/collation_core.py`). The method is
+described in `docs/collation_method.md`.
+
+Version 2 replaces v1 (2026-06): v1 kept only PTS-anchored rows, capped each
+list at 1,000 entries, selected a "preferred" reading, and used the
+evaluative categories `error` ("normalization") and `uncertain`. v2 records every
+difference between the witnesses, on the PTS (Ee) base text, descriptively.
+
+Each file is written with one apparatus entry per line (valid JSON).
+
+## Witnesses and sigla
+
+| key | siglum | witness |
+|---|---|---|
+| `pts` | Ee | PTS edition, GRETIL digitization (the base text) |
+| `sc` | M | Mahāsaṅgīti Tipiṭaka, SuttaCentral root text |
+| `vri` | Be | Chaṭṭha Saṅgāyana, VRI CST |
+| `bjt` | Ce | Buddha Jayanti Tripiṭaka |
+| `thai` | Se | Syāmaraṭṭhassa Tepiṭakaṃ (BUDSIR) |
+
+A witness listed in `witnesses` exists for this text; a witness that is not
+listed does not exist for it and is never counted as agreeing or differing.
 
 ## Top-level object
 
 | field | type | description |
 |---|---|---|
-| `id` | string | edition id, e.g. `dn1` |
-| `schema_version` | int | currently `1` |
-| `nikaya` | string | collection code (`DN`, `MN`, …) |
-| `witnesses` | string[] | witnesses present, e.g. `["GRETIL/PTS","SC","VRI","BJT","Thai"]` |
-| `word_counts` | object | token count per witness (`gretil`, `sc`, `vri`, `bjt`, `thai`) |
-| `apparatus_count` | int | number of apparatus entries |
-| `apparatus` | object[] | the apparatus entries (below), sorted by `position` |
-| `provenance` | object | how this edition was produced (below) |
+| `id` | string | edition id, e.g. `dn1`, `sn12_23`, `dhp`, `mahavagga` |
+| `schema_version` | int | `2` |
+| `collection` | string | `dn`, `mn`, `sn`, `an`, `kn`, `vinaya`, `abhidhamma` |
+| `base` | string | base witness key (`pts`) |
+| `witnesses` | string[] | witnesses present for this text, in key order |
+| `sigla`, `witness_names` | object | key → siglum / full name |
+| `word_counts` | object | tokens per witness |
+| `categories` | string[] | the category vocabulary (below) |
+| `apparatus_count` | int | `len(apparatus)` (never capped) |
+| `apparatus` | object[] | entries in text order (below) |
+| `stats` | object | per-text counts (below) |
+| `alignment_quality` | object | per witness: `identical_rate` (share of base tokens paired with an identical token), `low_similarity_pairs`, `unanchored_base_tokens` |
+| `provenance` | object | `generated_at`, `builder`, `collation_source`, `collation_algorithm_version`, `dpd_source` |
 
-Positions where all witnesses agree carry no apparatus entry — the apparatus
-records only divergences (errors, variants, and uncertain readings).
-
-## Apparatus entry
-
-| field | type | description |
-|---|---|---|
-| `position` | int | token position in the aligned text |
-| `type` | string | `error` (PTS reading invalid), `variant` (genuine textual variant), or one of the `uncertain` types (`pts_addition`, `pts_omission`, alignment artefacts) |
-| `selected` | string\|null | the chosen reading for the critical text |
-| `confidence` | float | 0–1 confidence in the selection |
-| `witnesses` | object | each witness's reading (`gretil`/`sc`/`vri`/`bjt`/`thai`), `null` if absent at this position |
-| `rejected` | string[] | distinct attested readings other than `selected` |
-| `notes` | string | human-readable justification |
-
-## Provenance
+## Apparatus entry (one variation unit where the witnesses differ)
 
 | field | type | description |
 |---|---|---|
-| `generated_at` | string | ISO-8601 UTC build time |
-| `builder` | string | `build_critical_edition.py` |
-| `collation_source` | string | repo-relative path of the source collation file |
-| `dpd_validation_source` | string\|null | DPD source used to validate readings (see `collate_nikaya.get_dpd_validation_source`) |
-| `collation_stats` | object | counts from collation: `total_positions`, `orthographic`, `errors`, `variants`, `uncertain`, `match`, … |
+| `n` | int | entry number within the text (1-based) |
+| `pts` | [int, int] | base (Ee) token span, end exclusive. `[k, k]` = an addition between base tokens k−1 and k |
+| `base` | string | the Ee text of the span (`""` for an addition) |
+| `category` | string | primary category: the highest-ranked category among the readings, in the order lexical, morphological, omission, addition, peyyala, word_division, orthographic |
+| `categories` | string[] | all categories among the readings, same order |
+| `readings` | object[] | every distinct reading (below); the base reading first |
+| `loc` | object | per non-base witness: `[lo, hi]` token span in that witness (`lo == hi`: empty reading at that position) |
+| `page` | string | PTS page of the base span, e.g. `D i 3` (only where the GRETIL text carries page breaks) |
+| `sc_seg` | string | SuttaCentral segment id at the M reading, e.g. `dn1:1.6.3` |
 
-## Not yet included (follow-up)
+Reading object:
 
-A single reconstructed *running* critical text (base token stream with the
-selected readings applied) is a presentation layer on top of this apparatus and
-is not emitted yet; it requires mapping apparatus positions back onto a base
-witness's token sequence.
+| field | type | description |
+|---|---|---|
+| `text` | string | surface form (first attesting witness's spelling; `""` = no text) |
+| `wits` | string[] | witnesses with this reading (identical after encoding folds) |
+| `base` | bool | present (true) on the reading shared with Ee |
+| `category` | string | category of this reading relative to the base reading (absent on the base reading) |
+| `features` | string[] | detail: spelling folds (`nasal`, `vowel_length`, `gemination`, `l_retroflex`), `word_division`, `sandhi`, or the categories of the word pairs inside a multi-word reading |
+| `singular` | bool | attested by one witness only, with at least three witnesses present |
+| `dpd` | (string\|null)[] | per token: `form` (inflected form of a DPD headword), `sandhi` (known to DPD only as a sandhi compound), `variant` (listed by DPD only as a variant or spelling), `null` (not in DPD). DPD v0.4 `dpd.db`, table `lookup` |
+| `sim` | float | for `lexical` readings: character similarity to the base (0 to 1) |
+| `weak_pairing` | bool | `lexical` reading with `sim` < 0.5: the pairing may reflect misalignment rather than a variant |
+
+## Categories (operational definitions)
+
+Applied to a reading R against the base reading B (token keys after the
+encoding folds: case, Unicode composition, ṁ/ŋ → ṃ, hyphens and quotation marks
+inside a word):
+
+| category | definition |
+|---|---|
+| `addition` | B empty, R not (R present in the witness, absent from Ee) |
+| `omission` | R empty, B not. Consecutive omissions by the same witnesses, with all other witnesses agreeing with Ee, are one entry |
+| `peyyala` | either side contains the abbreviation marker (`…pe…`, `-pe-`, `.pe.`, `…la…`, `…pa…`, `[pe`), or an addition/omission consists only of it |
+| `word_division` | the same letters divided differently: R and B concatenate to the same string, or to the same string up to the spelling folds below and vowel coalescence at a junction (*yev' assa* / *yevassa*; *evam āha* / *evamāha*; *yena āyasmā* / *yenāyasmā*) |
+| `orthographic` | same division, every word equal after the spelling folds: nasal (ṃ ṅ ñ ṇ n m before a consonant or word-finally; ṃ/m before a vowel), vowel length except word-final, geminate consonants, ḷ/l |
+| `morphological` | same stem, different ending: after the folds the readings share a prefix of at least 3 letters and at least half the shorter word, and each differs in at most its last 4 letters (*tumhe* / *tumhehi*; *bhikkhu* / *bhikkhū*) |
+| `lexical` | any other difference |
+
+Word-final vowel length is morphological, not orthographic. Retroflex/dental,
+b/p, and v/b alternations are lexical under these rules. The categories
+describe the kind of difference; they do not judge which reading is correct.
+
+## Stats (`stats`)
+
+`base_tokens`, `units` (variation units), `varying_units`, `entries`,
+`entries_by_category`, `readings_by_witness` (per non-base witness: count of
+entries by the category of that witness's reading, plus `agrees_with_base`),
+`singular_readings` (per witness, by category; `base_reading` for Ee),
+`tokens_by_witness` (`omitted_base_tokens`, `added_tokens`), `weak_pairings`.
+
+Corpus-wide statistics (collection × witness × category) are produced by
+`scripts/collation_stats.py`.
+
+## Exports
+
+- `Canon.export_apparatus(path)` / `pali.apparatus.export_apparatus_csv`: long
+  CSV, one row per reading per entry (for R).
+- `Canon.export_apparatus_stats(path)`: counts by collection × witness × category.
+- `src/typeset_critical.py`: LaTeX (reledmac) of the Mahāsaṅgīti text with the
+  apparatus as A-series notes: lemma = printed M reading; other readings with
+  sigla; `om.` for omissions; `post X add.` for material M lacks;
+  `--categories` tags readings with their category.
