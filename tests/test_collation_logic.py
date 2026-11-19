@@ -76,6 +76,8 @@ class TestOrthoKey:
         ("paññāpenti", "paññapenti"),     # medial vowel length
         ("ubbillāvitattaṃ", "ubbilāvitattaṃ"),  # gemination
         ("nāḷandaṃ", "nālandaṃ"),         # ḷ/l
+        ("paṭhavī", "pathavī"),           # retroflex/dental
+        ("vyākaroti", "byākaroti"),       # vy/by
     ])
     def test_equal(self, a, b):
         assert cc.ortho_key(a) == cc.ortho_key(b)
@@ -83,7 +85,8 @@ class TestOrthoKey:
     @pytest.mark.parametrize("a,b", [
         ("bhikkhu", "bhikkhū"),           # final vowel length is morphology
         ("dhamma", "dhammaṃ"),            # presence of a nasal ending
-        ("paṭi", "pati"),                 # retroflex/dental kept
+        ("pāṭika", "pāthika"),            # aspiration kept
+        ("nādika", "nātika"),             # voicing kept
     ])
     def test_unequal(self, a, b):
         assert cc.ortho_key(a) != cc.ortho_key(b)
@@ -103,6 +106,7 @@ class TestSandhiEqual:
         (("yena", "āyasmā"), ("yenāyasmā",)),
         (("ca", "eva"), ("ceva",)),
         (("bhikkhusatehī", "ti"), ("bhikkhusatehīti",)),
+        (("paṭhamaṃ", "jhānaṃ"), ("paṭhamajjhānaṃ",)),     # nasal assimilated at junction
     ])
     def test_word_division(self, split, joined):
         assert cc.sandhi_equal(split, joined)
@@ -357,6 +361,14 @@ class TestCollatorGlue:
         toks = cc.tokenize_witness(cn.clean_gretil_text(raw), "pts")
         assert toks.keys == ["bhāseyyuṃ", "tatra", "tumhehi", "hoti", "atha", "kho", "bhagavā"]
         assert toks.page_breaks == [(1, "3"), (4, "2")]
+
+    def test_sc_headings_excluded(self):
+        import collate_nikaya as cn
+        assert cn.is_sc_heading("dn1:0.2") and cn.is_sc_heading("dn1:1.0") and cn.is_sc_heading("dn1:1.11.0")
+        assert not cn.is_sc_heading("dn1:1.1.1") and not cn.is_sc_heading("dhp1:10")
+        segs = [{"id": "dn1:1.0", "pali": "1. Paribbājakakathā"}, {"id": "dn1:1.1.1", "pali": "Evaṃ me sutaṃ"}]
+        assert cn.clean_sc_segments(segs) == "Evaṃ me sutaṃ"
+        assert cn.sc_token_segments(segs) == ["dn1:1.1.1"] * 3
 
     def test_no_cap_anywhere(self):
         import inspect

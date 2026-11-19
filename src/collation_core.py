@@ -192,7 +192,9 @@ def ortho_key(k: str) -> str:
     ṃ before a vowel -> 'm' (anusvāra/homorganic nasal conventions, evaṃ/evam,
     saṃgha/saṅgha); (b) vowel length except word-final (word-final length is
     morphological: bhikkhu/bhikkhū); (c) geminate consonants (incl. aspirates,
-    kkh/kh); (d) ḷ/l. Everything else (retroflex/dental, b/p, v/b, ...) is kept.
+    kkh/kh); (d) ḷ/l; (e) retroflex/dental ṭ/t, ḍ/d, ṇ/n (paṭhavī/pathavī,
+    Pāṭika/Pāthika); (f) vy/by (vyākaroti/byākaroti). Everything else (b/p, d/t,
+    jj/ññ, ...) is kept.
     """
     if not k:
         return k
@@ -201,6 +203,8 @@ def ortho_key(k: str) -> str:
     if len(k) > 1:
         k = re.sub(r"[āīū](?!$)", lambda m: _SHORT[m.group(0)], k)
     k = k.replace("ḷ", "l")
+    k = k.replace("ṭ", "t").replace("ḍ", "d").replace("ṇ", "n")
+    k = k.replace("by", "vy")
     k = re.sub(r"([^aāiīuūeo])\1", r"\1", k)
     return k
 
@@ -223,8 +227,17 @@ def _fold_l(k):
     return k.replace("ḷ", "l")
 
 
+def _fold_retroflex(k):
+    return k.replace("ṭ", "t").replace("ḍ", "d").replace("ṇ", "n")
+
+
+def _fold_vb(k):
+    return k.replace("by", "vy")
+
+
 _FOLDS = (("nasal", _fold_nasal), ("vowel_length", _fold_length),
-          ("gemination", _fold_gem), ("l_retroflex", _fold_l))
+          ("gemination", _fold_gem), ("l_retroflex", _fold_l),
+          ("retroflex_dental", _fold_retroflex), ("vy_by", _fold_vb))
 
 
 def ortho_features(x: str, y: str) -> list:
@@ -303,12 +316,21 @@ def sandhi_equal(split: tuple, joined: tuple) -> bool:
     rb = [(m.group(0), m.start(), m.end()) for m in _RUN_RE.finditer(b)]
     if len(ra) != len(rb):
         return False
+    used = set()  # at most one lenient run per junction
     for (x, xs, xe), (y, ys, ye) in zip(ra, rb):
         if x == y:
             continue
+        js = [("a", j) for j in ja if xs <= j <= xe] + [("b", j) for j in jb if ys <= j <= ye]
+        if not js or any(j in used for j in js):
+            return False
         if x[0] in _VOWELS and y[0] in _VOWELS:
-            if any(xs <= j <= xe for j in ja) or any(ys <= j <= ye for j in jb):
-                continue
+            used.update(js)
+            continue
+        # nasal assimilated at the junction: paṭhamaṃ jhānaṃ / paṭhamajjhānaṃ
+        if x[0] not in _VOWELS and y[0] not in _VOWELS and \
+                x.replace("m", "") == y.replace("m", "") and x.replace("m", ""):
+            used.update(js)
+            continue
         return False
     return True
 

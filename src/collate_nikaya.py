@@ -294,12 +294,22 @@ def load_bjt_via_mapping(nikaya: str, sutta_id: str) -> dict | None:
     return None
 
 
+def is_sc_heading(seg_id: str) -> bool:
+    """SuttaCentral editorial headings: ids ':0.x' (text titles) and ids whose
+    last component is 0 (section headings such as dn1:1.0 '1. Paribbājakakathā').
+    They are SC's own titles, not text of the Mahāsaṅgīti, and are not collated."""
+    if ':0.' in seg_id:
+        return True
+    tail = seg_id.split(':', 1)[1] if ':' in seg_id else ''
+    return tail == '0' or tail.endswith('.0')
+
+
 def clean_sc_segments(segments: list) -> str:
-    """Extract and clean SC text from segments."""
+    """Extract and clean SC text from segments (headings excluded)."""
     text_parts = []
     for seg in segments:
         seg_id = seg.get('id', '')
-        if ':0.' in seg_id:
+        if is_sc_heading(seg_id):
             continue
         pali = seg.get('pali', '')
         if pali:
@@ -1006,7 +1016,7 @@ def sc_token_segments(segments: list):
     ids = []
     for seg in segments:
         sid = seg.get("id", "")
-        if ":0." in sid or not seg.get("pali"):
+        if is_sc_heading(sid) or not seg.get("pali"):
             continue
         ids.extend([sid] * len(core.tokenize_witness(seg["pali"], "sc")))
     return ids
