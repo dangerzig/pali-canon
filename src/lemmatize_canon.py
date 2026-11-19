@@ -44,8 +44,11 @@ SANDHI_PARTICLES = {
     'pī': {'lemma': 'api', 'pos': 'ind'},     # also (lengthened)
     'va': {'lemma': 'va', 'pos': 'ind'},      # or, like
     'vā': {'lemma': 'vā', 'pos': 'ind'},      # or
-    'ti': {'lemma': 'ti', 'pos': 'ind'},      # quotation marker
-    'tī': {'lemma': 'ti', 'pos': 'ind'},      # quotation (lengthened)
+    # The quotative clitic has one lemma, iti, wherever it occurs (free-
+    # standing ti, DPD's host + iti deconstructions, and these particle
+    # splits). Lemmatizer v1 recorded 'ti' here.
+    'ti': {'lemma': 'iti', 'pos': 'ind'},     # quotation marker
+    'tī': {'lemma': 'iti', 'pos': 'ind'},     # quotation (lengthened)
     'tu': {'lemma': 'tu', 'pos': 'ind'},      # but
     'tū': {'lemma': 'tu', 'pos': 'ind'},      # but (lengthened)
 }
@@ -238,7 +241,37 @@ READING_OVERRIDES: dict[str, tuple[str, str, str]] = {
     "pe": ("peyyāla", "nt",
            "pe is the editorial abbreviation for peyyāla (elided repetition). "
            "None of DPD's readings of the spelling (pa adj 'in comps', root "
-           "pā, letter pa, pāti, peti) is right, and counts cannot tell."),
+           "pā, letter pa, pāti, peti) is right, and counts cannot tell. "
+           "Tokens are also flagged editorial (EDITORIAL_MARKERS) so that "
+           "frequency counts and exports leave them out by default."),
+    "sato": ("sata", "pp",
+             "Dan Zigmond's decision (2026-11-19): sato is overwhelmingly "
+             "sata 'mindful' (pp of sarati), as in sato sampajāno. DPD lists "
+             "it first as the pronoun sa and, by mass, Rule 3 picks the "
+             "participle santa ('of one who is'); neither is the usual sense. "
+             "santa remains in lemma_alternatives."),
+}
+
+
+# Overrides that settle a genuinely context-dependent form: the other DPD
+# readings are kept in lemma_alternatives (for ti, pe, and ve they are not
+# real alternatives and are dropped).
+CONTEXT_DEPENDENT_OVERRIDES = frozenset({"sato", "sati", "satiṃ", "satiyā"})
+
+# Free-standing marks of editorial abbreviation rather than words of the text.
+# Such tokens keep their lemma but carry {"editorial": <marker>}, and the
+# frequency and stats code (lemmatizer stats, pali.vocab) skips them unless
+# asked to include them.
+EDITORIAL_MARKERS: dict[str, str] = {"pe": "peyyala"}
+
+# Lemma spellings merged into another lemma wherever they occur (free tokens
+# and components, and in the prior table): (target lemma, pos, reason).
+LEMMA_MERGES: dict[str, tuple[str, str, str]] = {
+    "chandas": ("chanda", "masc",
+                "Dan Zigmond's decision (2026-11-19): DPD lists chandas 2.1 "
+                "(mano group, 'desire') beside chanda 1 'desire', so chando "
+                "and chandaṃ went to chandas. The word gets one lemma, chanda; "
+                "the rare chandas 1.1 'metre' is merged too."),
 }
 
 
@@ -439,6 +472,7 @@ except ImportError:
         sandhi: Optional[list] = None
         components: Optional[list] = None
         lemma_alternatives: Optional[list] = None
+        editorial: Optional[str] = None
 
         def to_dict(self) -> dict:
             """Convert to dict, excluding None values."""
@@ -455,6 +489,8 @@ except ImportError:
                 d["components"] = self.components
             if self.lemma_alternatives:
                 d["lemma_alternatives"] = self.lemma_alternatives
+            if self.editorial:
+                d["editorial"] = self.editorial
             return d
 
 
@@ -1266,6 +1302,8 @@ class Lemmatizer:
                 # Handle sandhi: ñca → ṃ + ca, etc.
                 if base.endswith('ñ') and particle == 'ca':
                     base = base[:-1] + 'ṃ'
+                if particle_info['lemma'] == 'iti' and "overrides" not in self.rules:
+                    particle_info = {'lemma': 'ti', 'pos': 'ind'}  # v1 behaviour
                 return (base, particle, particle_info)
         return None
 
@@ -1672,8 +1710,10 @@ class Lemmatizer:
             for src, via_form in sources:
                 demoted = (free_standing and "free" in self.rules
                            and (non_free or is_non_free(src['pos'], src['grammar'])))
-                r = Reading(clean_lemma(src['lemma_1']), src['pos'], self._root_of(src),
-                            rank, demoted, via_form, citation)
+                lemma, pos, root = clean_lemma(src['lemma_1']), src['pos'], self._root_of(src)
+                if "overrides" in self.rules and lemma in LEMMA_MERGES:
+                    lemma, pos = LEMMA_MERGES[lemma][0], LEMMA_MERGES[lemma][1]
+                r = Reading(lemma, pos, root, rank, demoted, via_form, citation)
                 prev = by_key.get(r.key)
                 if prev is None:
                     by_key[r.key] = r
@@ -1758,8 +1798,11 @@ class Lemmatizer:
         chosen, pool, rule = self._choose_reading(readings)
         em_pool = pool
         if override:
-            chosen, pool, rule = override, [override], "override"
-            em_pool = pool
+            chosen, rule = override, "override"
+            em_pool = [override]  # an override anchors its reading
+            if word not in CONTEXT_DEPENDENT_OVERRIDES:
+                pool = [override]
+            # else the other readings stay visible as alternatives (sato: santa)
         elif bug_b is not None:
             row = self._headword_row(bug_b)
             chosen = Reading(clean_lemma(row['lemma_1']), row['pos'], self._root_of(row),
@@ -1779,6 +1822,8 @@ class Lemmatizer:
             if r.lemma != chosen.lemma and r.lemma not in alts:
                 alts.append(r.lemma)
         token.lemma_alternatives = alts or None
+        if "overrides" in self.rules and word in EDITORIAL_MARKERS:
+            token.editorial = EDITORIAL_MARKERS[word]
         return True
 
     def _apply_headword_to_token(self, token: TokenInfo, row) -> bool:
@@ -2087,7 +2132,7 @@ class Lemmatizer:
             token = self.cache.get(word)
             if token and (token.lemma or token.sandhi):
                 words_found += 1
-                if token.lemma:
+                if token.lemma and not getattr(token, 'editorial', None):
                     lemma_counts[token.lemma] += 1
             else:
                 words_not_found += 1

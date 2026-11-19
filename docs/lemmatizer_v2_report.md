@@ -1,7 +1,7 @@
 # Lemmatizer v2: what changed, and how much
 
 Branch `lemmatizer-v2`, DPD v0.4.20261026. Written 2026-11-19 for the LRE
-revision; v2 is to be frozen by 29 Nov 2026, before the blind evaluation
+revision (revised the same day to apply Dan's decisions); v2 is to be frozen by 29 Nov 2026, before the blind evaluation
 sample is drawn. Nothing here looks at a random sample of the corpus: the
 blast radius covers every surface type, and the only gold data used is the
 UD treebank (DN 14), which is therefore **development data** for v2.
@@ -59,35 +59,56 @@ give the committed v1 lemma and pos).
      (`PRIOR_MARGIN = 2`). DPD lists the usual reading first, so its order is
      evidence too; the near ties are where global counts mislead (kappe: kappa
      612 vs kappeti 677; apāyaṃ: apāya vs aorist apāyi; rasa vs rasas). The
-     margin keeps 331 types (12,253 tokens) at DPD's order that bare argmax
+     margin keeps 329 types (12,135 tokens) at DPD's order that bare argmax
      would have moved.
    - Ties, and lemmas never seen, go to DPD order. Within the chosen lemma,
      DPD's first reading gives pos and root.
-   - The table is `data/lemmatizer/lemma_priors_v2.json`: 48,464 lemmas,
-     estimated from 2,514,596 free-standing tokens of which 482,445 are
-     ambiguous (5,455 ambiguous candidate sets), converged in 6,159 rounds
+   - The table is `data/lemmatizer/lemma_priors_v2.json`: 48,463 lemmas,
+     estimated from 2,514,596 free-standing tokens of which 480,638 are
+     ambiguous (5,452 ambiguous candidate sets), converged in 6,159 rounds
      (stop when no mass moves by 0.001 tokens), sha256
-     `b25032dfc6a84387bfd5883ccc7201b568b015425cbe4d6f22ca8c551acace27` over the
+     `cb33598bae28a4c6835270ff9dfc96c6c9e995249965e6b3bc8674926fe5f96f` over the
      canonical JSON of the priors. The lemmatizer verifies the checksum on load.
      `lemmatize_canon.py --estimate-priors` rebuilds it; the run is
      deterministic (types and sets are visited in sorted order; masses are
      rounded to 0.001).
    - DPD's `ebt_count` is not used: it counts a spelling, not a lemma.
-4. **Overrides** (`overrides`, `READING_OVERRIDES`), each with its reason in
-   the code, for forms counts cannot settle:
-   - ti, tī -> iti: the quotative clitic cut off by the tokenizer at a closing
-     quotation mark (dhammo’ti). DPD's readings are the numeral stem, ti 2
-     "in comps, abbrev of iti", and a verbal ending; the deconstructor already
-     gives iti for host + ti splits.
-   - pe -> peyyāla: the editorial abbreviation for elided repetition; none of
-     DPD's readings of the spelling is right.
+4. **Overrides** (`overrides`), each with its reason in the code, for forms
+   counts cannot settle. Items marked (Dan) are Dan Zigmond's decisions of
+   19 Nov 2026 on the questions this report first raised.
+   - ti, tī -> iti, **everywhere** (Dan): free-standing ti is the quotative
+     clitic cut off by the tokenizer at a closing quotation mark
+     (dhammo’ti); DPD's readings are the numeral stem, ti 2 "in comps,
+     abbrev of iti", and a verbal ending. The deconstructor already gives iti
+     for host + ti splits, and the particle-split path (`SANDHI_PARTICLES`)
+     now records iti as well, so the clitic has a single lemma.
+   - pe -> peyyāla (Dan): the editorial abbreviation for elided repetition;
+     none of DPD's readings of the spelling is right. These tokens also carry
+     `"editorial": "peyyala"` (`EDITORIAL_MARKERS`), and the frequency and
+     stats code leaves them out by default: `pali.vocab.Vocabulary` (and so
+     `Canon.get_vocabulary`, the document-term matrices, and the R-package
+     exports built from tokens) unless `include_editorial=True`, and the
+     lemmatizer's `top_lemmas` statistics.
+   - sato -> sata "mindful" (pp of sarati) (Dan): DPD lists sato first as the
+     pronoun sa, and Rule 3 by mass picks santa ("of one who is"); the usual
+     sense is sata (sato sampajāno). santa and sa stay in
+     `lemma_alternatives`.
+   - chandas -> chanda, **every reading** (Dan, `LEMMA_MERGES`): DPD lists
+     chandas 2.1 (mano group, "desire") beside chanda 1, so chando and
+     chandaṃ had gone to chandas; the word now has one lemma, in free tokens,
+     components, and the prior table. (The rare chandas 1.1 "metre" is merged
+     too.)
    - ve -> ve: the emphatic particle has only its own count as evidence and
      ties with vāti within the margin.
    - sati, satiṃ, satiyā -> sati (fem): every form of sati "mindfulness" is
      also a form of santa, the participle of atthi, so counts cannot separate
      them and EM gives all to santa. Both uses are frequent (sati upaṭṭhitā vs
      imasmiṃ sati); only context can decide, so v2 keeps DPD's first reading,
-     as v1 did.
+     as v1 did. santa stays in `lemma_alternatives`.
+
+   For sato and the sati family (`CONTEXT_DEPENDENT_OVERRIDES`) the other
+   readings are kept as alternatives; for ti, pe, and ve they are not real
+   alternatives and are dropped.
 
 The existing audited behaviour is unchanged: the quotative and homograph
 logic (`_select_deconstruction`, Bug A, the -nti rule) runs before any of
@@ -96,7 +117,7 @@ The full quotative test file passes unchanged.
 
 **Ambiguity is now recorded.** A free-standing token whose readings (after
 Rules 1 and 2) include more than one lemma gets `lemma_alternatives`, the
-other candidate lemmas. 482,508 tokens (16.9%; 7,599 types) carry it. The
+other candidate lemmas. 483,439 tokens (17.0%; 7,595 types) carry it. The
 field is optional: `pali.models.Token`, `Segment.from_dict`, the exports, and
 the R-package export all handle its absence or presence (the R export works
 from lemmas only and ignores it).
@@ -132,8 +153,8 @@ locative absolute "imasmiṃ sati") are context-dependent and stay as errors.
 
 ### Blast radius
 
-2,834 types and 329,797 tokens (11.58% of tokens) change top-level lemma from
-v1 to v2; 57,311 more tokens change only in the lemmas of their sandhi or
+2,828 types and 328,831 tokens (11.55% of tokens) change top-level lemma from
+v1 to v2; 57,351 more tokens change only in the lemmas of their sandhi or
 compound components (Rules 1 and 3 also apply to components, without Rule 2).
 By rule (tables below; each change is attributed to the first rule that made
 it):
@@ -143,17 +164,21 @@ it):
 | 1 forms | 201 | 50,049 |
 | 2 free | 411 | 109,138 |
 | 3 priors | 2,272 | 124,127 |
-| overrides | 13 | 94,862 |
+| overrides | 24 | 96,714 |
 
 The override row is dominated by ti -> iti (50,520) and pe -> peyyāla
 (41,575; Rule 2 had moved pe from pa to pāti, and the override fixes that).
-Its other rows are knock-on effects through the priors: once pe and sati
-anchor their own lemmas, pāti and santa lose mass, so pare returns to para
-and petaṃ to peta.
+It also holds sato -> sata (854), the sati family (1,889), and every chandas
+form -> chanda (970, chando and chandaṃ above all). Its other rows are
+knock-on effects through the priors: once pe, sati, and sato anchor their
+own lemmas, pāti and santa lose mass, so pare returns to para, petaṃ to
+peta, and satānaṃ (28) moves from santa to sata (genitive plural; it may be
+santa "of the good" or sata "hundred" in context). 41,575 tokens (all of pe)
+carry the editorial flag.
 
-By decision, over all corpus tokens: 1,935,902 are decided by DPD order with
-only one lemma left (or no priors), 360,404 by Rule 3 agreeing with DPD's
-order, 122,041 by Rule 3 moving away from it, 94,411 by an override, and 1,838
+By decision, over all corpus tokens: 1,936,855 are decided by DPD order with
+only one lemma left (or no priors), 360,433 by Rule 3 agreeing with DPD's
+order, 120,205 by Rule 3 moving away from it, 95,265 by an override, and 1,838
 by Bug B.
 
 ## Spot checks and reasoning
@@ -177,53 +202,30 @@ I read the top 50 of every table below (and about 150 more Rule 3 changes).
   their own indeclinables (yathābhūtaṃ, ajjhattaṃ, bahiddhā, tathā, sammā,
   santike, sayaṃ, alaṃ, pacchā).
 
-### Flagged for Dan
+### Decisions (Dan Zigmond, 19 Nov 2026)
 
-These are the changes I am least sure of. None is unambiguous in context;
-some are DPD conventions you may prefer to keep or undo.
+The first version of this report flagged the changes below. Dan decided:
 
-1. **ti -> iti** (50,520 tokens) is a convention change: the free-standing
-   quotative now has the same lemma as the deconstructor's host + iti splits
-   and the treebank, but top-lemma tables in the paper will show iti, not ti.
-   The particle-split path (`SANDHI_PARTICLES`, part of the 195 particle-split
-   types) still records a trailing ti as lemma ti; I left it alone, but it
-   could be changed to iti for consistency.
-2. **pe -> peyyāla** (41,575): removes a high-frequency non-word from lemma
-   counts in a new way; if the paper's frequency analyses should drop
-   peyyāla entirely, that is a filter, not a lemma choice.
-3. **bhante -> bhavant** (9,255): DPD's form headword says "voc sg & pl of
-   bhavant"; v1 had bhanta "wandering" (pp of bhamati), which is wrong. Many
-   grammars treat bhante as from bhadanta. v2 follows DPD.
-4. **Ordinal and other adverbs**: paṭhamaṃ, dutiyaṃ (kept by the margin),
-   tatiyaṃ, catutthaṃ -> the indeclinables paṭhamaṃ etc. In counting
-   formulas ("dutiyampi", "tatiyampi") that is right; where they modify a
-   noun (paṭhamaṃ jhānaṃ) the ordinal is right. Context-dependent.
-5. **sato** (854) v1 sa (pron, wrong) -> santa (prp). Most tokens are
-   probably sata "mindful" (sato sampajāno), which is also among the
-   readings; neither version gets it.
-6. **chando/chandaṃ -> chandas** (839): DPD lists chandas 2.1 "desire" (mano
-   group) beside chanda; v2 now splits one word across two lemma spellings.
-   (rasa/rasas and vaya/vayas, which would do the same, are held at DPD's
-   order by the margin.)
-7. **assa** (792) v1 assa "horse" -> ima (gen/dat). Better on average (assa
-   is mostly "of this" or the optative "would be"), but not always.
-8. **ito** (805) -> ima (v1 ita, "gone", an in-comps pp). DPD also has ito as
-   an adverb; the treebank lemmatizes it ito (or eti).
-9. **tvaṃ, tumhe, vo, tuvaṃ** -> tvaṃ (v1 tumha). The 2nd-person pronoun now
-   has the lemma tvaṃ (DPD lists both tumha and tvaṃ), parallel to ahaṃ for
-   the 1st person.
-10. **The sati family** is held at sati by override; the cost is the 20
-    locative absolutes in DN 14 and their parallels.
-11. **no** stays ahaṃ (pronoun) although DPD's no 1.x is the negative and
-    interrogative particle; in the Abhidhamma "no" is mostly the negative.
-    Context-dependent; recorded in lemma_alternatives.
+1. **ti -> iti everywhere**, including sandhi-split particles. Applied.
+2. **pe -> peyyāla**, flagged editorial and left out of frequency counts and
+   exports by default. Applied.
+3. **sato -> sata** by override, santa kept as an alternative. Applied.
+4. **chandas -> chanda** for every reading. Applied.
+5. **Accepted as DPD convention:** bhante -> bhavant (DPD: "voc sg & pl of
+   bhavant"; v1's bhanta "wandering" was wrong), assa -> ima, ito -> ima,
+   and tumha -> tvaṃ (tvaṃ, tumhe, vo, tuvaṃ, tumhākaṃ, tuyhaṃ).
+6. **No change; for the error analysis:** ordinals vs their adverbs
+   (paṭhamaṃ, tatiyaṃ, catutthaṃ now the indeclinables; dutiyaṃ kept as the
+   ordinal by the margin), sati as the locative absolute (held at sati by
+   override), no (stays ahaṃ although in the Abhidhamma it is mostly the
+   negative), and va (eva vs iva).
 
 ## Out of scope (for the paper's error analysis)
 
 Context-dependent choices that type-level lemmatization cannot make: sati as
 the locative absolute of atthi ("imasmiṃ sati"), no as negative vs pronoun,
-sato as sata vs santa, ordinals vs their adverbs, va as eva vs iva, and
-vocative vs other uses. The `lemma_alternatives` field marks these tokens, so
+sato as sata (chosen) vs santa, ordinals vs their adverbs, va as eva vs iva,
+and vocative vs other uses. The `lemma_alternatives` field marks these tokens, so
 the evaluation can report accuracy separately for ambiguous and unambiguous
 tokens.
 
@@ -263,13 +265,13 @@ Corpus: 153,715 types, 2,847,446 tokens.
 | forms | 201 | 50,049 | 824 | 8,309 | 0 | 0 |
 | free | 411 | 109,138 | 3 | 5 | 265 | 14,868 |
 | priors | 2,272 | 124,127 | 8,842 | 49,740 | 17 | 243 |
-| overrides | 13 | 94,862 | 144 | 351 | 1 | 1 |
+| overrides | 24 | 96,714 | 255 | 572 | 1 | 1 |
 
-Net v1 -> v2: 2,834 types / 329,797 tokens change top-level lemma (11.58% of tokens); 57,311 further tokens change only in their component lemmas. (Per-rule rows can sum to more than the net figure where a later rule changes a type again.)
+Net v1 -> v2: 2,828 types / 328,831 tokens change top-level lemma (11.55% of tokens); 57,351 further tokens change only in their component lemmas. (Per-rule rows can sum to more than the net figure where a later rule changes a type again.)
 
 ## Ambiguity recorded in v2
 
-Tokens with `lemma_alternatives`: 482,508 (16.9%), 7,599 types.
+Tokens with `lemma_alternatives`: 483,439 (17.0%), 7,595 types.
 
 | Form | Tokens | v2 lemma | Alternatives |
 |---|---:|---|---|
@@ -364,7 +366,7 @@ Tokens with `lemma_alternatives`: 482,508 (16.9%), 7,599 types.
 | arahato | 895 | araha (adj) | arahant (masc) |
 | bhavaṃ | 880 | bhava (masc) | bhavant (masc) |
 | ṭhānaṃ | 879 | ṭha (adj) | ṭhāna (nt) |
-| sato | 854 | sa (pron) | santa (prp) |
+| sato | 854 | sa (pron) | sata (pp) |
 | taṇhā | 819 | taṇha (adj) | taṇhā (fem) |
 | ito | 805 | ita (pp) | ima (pron) |
 | assa | 792 | assa (masc) | ima (pron) |
@@ -706,14 +708,25 @@ Tokens with `lemma_alternatives`: 482,508 (16.9%), 7,599 types.
 | ti | 50,520 | ti (card) | iti (ind) |
 | pe | 41,575 | pāti (pr) | peyyāla (nt) |
 | sati | 1,588 | santa (prp) | sati (fem) |
+| sato | 854 | santa (prp) | sata (pp) |
+| chando | 516 | chandas (masc) | chanda (masc) |
 | ve | 432 | vāti (pr) | ve (ind) |
+| chandaṃ | 323 | chandas (masc) | chanda (masc) |
 | pare | 259 | pāti (pr) | para (pron) |
 | satiyā | 161 | santa (prp) | sati (fem) |
 | sante | 141 | santa (prp) | atthi (pr) |
 | satiṃ | 135 | santa (prp) | sati (fem) |
+| chandassa | 51 | chandas (masc) | chanda (masc) |
+| chandā | 41 | chandas (masc) | chanda (masc) |
+| satānaṃ | 28 | santa (masc) | sata (pp) |
 | petaṃ | 26 | peti (pr) | peta (pp) |
 | saṃ | 13 | santa (prp) | siyā (opt) |
+| chande | 10 | chandas (masc) | chanda (masc) |
+| chandasā | 9 | chandas (masc) | chanda (masc) |
+| chandena | 8 | chandas (masc) | chanda (masc) |
+| chandaso | 7 | chandas (masc) | chanda (masc) |
 | pante | 7 | pāti (pr) | panta (adj) |
+| chandan | 5 | chandas (masc) | chanda (masc) |
 | satīhi | 4 | santa (prp) | sati (fem) |
 | satīnaṃ | 1 | santa (prp) | sati (fem) |
 
@@ -723,54 +736,54 @@ Tokens with `lemma_alternatives`: 482,508 (16.9%), 7,599 types.
 |---|---:|---|---|
 | santeke | 49 | santa+ka | atthi+ka |
 | satiñca | 20 | santa+ca | sati+ca |
+| chandañca | 19 | chandas+ca | chanda+ca |
 | satiāyatane | 19 | santa+āyatana | sati+āyatana |
 | ottappitabbena | 14 | ottappi+ta+vena | ottappi+ta+va |
 | saccappaṭivedho | 12 | santa+appaṭivedha | sati+appaṭivedha |
+| akkusaloti | 10 | na+kusala+ti | na+kusala+iti |
 | satīti | 10 | santa+iti | sati+iti |
 | saticariyā | 9 | santa+cariyā | sati+cariyā |
 | samphalan | 7 | santa+phala | siyā+phala |
+| kissati | 6 | ka+ti | ka+iti |
 | parepi | 6 | pāti+api | para+api |
 | saccānulomikaṃ | 6 | santa+ānulomika | sati+ānulomika |
 | satisampannañca | 6 | santa+sampanna+ca | sati+sampanna+ca |
 | yathāgatigamanapathamatthakaṃ | 6 | yathāgati+gamana+pāti+matthaka | yathāgati+gamana+patha+matthaka |
+| bhavacchando | 5 | bhavati+chandas | bhavati+chanda |
+| nibbattayati | 5 | nir+vattayanta+ti | nir+vattayanta+iti |
 | saccaṭṭho | 5 | santa+aṭṭha | sati+aṭṭha |
 | saccārammaṇaññeva | 5 | santa+ārammaṇa+eva | sati+ārammaṇa+eva |
-| sampaggaṇhāti | 5 | santa+apaggaṇhā+ti | siyā+apaggaṇhā+ti |
+| sampaggaṇhāti | 5 | santa+apaggaṇhā+ti | siyā+apaggaṇhā+iti |
 | satimābhinande | 5 | santa+abhinandati | sati+abhinandati |
+| upalakkhayitvāti | 5 | upalakkheti+ti | upalakkheti+iti |
+| vītivattayīti | 5 | vīta+iva+tvaṃ+ti | vīta+iva+tvaṃ+iti |
+| chandoti | 4 | chandas+iti | chanda+iti |
+| nevācinati | 4 | na+cinanta+ti | na+cinanta+iti |
 | pantañca | 4 | pāti+ca | panta+ca |
+| pavīsati | 4 | pavisati+ti | pavisati+iti |
 | sampakkhandanalakkhaṇā | 4 | santa+apakkha+inda+anala+kkhaṇā | siyā+apakkha+inda+anala+kkhaṇā |
 | sañcetaniyaṃ | 4 | santa+cetas+niya | siyā+cetas+niya |
+| vibhāvīyati | 4 | vibhoti+vīyati+ti | vibhoti+vīyati+iti |
+| ālimpīyati | 4 | āli+apiya+ti | āli+apiya+iti |
+| bhavachando | 3 | bhavati+chandas | bhavati+chanda |
+| chandañce | 3 | chandas+ca | chanda+ca |
+| chandāgamanaṃ | 3 | chandas+gamana | chanda+gamana |
 | cittasampakkhandanatāya | 3 | citta+santa+apakkha+inda+nata | citta+siyā+apakkha+inda+nata |
+| ekacchandā | 3 | eka+chandas | eka+chanda |
+| nonīvaraṇādhipati | 3 | na+nīvaraṇa+adhipa+ti | na+nīvaraṇa+adhipa+iti |
+| noparāmāsādhipati | 3 | na+parāmāsa+adhipa+ti | na+parāmāsa+adhipa+iti |
+| noupādādhipati | 3 | na+upādā+adhipa+ti | na+upādā+adhipa+iti |
+| noupādānādhipati | 3 | na+upādāna+adhipa+ti | na+upādāna+adhipa+iti |
+| paribhogacchando | 3 | paribhoga+chandas | paribhoga+chanda |
+| pariyesanacchando | 3 | pariyesanā+chandas | pariyesanā+chanda |
+| paṭilābhacchando | 3 | paṭilābha+chandas | paṭilābha+chanda |
 | saccārammaṇā | 3 | santa+ārammaṇa | sati+ārammaṇa |
 | sambujjhitabbaṃ | 3 | santa+bujjhitabba | siyā+bujjhitabba |
+| sannidhicchando | 3 | sannidhi+chandas | sannidhi+chanda |
 | santepi | 3 | santa+api | atthi+api |
 | satinimittānaṃ | 3 | santa+nimitta | sati+nimitta |
 | saṃviruhitvā | 3 | santa+viruhati+itvā | siyā+viruhati+itvā |
 | saṅklesamattano | 3 | santa+klesa+atta | siyā+klesa+atta |
-| sabbavākyapathātīto | 2 | sabba+vākya+pāti+atīta | sabba+vākya+patha+atīta |
-| saccādi | 2 | santa+ādi | sati+ādi |
-| saccānulomikacittena | 2 | santa+ānulomika+citta | sati+ānulomika+citta |
-| sampabhāsati | 2 | santa+apa+bhāsati | siyā+apa+bhāsati |
-| sampadālessāmi | 2 | santa+apa+dala+ssāmi | siyā+apa+dala+ssāmi |
-| sampakkhandati | 2 | santa+apakkha+inda+ti | siyā+apakkha+inda+ti |
-| sampamathitā | 2 | santa+apa+mathita | siyā+apa+mathita |
-| sampamussati | 2 | santa+apa+mussati | siyā+apa+mussati |
-| sampamuyhanti | 2 | santa+apa+muyhati | siyā+apa+muyhati |
-| sampaṭipādiyitvā | 2 | santa+apaṭi+padī+itvā | siyā+apaṭi+padī+itvā |
-| sandhūmāyanti | 2 | santa+dhūmāyati | siyā+dhūmāyati |
-| satiparibandhānaṃ | 2 | santa+paribandha | sati+paribandha |
-| satiārakkhena | 2 | santa+ārakkha | sati+ārakkha |
-| saṃviditvā | 2 | santa+viditvā | siyā+viditvā |
-| saṃvisaṭṭho | 2 | santa+visaṭṭha | siyā+visaṭṭha |
-| saṅkalahaṃ | 2 | santa+kalaha | siyā+kalaha |
-| abhijānantasatipañha | 1 | abhijānanta+santa+pañha | abhijānanta+sati+pañha |
-| abhijānantasatipañho | 1 | abhijānanta+santa+pañha | abhijānanta+sati+pañha |
-| accantapemānugatassa | 1 | accanta+pāti+anugata | accanta+pema+anugata |
-| anurakkhisaṃ | 1 | anurakkhi+santa | anurakkhi+siyā |
-| atisantepi | 1 | ati+santa+api | ati+atthi+api |
-| buddhaguṇasatipaṭilābhapañha | 1 | buddhaguṇa+santa+paṭilābha+pañha | buddhaguṇa+sati+paṭilābha+pañha |
-| buddhaguṇasatipaṭilābhapañho | 1 | buddhaguṇa+santa+paṭilābha+pañha | buddhaguṇa+sati+paṭilābha+pañha |
-| buddhapemagatāsayaṃ | 1 | buddha+pāti+gata+sayaṃ | buddha+pema+gata+sayaṃ |
 
 ### Rule `overrides`: top 20 types whose pos alone changed
 

@@ -21,6 +21,9 @@ class Token:
     # form-headword and free-standing rules), when the choice was ambiguous.
     # Absent (None) for unambiguous tokens and for v1 output.
     lemma_alternatives: Optional[list[str]] = None
+    # Lemmatizer v2: set (e.g. "peyyala") on tokens that mark an editorial
+    # abbreviation rather than a word of the text; frequency code skips them.
+    editorial: Optional[str] = None
 
     def to_dict(self):
         """Convert to dict, excluding None values."""
@@ -37,6 +40,8 @@ class Token:
             d["components"] = self.components
         if self.lemma_alternatives:
             d["lemma_alternatives"] = self.lemma_alternatives
+        if self.editorial:
+            d["editorial"] = self.editorial
         return d
 
 
@@ -61,6 +66,7 @@ class Segment:
                     sandhi=t.get("sandhi"),
                     components=t.get("components"),
                     lemma_alternatives=t.get("lemma_alternatives"),
+                    editorial=t.get("editorial"),
                 )
                 for t in data["tokens"]
             ]
