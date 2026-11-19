@@ -173,7 +173,7 @@ def remove_inline_footnote_refs(text: str) -> str:
     return text
 
 
-def remove_inline_footnotes(text: str) -> str:
+def remove_inline_footnotes(text: str, keep=None) -> str:
     """Remove footnote fragments embedded within text lines.
 
     Catches patterns like:
@@ -188,11 +188,16 @@ def remove_inline_footnotes(text: str) -> str:
         r'syā|bausasa|bau\.|aṭṭhakathā'
     )
 
+    def drop(m):
+        if keep:
+            keep(m.group(0), m.start())
+        return ''
+
     # Remove numbered inline footnote clusters: "N.word,ms. N.word,ms."
     text = re.sub(
         r'\d+\.[\w\u0080-\u024F\u1E00-\u1EFF]+\s*[,\.]\s*'
         r'(?:' + ms_alt + r')\s*\.?\s*',
-        '', text, flags=re.IGNORECASE,
+        drop, text, flags=re.IGNORECASE,
     )
     # Remove standalone ", ms_abbreviation." after words
     text = re.sub(
@@ -230,8 +235,67 @@ def remove_variant_apparatus(text: str) -> str:
     return text
 
 
-def clean_bjt_text(html_content: str) -> str:
-    """Master cleaning function: HTML -> clean Pali text."""
+# ==================== Edition footnotes ====================
+#
+# The SLTP/BJT e-text prints the edition's own footnotes (mostly variant
+# readings with sigla: machasaṃ = Chaṭṭha Saṅgāyana, syā = Thai, sīmu =
+# Sinhalese MSS, [pts] ...) as lines at the foot of each BJT page, and
+# refers to them with digits glued to a word ("anubaddhā1") or, rarely,
+# standing alone. Until 2026-11 the footnote lines were deleted and the
+# inline fragments dropped. They are now kept in a 'notes' list beside
+# 'text' (BJT page, note number, note text, offset of the reference in
+# 'text', and the word it follows) so they can later feed the apparatus as
+# the edition's own variant notes.
+#
+# Implementation: BJT page markers and footnote references are replaced by
+# single private-use characters while cleaning (so that every other cleaning
+# step behaves exactly as before), and resolved at the end.
+
+PAGE_BASE = 0x100000    # chr(PAGE_BASE + n) marks the start of BJT page n
+REF_BASE = 0xF0000      # chr(REF_BASE + i) marks footnote reference no. i
+PAGE_CHAR = re.compile('[\U00100000-\U0010FFFD]')
+REF_CHAR = re.compile('[\U000F0000-\U000FFFFD]')
+SEPARATOR_LINE = re.compile(r'^\s*(?:-\s*){5,}$')
+
+
+def _page_index(text: str):
+    """Return a function pos -> BJT page in force at pos."""
+    import bisect
+    marks = [(m.start(), ord(m.group(0)) - PAGE_BASE)
+             for m in PAGE_CHAR.finditer(text)]
+    starts = [p for p, _ in marks]
+
+    def page_at(pos: int) -> int:
+        i = bisect.bisect_right(starts, pos) - 1
+        return marks[i][1] if i >= 0 else 0
+    return page_at
+
+
+def split_note_block(block: str) -> list:
+    """'1. Hirībalaṃ machasaṃ, syā 2. Viriyabalaṃ machasaṃ' ->
+    [(1, 'Hirībalaṃ machasaṃ, syā'), (2, 'Viriyabalaṃ machasaṃ')].
+
+    Note numbers run 1, 2, 3 ... within a page; a number that does not
+    continue the sequence is part of the note text. A block that does not
+    start with a number is returned as (None, block)."""
+    starts, last = [], None
+    for m in re.finditer(r'(?:^|(?<=[\s\.,;]))(\d+)\s*[\.\-]?\s*(?=\S)', block):
+        n = int(m.group(1))
+        if last is None or n == last + 1:
+            starts.append((m.start(1), m.end(), n))
+            last = n
+    out = []
+    lead = block[:starts[0][0]].strip() if starts else block.strip()
+    if lead:
+        out.append((None, lead))
+    for k, (s0, e0, n) in enumerate(starts):
+        end = starts[k + 1][0] if k + 1 < len(starts) else len(block)
+        out.append((n, block[e0:end].strip()))
+    return out
+
+
+def clean_bjt_text_with_notes(html_content: str) -> tuple:
+    """Master cleaning function: HTML -> (clean Pāli text, notes)."""
     # Step 1: Extract content chunk
     text = extract_content_chunk(html_content)
 
@@ -244,27 +308,119 @@ def clean_bjt_text(html_content: str) -> str:
     # Step 5: Remove formatting codes
     text = remove_formatting_codes(text)
 
-    # Step 6: Remove page/volume markers
+    # Step 6: Remove page/volume markers (BJT page markers become sentinels)
+    text = re.sub(
+        r'\[BJT\s*Page[^\]\d]*(\d+)[^\]]*\]',
+        lambda m: chr(PAGE_BASE + int(m.group(1))), text)
     text = remove_page_markers(text)
 
-    # Step 7: Remove footnote lines
-    lines = text.split('\n')
-    lines = [line for line in lines if not is_footnote_line(line)]
-    text = '\n'.join(lines)
+    # Step 7: Remove footnote lines, keeping them as notes
+    raw_notes = []   # (page, line)
+    page = 0
+    kept = []
+    after_sep = False
+    for line in text.split('\n'):
+        for m in PAGE_CHAR.finditer(line):
+            page = ord(m.group(0)) - PAGE_BASE
+            after_sep = False
+        bare = PAGE_CHAR.sub('', line)
+        if is_footnote_line(bare) or is_numbered_note_line(bare) \
+                or (after_sep and looks_like_note(bare)):
+            if SEPARATOR_LINE.match(bare):
+                after_sep = True
+            elif bare.strip():
+                raw_notes.append((page, bare.strip()))
+            # keep the page sentinel(s) of a removed line
+            if PAGE_CHAR.search(line):
+                kept.append(''.join(PAGE_CHAR.findall(line)))
+            continue
+        kept.append(line)
+    text = '\n'.join(kept)
 
-    # Step 8: Remove inline footnote fragments within text
-    text = remove_inline_footnotes(text)
+    # Step 8: Remove inline footnote fragments within text (kept as notes)
+    page_at = _page_index(text)
 
-    # Step 9: Remove inline footnote reference numbers
-    text = remove_inline_footnote_refs(text)
+    def keep_fragment(frag, pos):
+        raw_notes.append((page_at(pos), frag.strip()))
+    text = remove_inline_footnotes(text, keep_fragment)
+
+    # Step 9: Inline footnote reference numbers -> reference sentinels
+    refs = []   # (page, number)
+    page_at = _page_index(text)
+
+    def ref_repl(m):
+        refs.append((page_at(m.start()), int(m.group(2))))
+        return m.group(1) + chr(REF_BASE + len(refs) - 1)
+    text = re.sub(
+        r'([a-zāīūṭḍṇṅñṃḷ])(\d+)(?=[\s\.,;:\?\!\-\n\'\"\)]|$)',
+        ref_repl, text, flags=re.IGNORECASE)
+    text = PAGE_CHAR.sub('', text)
 
     # Step 10: Normalize whitespace
     text = text.replace('\u00a0', ' ')  # &nbsp; -> space
     text = re.sub(r'[ \t]+', ' ', text)
     text = re.sub(r'\n{3,}', '\n\n', text)
     text = re.sub(r'^\s+$', '', text, flags=re.MULTILINE)
+    text = text.strip()
 
-    return text.strip()
+    # Resolve reference sentinels into offsets in the final text
+    ref_at = {}
+    out = []
+    pos = 0
+    k = 0
+    for m in REF_CHAR.finditer(text):
+        out.append(text[k:m.start()])
+        pos += m.start() - k
+        k = m.end()
+        page_, num = refs[ord(m.group(0)) - REF_BASE]
+        prev = ''.join(out)[-60:]
+        words = re.findall(r'[^\s\.,;:]+', prev)
+        ref_at.setdefault((page_, num), (pos, words[-1] if words else ''))
+    out.append(text[k:])
+    text = ''.join(out)
+
+    notes = []
+    for page_, line in raw_notes:
+        for num, note in split_note_block(line):
+            if num is None and notes and notes[-1]['page'] == page_:
+                notes[-1]['text'] += ' ' + note
+                continue
+            off, anchor = ref_at.get((page_, num), (None, None))
+            notes.append({'page': page_, 'num': num, 'text': note,
+                          'offset': off, 'anchor': anchor})
+    return text, notes
+
+
+def looks_like_note(line: str) -> bool:
+    """A line after a dash separator that is a note, not running text.
+
+    Separators also divide running text (Yamaka, Kathāvatthu, SN, AN), and
+    numbered running text ("1. Evammesutaṃ ...", "6. Puggalavaggo") can
+    follow one, so a line after a separator is a note only if it is an
+    editorial remark ('*', "[Ed.]", "[Note]" ...) or names a witness."""
+    stripped = line.strip()
+    if not stripped:
+        return False
+    if re.match(r'^(?:\*|\[(?:Ed|Note|Reading|From|Nld))', stripped):
+        return True
+    lower = stripped.lower()
+    return any(kw in lower for kw in MS_KEYWORDS)
+
+
+def is_numbered_note_line(line: str) -> bool:
+    """Footnote lines that is_footnote_line() misses: numbered without a
+    period ("1 Hirīmā  machasaṃ 2 vīriyabalaṃ  machasaṃ") or with the
+    number glued to the reading ("2tikandakīvane  sīmu")."""
+    stripped = line.strip()
+    if not re.match(r'^\d+\s*\S', stripped) or re.match(r'^\d+\.\s', stripped):
+        return False
+    lower = stripped.lower()
+    return any(kw in lower for kw in MS_KEYWORDS) and len(stripped) < 300
+
+
+def clean_bjt_text(html_content: str) -> str:
+    """Master cleaning function: HTML -> clean Pali text (notes dropped)."""
+    return clean_bjt_text_with_notes(html_content)[0]
 
 
 # ==================== File Parsing ====================
@@ -275,7 +431,7 @@ def parse_file(filepath: Path, collection: str, name: str) -> dict | None:
         return None
 
     html_content = filepath.read_text(encoding='utf-8', errors='ignore')
-    text = clean_bjt_text(html_content)
+    text, notes = clean_bjt_text_with_notes(html_content)
 
     return {
         'collection': collection,
@@ -283,6 +439,9 @@ def parse_file(filepath: Path, collection: str, name: str) -> dict | None:
         'source_file': filepath.name,
         'text': text,
         'word_count': len(re.findall(r'[a-zāīūṭḍṇṅñṃḷ]+', text, re.IGNORECASE)),
+        # The edition's own footnotes, kept out of 'text' ('offset' indexes
+        # into 'text'; 'page' is the BJT page).
+        'notes': notes,
     }
 
 
@@ -427,14 +586,30 @@ def parse_kn() -> dict:
 
 # ==================== Vinaya Parser ====================
 
-# BJT Vinaya volumes -> GRETIL text names
+# BJT Vinaya volumes -> GRETIL text names.
+# The SLTP files are numbered by PTS Vinaya volume (their first marker is
+# "[PTS Vol V - n]"): PTS Vin I = Mahāvagga, II = Cullavagga,
+# III = Suttavibhaṅga I (Pārājika), IV = Suttavibhaṅga II (Pācittiya),
+# V = Parivāra. Until 2026-11 they were mapped as if numbered by book order
+# (I = Pārājika ...), so every BJT Vinaya file held the wrong book. Each
+# entry also gives the book title printed at the head of the file, which
+# parse_vinaya() checks.
 VINAYA_VOLUMES = [
-    ('I', 'suttavibhanga1', 'Suttavibhaṅga I (Pārājika)'),
-    ('II', 'suttavibhanga2', 'Suttavibhaṅga II (Pācittiya)'),
-    ('III', 'parivara', 'Parivāra'),
-    ('IV', 'mahavagga', 'Mahāvagga'),
-    ('V', 'cullavagga', 'Cūḷavagga'),
+    ('I', 'mahavagga', 'Mahāvagga', 'mahāvaggapāḷi'),
+    ('II', 'cullavagga', 'Cūḷavagga', 'cullavaggapāḷi'),
+    ('III', 'suttavibhanga1', 'Suttavibhaṅga I (Pārājika)', 'pārājikapāḷi'),
+    ('IV', 'suttavibhanga2', 'Suttavibhaṅga II (Pācittiya)', 'pācittiyapāḷi'),
+    ('V', 'parivara', 'Parivāra', 'parivārapāḷi'),
 ]
+
+
+def check_book_title(text: str, expected: str, filename: str) -> None:
+    """Raise if the opening of a BJT file does not name the expected book."""
+    head = text[:600].lower()
+    if expected not in head:
+        raise ValueError(
+            f"{filename}: expected book title '{expected}' near the start, "
+            f"found: {text[:200]!r}")
 
 
 def parse_vinaya() -> dict:
@@ -449,10 +624,11 @@ def parse_vinaya() -> dict:
     results = []
     total_words = 0
 
-    for roman, name, title in VINAYA_VOLUMES:
+    for roman, name, title, head in VINAYA_VOLUMES:
         filepath = BJT_DIR / f"vinaya/Vin_{roman}_utf8.html"
         data = parse_file(filepath, 'vinaya', name)
         if data:
+            check_book_title(data['text'], head, filepath.name)
             data['title'] = title
             output_file = output_dir / f"{name}.json"
             with open(output_file, 'w', encoding='utf-8') as f:
