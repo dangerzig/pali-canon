@@ -286,7 +286,7 @@ def load_sutta_data(sutta_num: int) -> dict:
     return data
 
 
-def collate_sutta(sutta_num: int, max_variants: int = 1000) -> dict:
+def collate_sutta(sutta_num: int) -> dict:
     """Collate a single sutta and classify all variants."""
     from align_editions import align_sutta, tokenize as align_tokenize
 
@@ -335,7 +335,7 @@ def collate_sutta(sutta_num: int, max_variants: int = 1000) -> dict:
             collation['stats']['orthographic'] += 1
         elif var_type == 'error':
             collation['stats']['errors'] += 1
-            if len(collation['errors']) < max_variants:
+            if True:  # no cap: apparatus lists are complete
                 collation['errors'].append({
                     'position': i,
                     'gretil': g,
@@ -345,7 +345,7 @@ def collate_sutta(sutta_num: int, max_variants: int = 1000) -> dict:
                 })
         elif var_type == 'variant':
             collation['stats']['variants'] += 1
-            if len(collation['variants']) < max_variants:
+            if True:  # no cap: apparatus lists are complete
                 collation['variants'].append({
                     'position': i,
                     'gretil': g,
@@ -355,7 +355,7 @@ def collate_sutta(sutta_num: int, max_variants: int = 1000) -> dict:
                 })
         elif var_type in ('uncertain', 'pts_omission', 'pts_addition'):
             collation['stats']['uncertain'] += 1
-            if len(collation['uncertain']) < max_variants:
+            if True:  # no cap: apparatus lists are complete
                 collation['uncertain'].append({
                     'position': i,
                     'gretil': g,

@@ -410,3 +410,23 @@ class TestClassifyVariantEdgeCases:
                 result = classify_variant(g, s, v)
                 assert 0 <= result['confidence'] <= 1.0, \
                     f"Confidence {result['confidence']} out of range for {g}/{s}/{v}"
+
+
+class TestNoApparatusCap:
+    """Regression (fix 1): apparatus lists must be complete, never capped."""
+
+    def test_process_collation_keeps_every_entry(self):
+        import inspect
+        n = 2500  # well above the old max_variants=1000
+        alignment = [{
+            'gretil': 'tumhe', 'sc': None, 'vri': None, 'bjt': None, 'thai': None,
+            'sc_match': 'delete', 'vri_match': 'delete',
+        } for _ in range(n)]
+        collation = {'has_vri': True, 'has_bjt': False, 'has_thai': False,
+                     'stats': {'total_positions': n, 'orthographic': 0, 'errors': 0,
+                               'variants': 0, 'uncertain': 0, 'match': 0, 'other': 0},
+                     'errors': [], 'variants': [], 'uncertain': []}
+        out = collate_nikaya._process_collation(collation, alignment)
+        assert out['stats']['uncertain'] == n
+        assert len(out['uncertain']) == out['stats']['uncertain']
+        assert 'max_variants' not in inspect.signature(collate_nikaya._process_collation).parameters
