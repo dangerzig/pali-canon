@@ -125,88 +125,36 @@ The critical edition collates five independent textual traditions:
 
 **SC, VRI, and BJT as witnesses**: Where these editions differ from PTS, the variants are recorded. Where multiple witnesses agree against PTS and the PTS reading is not a valid Pāli word (per DPD), the PTS is corrected. When BJT joins SC and VRI against PTS, the confidence in error classification increases (three independent traditions vs one).
 
-### 4.2 Alignment Process
+### 4.2 Alignment and classification (algorithm 2, November 2026)
 
-The five editions are aligned using a multi-stage process:
+The collation method is documented in full in `docs/collation_method.md`, the
+apparatus format in `docs/critical_edition_schema.md`. In brief: only encoding
+differences are folded (case, ṁ/ṃ, hyphens, quotation marks inside a word);
+each witness is aligned with Ee by exact unique anchors and Needleman–Wunsch
+with orthography-aware similarity and word-division merges; the pairwise
+alignments are combined into variation units in which every witness, including
+words Ee lacks, has a reading; every difference is recorded and described as
+orthographic, word division, morphological, lexical, omission, addition, or
+peyyāla, with DPD attestation as a separate neutral annotation. No reading is
+corrected or preferred.
 
-1. **Text normalization**: Standardize orthography (ṁ→ṃ, remove hyphens, normalize case)
-2. **Section alignment**: Match major structural divisions (vaggas, suttas, sections)
-3. **Word-level alignment**: Use sequence matching to align individual words
-4. **Variant detection**: Identify positions where witnesses differ
-
-### 4.3 Error vs. Variant Classification
-
-Differences between editions are classified as follows:
-
-| Condition | Classification | Action |
-|-----------|----------------|--------|
-| Orthographic only (ṁ/ṃ, ṅ/ṃ, case) | Normalize | Silent normalization |
-| SC=VRI=BJT≠PTS, PTS not in DPD | **Error** (high confidence) | Correct PTS, record original |
-| SC=VRI≠PTS, BJT=PTS | **Variant** (split) | Keep PTS, record variant with split noted |
-| SC=VRI≠PTS, all valid words | **Variant** | Keep PTS, record variant |
-| All five differ | **Uncertain** | Flag for review |
-| PTS agrees with one+ witnesses | **Variant** | Keep PTS, record differing witness(es) |
-
-### 4.4 Correction Types Identified
-
-Analysis of the complete Dīgha Nikāya (34 suttas, 164,949 words) in the initial three-witness pilot identified 1,015 corrections where the PTS reading was emended based on SC/VRI agreement. These fall into several categories:
-
-| Category | Example |
-|----------|---------|
-| Anusvāra normalization | *bhikkhūnam* → *bhikkhūnaṃ*; *evam* → *evaṃ* |
-| Sandhi/particle additions | *bhikkhusaṃghañ* → *bhikkhusaṃghañca*; *yāvañ* → *yāvañcidaṃ* |
-| Spelling corrections | *icchānaṅkale* → *icchānaṅgale* |
-| Retroflex consonants | *khānumataṃ* → *khāṇumataṃ* |
-| Vowel length | *micchājivena* → *micchājīvena* |
-
-In the full five-witness collation, DN shows 4,355 normalizations and 9,200 variant readings (see Section 6.4). The increase from the pilot reflects the contributions of the BJT and Thai witnesses.
+The earlier procedure described in previous versions of this section (silent
+orthographic normalization including *saṅgh*→*saṃgh*, PTS "errors" corrected
+when SC and VRI agreed and the PTS word was absent from DPD, an "uncertain"
+category, and apparatus lists capped at 1,000 entries per category and text)
+is superseded; its DN figures (4,355 "normalizations", 9,200 variants) no
+longer apply. In DN, 59% of those "normalizations" are word-division
+differences, 13% orthographic, 8% morphological, 14% lexical, and 6%
+omissions under the new definitions.
 
 ### 4.5 Output Format
 
-Each segment in the critical edition contains:
-
-```json
-{
-  "id": "dn1:1.1.2",
-  "refs": {
-    "pts": "D i 1.5",
-    "vri": "§1"
-  },
-  "text": "ekaṃ samayaṃ bhagavā antarā ca rājagahaṃ",
-  "lemmas": [
-    {"word": "ekaṃ", "lemma": "eka", "pos": "adj", "grammar": "nt acc sg"},
-    {"word": "samayaṃ", "lemma": "samaya", "pos": "noun", "grammar": "masc acc sg"},
-    {"word": "bhagavā", "lemma": "bhagavant", "pos": "noun", "grammar": "masc nom sg"}
-  ],
-  "corrections": [
-    {"pos": 5, "pts": "bhikkhūnam", "witnesses": ["sc", "vri"]}
-  ],
-  "variants": [
-    {"pos": 12, "vri": "sassatoti"}
-  ]
-}
-```
-
-**Field definitions:**
-
-- `id`: Canonical segment identifier (SC format for compatibility)
-- `refs.pts`: PTS citation (volume, page, section) — e.g., "D i 1.5" = Dīgha vol. i, page 1, section 5
-- `refs.vri`: VRI section number
-- `text`: The established text (PTS base with corrections applied)
-- `lemmas`: Morphological analysis for each word (from DPD)
-  - `word`: Surface form as it appears
-  - `lemma`: Dictionary headword
-  - `pos`: Part of speech
-  - `grammar`: Grammatical analysis (gender, case, number) per DPD format
-- `corrections`: Where PTS was corrected
-  - `pos`: Word position in segment
-  - `pts`: Original PTS reading
-  - `witnesses`: Which editions support the correction
-- `variants`: Where other editions differ but PTS stands
-  - `pos`: Word position
-  - `sc`/`vri`: The variant reading (only listed if differs from `text`)
-
-**Design principle**: Only divergent readings are recorded. If a witness is not listed in `corrections` or `variants`, it agrees with `text`.
+The apparatus is stored per text in `data/critical/<collection>/<id>_critical.json`
+(schema v2, `docs/critical_edition_schema.md`): for every variation unit where
+the witnesses differ, the Ee token span and page, the SuttaCentral segment, and
+each distinct reading with its witnesses (sigla Ee, M, Be, Ce, Se), category,
+spelling features, singular flag, and DPD attestation. Nothing is corrected and
+no reading is selected; witnesses not listed for a text do not exist for it.
 
 ## 5. Lemmatization Methodology
 
@@ -369,60 +317,10 @@ The most frequently occurring lemmas reflect the doctrinal and narrative content
 
 ### 6.4 Collation Results and Witness Analysis
 
-The five-witness collation pipeline annotated 2,882,539 word positions across the complete Tipiṭaka. Of these, 151,147 were classified as confident readings (56,487 normalizations and 94,660 textual variants), with 1,242,235 additional positions flagged as uncertain. This section reports the aggregate collation statistics and analyzes the contribution of each witness to the critical apparatus.
-
-#### 6.4.1 Collation Statistics by Collection
-
-| Collection | Errors | Variants | Uncertain | Total |
-|------------|-------:|--------:|---------:|------:|
-| DN | 4,355 | 9,200 | 24,272 | 37,827 |
-| MN | 4,632 | 11,663 | 38,280 | 54,575 |
-| SN | 15,617 | 10,411 | 61,210 | 87,238 |
-| AN | 5,164 | 26,433 | 250,832 | 282,429 |
-| KN | 12,383 | 17,684 | 678,674 | 708,741 |
-| Vinaya | 6,820 | 12,000 | 44,228 | 63,048 |
-| Abhidhamma | 7,516 | 7,269 | 144,739 | 159,524 |
-| **Total** | **56,487** | **94,660** | **1,242,235** | **1,393,382** |
-
-The high uncertain count in AN reflects the structural complexity of the Aṅguttara, where very short suttas and heavy use of peyyāla (abbreviated repetitions) create alignment challenges between editions.
-
-#### 6.4.2 Impact of the Fourth Witness (BJT)
-
-The addition of the Buddha Jayanti Tipitaka as the fourth witness had a particularly dramatic effect on the Vinaya and Abhidhamma piṭakas, where it resolved a large number of previously uncertain readings. In the Vinaya, the number of uncertain positions fell from 312,363 (three-witness) to 44,228 (four-witness)—a reduction of 86%. The Abhidhamma showed a similar pattern, with 15,055 uncertain readings resolved and 2,902 additional errors confidently identified.
-
-BJT is also the largest witness by word count (3,514,083 words across the canon, compared to 3,059,680 for GRETIL, 2,837,350 for SC, and 2,618,883 for VRI). The size difference is most pronounced in the Saṃyutta Nikāya, where BJT contains 551,483 words compared to GRETIL's 279,549. This discrepancy arises because BJT fully expands peyyāla passages that other editions abbreviate, preserving repetitive text that is elsewhere indicated only by ellipsis markers.
-
-#### 6.4.3 Impact of the Fifth Witness (Thai)
-
-The Thai Royal Edition (Syām Raṭṭha) was integrated as the fifth witness using a GRETIL-anchored alignment algorithm, achieving 100% coverage across the complete Tipiṭaka. Thai participates in approximately 74% of the 151,147 confident variant positions across the canon.
-
-**Agreement patterns.** When Thai participates in a variant reading, it most frequently agrees with SuttaCentral (57.7%), followed by VRI (44.3%), BJT (38.0%), and GRETIL/PTS (18.0%). The relatively high agreement with SC and VRI (both deriving from the Burmese Sixth Council tradition) versus the lower agreement with the PTS base text is consistent with the Thai Royal Edition representing an independent Southeast Asian recension that shares more recent textual history with the Burmese tradition than with the European critical editions.
-
-| Witness | Agreement with Thai | Rate |
-|---------|-------------------:|-----:|
-| SC (Mahāsaṅgīti) | 53,827 | 57.7% |
-| VRI (Chaṭṭha Saṅgāyana) | 41,328 | 44.3% |
-| BJT (Buddha Jayanti) | 35,512 | 38.0% |
-| GRETIL (PTS) | 16,758 | 18.0% |
-
-**Tie-breaking.** In 11,675 cases where the other four witnesses split into two equal camps (a 2–2 deadlock), Thai resolves the impasse 88.4% of the time (10,323 cases). This tie-breaking capacity is perhaps the most practically significant contribution of the fifth witness, as these contested readings were previously unresolvable by majority vote. Among resolved ties, Thai sides with GRETIL+BJT 57.4% of the time and with SC+VRI 42.6% of the time. This asymmetry is noteworthy: although Thai agrees more often with SC overall, in the specific cases where the witnesses are evenly divided, Thai leans toward the PTS/Sri Lankan tradition. This pattern suggests that the Thai edition may preserve older or more conservative readings at precisely the positions where the Burmese and European traditions have diverged.
-
-**Error confirmation.** Thai confirms 23,298 error corrections to the PTS base text—cases where multiple witnesses agree that the PTS reading is not a valid Pāli form (per DPD) and Thai concurs with the correction. When all four non-PTS witnesses agree (confidence 0.98), the resulting correction can be made with very high certainty. Across the canon, 81% of DN and MN error corrections and 60–84% of corrections in other collections achieve a confidence of 0.95 or higher.
-
-**Unique readings.** Thai provides a reading found in no other witness at 20,841 positions (22.3% of its participations). Many of these reflect orthographic differences (e.g., *viriya* vs. *vīriya*) or different abbreviation conventions. Some, however, represent substantive textual variants:
-
-| Position | GRETIL | SC | VRI | BJT | Thai |
-|----------|--------|----|----|-----|------|
-| DN 1.461 | *ubbillāvitā* | *uppilāvitā* | *uppilāvitā* | *ubbilāvino* | *ubbilāvitattā* |
-| DN 1.516 | *katamañ* | *katamañca* | *katamañca* | *katamañca* | *katamañcetaṃ* |
-
-In the first example, four witnesses give four distinct readings for the same word, illustrating the kind of organic textual variation that accumulates across centuries of manuscript transmission. Thai preserves an abstract noun formation (*-tattā*) not attested in any other edition. In the second, Thai preserves a longer compound form that may reflect a less-abbreviated recitation tradition.
-
-#### 6.4.4 Witness Relationships
-
-The agreement data suggests a broad stemmatic structure. SC and VRI form the closest pair, both deriving from the Burmese Chaṭṭha Saṅgāyana tradition (SC incorporates editorial emendations but remains structurally close to VRI). GRETIL/PTS and BJT share some affinity as representatives of the Sri Lankan and European critical traditions. Thai occupies an intermediate position—agreeing with the Burmese-derived editions on the majority of readings, but siding with the Sri Lankan/European tradition on a significant fraction of contested variants. This pattern is consistent with the Thai Royal Edition being an independent recension that reflects the broader Southeast Asian manuscript tradition, which was influenced by both Sinhalese and Burmese transmissions at various historical periods.
-
-These findings confirm the value of maintaining a five-witness apparatus: each edition makes a genuinely independent contribution to our understanding of the canonical text, and no single additional witness is redundant.
+Superseded. The figures previously given here came from the 2026-02 collation
+(capped apparatus lists, evaluative categories, PTS-pivot rows only). Current
+statistics are generated by `scripts/collation_stats.py` into
+`data/collation/_stats.json` (by collection, piṭaka, witness, and category).
 
 ## 7. Data Availability
 
