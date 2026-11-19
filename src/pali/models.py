@@ -17,6 +17,10 @@ class Token:
     root: Optional[str] = None
     sandhi: Optional[list[str]] = None
     components: Optional[list[dict]] = None
+    # Lemmatizer v2: the other lemmas DPD allows for this form (after the
+    # form-headword and free-standing rules), when the choice was ambiguous.
+    # Absent (None) for unambiguous tokens and for v1 output.
+    lemma_alternatives: Optional[list[str]] = None
 
     def to_dict(self):
         """Convert to dict, excluding None values."""
@@ -31,6 +35,8 @@ class Token:
             d["sandhi"] = self.sandhi
         if self.components is not None:
             d["components"] = self.components
+        if self.lemma_alternatives:
+            d["lemma_alternatives"] = self.lemma_alternatives
         return d
 
 
@@ -54,6 +60,7 @@ class Segment:
                     root=t.get("root"),
                     sandhi=t.get("sandhi"),
                     components=t.get("components"),
+                    lemma_alternatives=t.get("lemma_alternatives"),
                 )
                 for t in data["tokens"]
             ]
