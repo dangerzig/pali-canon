@@ -258,9 +258,14 @@ def tokenize_pali(text):
 # ============================================================
 
 # Vinaya: volumes 1-8
+# The Thai edition divides the Suttavibhaṅga as Mahāvibhaṅga (vols 1-2) and
+# Bhikkhunīvibhaṅga (vol 3); PTS divides it at the start of the Pācittiya
+# (Vin III = Pārājika to Nissaggiya, Vin IV = Pācittiya to the end of the
+# Bhikkhunīvibhaṅga). split_thai.split_vinaya() cuts the two Thai books into
+# suttavibhanga1.json / suttavibhanga2.json in the PTS division.
 VINAYA_VOLUMES = {
-    'suttavibhanga1': [1, 2],   # Mahāvibhaṅga pts 1-2
-    'suttavibhanga2': [3],      # Bhikkhunīvibhaṅga
+    'mahavibhanga': [1, 2],      # Mahāvibhaṅga pts 1-2
+    'bhikkhunivibhanga': [3],    # Bhikkhunīvibhaṅga
     'mahavagga': [4, 5],        # Mahāvagga pts 1-2
     'cullavagga': [6, 7],       # Cūḷavagga pts 1-2
     'parivara': [8],            # Parivāra

@@ -504,6 +504,48 @@ def split_kn():
     return total
 
 
+# ==================== Vinaya Splitting ====================
+
+# Start of the Pācittiyakaṇḍa in the Thai Mahāvibhaṅga (vol. 2), where the
+# PTS Suttavibhaṅga II (Vin IV) begins.
+PACITTIYA_START = re.compile(
+    r'pācittiyakaṇḍaṃ\s+ime\s+kho\s+panāyasmanto\s+dvenavuti', re.IGNORECASE)
+
+
+def split_vinaya():
+    """Cut the Thai Suttavibhaṅga into the PTS division (see parse_thai.py)."""
+    vin_dir = THAI_DIR / "vinaya"
+    maha_f, bhi_f = vin_dir / "mahavibhanga.json", vin_dir / "bhikkhunivibhanga.json"
+    if not (maha_f.exists() and bhi_f.exists()):
+        print("  Thai mahavibhanga/bhikkhunivibhanga.json missing; run parse_thai.py")
+        return 0
+    maha = json.loads(maha_f.read_text(encoding='utf-8'))
+    bhi = json.loads(bhi_f.read_text(encoding='utf-8'))
+    m = PACITTIYA_START.search(maha['text'])
+    if not m:
+        raise ValueError("Pācittiya start not found in Thai Mahāvibhaṅga")
+    cut = m.start()
+    part1 = maha['text'][:cut].rstrip()
+    part2a = maha['text'][cut:].strip()
+    part2 = part2a + ' ' + bhi['text']
+    notes1 = [n for n in maha.get('notes', []) if n.get('offset') is not None and n['offset'] <= len(part1)]
+    shift = len(maha['text']) - len(maha['text'][cut:].lstrip())   # == start of part2a
+    notes2 = [dict(n, offset=n['offset'] - shift) for n in maha.get('notes', [])
+              if n.get('offset') is not None and n['offset'] >= shift]
+    notes2 += [dict(n, offset=n['offset'] + len(part2a) + 1) for n in bhi.get('notes', [])
+               if n.get('offset') is not None]
+    for name, text, notes, vols in (('suttavibhanga1', part1, notes1, maha['volumes']),
+                                    ('suttavibhanga2', part2, notes2, maha['volumes'] + bhi['volumes'])):
+        data = {"source": "thai", "edition": "Syām Raṭṭha (Royal Thai Edition)",
+                "text_id": name, "volumes": vols, "text": text,
+                "word_count": len(tokenize(text)), "notes": notes,
+                "division": "PTS (Suttavibhaṅga I = Pārājika to Nissaggiya; II = Pācittiya "
+                            "to end of Bhikkhunīvibhaṅga)"}
+        (vin_dir / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+        print(f"    {name}: {data['word_count']:,} words")
+    return 2
+
+
 # ==================== Abhidhamma Splitting ====================
 
 def split_abhidhamma():
@@ -1104,6 +1146,11 @@ def main():
     if 'all' in targets or 'kn' in targets:
         print("KN (Khuddaka Nikāya)")
         split_kn()
+        print()
+
+    if 'all' in targets or 'vinaya' in targets:
+        print("VINAYA")
+        split_vinaya()
         print()
 
     if 'all' in targets or 'abhidhamma' in targets:
