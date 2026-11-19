@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.1.1)
+# Five-witness collation: method (algorithm 2.1.2)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -159,13 +159,14 @@ kind by the same witnesses are merged into one.
 editions can differ by a word or two (an opening *evaṃ me* assigned to the end
 of the previous sutta, a *Cattāro* printed before a sutta number). At each end
 of a unit, the differences of a witness in the entries that run from the edge
-are treated as a boundary slip if base and witness become identical once up to
+are treated as a boundary slip (the edge-most entry, and omissions or additions
+further in; spelling and word-division differences stay) if base and witness become identical once up to
 three words from the neighbouring unit (in either edition) are added at that
 end, comparing after the spelling folds and ignoring word division. Slip
 readings are flagged and not counted; entries with no other difference are
 removed from the apparatus and listed separately (`boundary_slips`). In the
-full run this suppressed 603 entries and flagged 526 further readings (entries
-suppressed / readings flagged: DN 0 / 1, MN 0 / 0, SN 146 / 321, AN 457 / 204;
+full run this suppressed 562 entries and flagged 344 further readings (entries
+suppressed / readings flagged: DN 0 / 1, MN 0 / 0, SN 126 / 195, AN 436 / 148;
 the book-length units of KN, Vinaya, and Abhidhamma have no neighbours).
 
 ## 6. What is recorded for each entry
