@@ -1,110 +1,148 @@
 {
-  "id": "sn56_66",
-  "schema_version": 1,
-  "nikaya": "SN",
-  "witnesses": [
-    "GRETIL/PTS",
-    "SC",
-    "VRI",
-    "BJT",
-    "Thai"
-  ],
-  "word_counts": {
-    "gretil": 17,
-    "sc": 17,
-    "vri": 17,
-    "bjt": 53,
-    "thai": 632
+ "id": "sn56_66",
+ "schema_version": 2,
+ "collection": "sn",
+ "base": "pts",
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "bjt",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "bjt": "Ce",
+  "thai": "Se"
+ },
+ "witness_names": {
+  "pts": "PTS edition (Ee), GRETIL digitization",
+  "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+  "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST",
+  "bjt": "Buddha Jayanti Tripiṭaka (Ce)",
+  "thai": "Syāmaraṭṭhassa Tepiṭakaṃ (Se), BUDSIR digitization"
+ },
+ "word_counts": {
+  "pts": 18,
+  "sc": 17,
+  "vri": 17,
+  "bjt": 52,
+  "thai": 16
+ },
+ "categories": [
+  "orthographic",
+  "word_division",
+  "morphological",
+  "lexical",
+  "omission",
+  "addition",
+  "peyyala"
+ ],
+ "apparatus_count": 8,
+ "stats": {
+  "base_tokens": 18,
+  "units": 21,
+  "varying_units": 9,
+  "entries": 8,
+  "entries_by_category": {
+   "orthographic": 0,
+   "word_division": 0,
+   "morphological": 1,
+   "lexical": 4,
+   "omission": 0,
+   "addition": 0,
+   "peyyala": 3
   },
-  "apparatus_count": 4,
-  "apparatus": [
-    {
-      "position": 0,
-      "type": "error",
-      "selected": "evameva",
-      "confidence": 0.9,
-      "witnesses": {
-        "gretil": "evam",
-        "sc": "evameva",
-        "vri": "evameva",
-        "bjt": "matteyyasuttaṃ",
-        "thai": "iddhipādānaṃ"
-      },
-      "rejected": [
-        "evam",
-        "iddhipādānaṃ",
-        "matteyyasuttaṃ"
-      ],
-      "notes": "PTS \"evam\" not in DPD, SC/VRI \"evameva\" is valid, BJT has \"matteyyasuttaṃ\", Thai has \"iddhipādānaṃ\""
-    },
-    {
-      "position": 1,
-      "type": "pts_addition",
-      "selected": "eva",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "eva",
-        "sc": null,
-        "vri": null,
-        "bjt": "evameva",
-        "thai": "bhāvitattā"
-      },
-      "rejected": [
-        "bhāvitattā",
-        "evameva"
-      ],
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 6,
-      "type": "variant",
-      "selected": "suttā",
-      "confidence": 0.8,
-      "witnesses": {
-        "gretil": "suttā",
-        "sc": "sattā",
-        "vri": "sattā",
-        "bjt": "sattā",
-        "thai": "katamesaṃ"
-      },
-      "rejected": [
-        "katamesaṃ",
-        "sattā"
-      ],
-      "notes": "Textual variant: PTS \"suttā\" vs SC/VRI/BJT \"sattā\", Thai has \"katamesaṃ\""
-    },
-    {
-      "position": 11,
-      "type": "variant",
-      "selected": "ete",
-      "confidence": 0.8,
-      "witnesses": {
-        "gretil": "ete",
-        "sc": "eteva",
-        "vri": "eteva",
-        "bjt": "eteva",
-        "thai": "āyasmato"
-      },
-      "rejected": [
-        "eteva",
-        "āyasmato"
-      ],
-      "notes": "Textual variant: PTS \"ete\" vs SC/VRI/BJT \"eteva\", Thai has \"āyasmato\""
-    }
-  ],
-  "provenance": {
-    "generated_at": "2026-06-29T14:02:39.852925+00:00",
-    "builder": "build_critical_edition.py",
-    "collation_source": "data/collation/sn/sn56_66_collation.json",
-    "dpd_validation_source": "data/dpd/dpd_headwords.json",
-    "collation_stats": {
-      "total_positions": 17,
-      "orthographic": 0,
-      "errors": 1,
-      "variants": 2,
-      "uncertain": 1,
-      "match": 2,
-      "other": 11
-    }
+  "readings_by_witness": {
+   "sc": {
+    "lexical": 2,
+    "morphological": 1,
+    "peyyala": 2,
+    "agrees_with_base": 3
+   },
+   "vri": {
+    "lexical": 2,
+    "morphological": 1,
+    "peyyala": 2,
+    "agrees_with_base": 3
+   },
+   "bjt": {
+    "lexical": 4,
+    "morphological": 1,
+    "peyyala": 3
+   },
+   "thai": {
+    "lexical": 1,
+    "morphological": 1,
+    "peyyala": 3,
+    "agrees_with_base": 3
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 5
+   },
+   "bjt": {
+    "lexical": 3,
+    "peyyala": 3
+   },
+   "thai": {
+    "peyyala": 1
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {},
+   "vri": {},
+   "bjt": {},
+   "thai": {}
+  },
+  "weak_pairings": {
+   "bjt": 2,
+   "sc": 1,
+   "vri": 1
+  },
+  "boundary_slips_suppressed": 1,
+  "boundary_slip_readings_flagged": 0
+ },
+ "alignment_quality": {
+  "sc": {
+   "identical_rate": 0.6667,
+   "low_similarity_pairs": 2,
+   "unanchored_base_tokens": 0
+  },
+  "vri": {
+   "identical_rate": 0.6667,
+   "low_similarity_pairs": 2,
+   "unanchored_base_tokens": 0
+  },
+  "bjt": {
+   "identical_rate": 0.6667,
+   "low_similarity_pairs": 3,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "identical_rate": 0.6667,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
   }
+ },
+ "provenance": {
+  "generated_at": "2026-11-19T22:50:36.106754+00:00",
+  "builder": "build_critical_edition.py",
+  "collation_source": "data/collation/sn/sn56_66_collation.json",
+  "collation_algorithm_version": "2.1.1",
+  "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
+ },
+ "apparatus": [
+{"pts":[5,6],"base":"suttā","category":"lexical","categories":["lexical"],"readings":[{"text":"suttā","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"sattā","wits":["sc","vri","bjt","thai"],"category":"lexical","sim":0.75,"dpd":["form"]}],"loc":{"sc":[5,6],"vri":[5,6],"bjt":[5,6],"thai":[5,6]},"page":"S v 414","sc_seg":"sn56.66:1.1","n":1},
+{"pts":[10,11],"base":"ete","category":"morphological","categories":["morphological"],"readings":[{"text":"ete","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"eteva","wits":["sc","vri","bjt","thai"],"category":"morphological","dpd":["form"]}],"loc":{"sc":[10,11],"vri":[10,11],"bjt":[10,11],"thai":[10,11]},"page":"S v 414","sc_seg":"sn56.66:1.1","n":2},
+{"pts":[15,16],"base":"pa","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"pa","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"…pe…","wits":["sc","vri","thai"],"category":"peyyala","dpd":["form"]},{"text":"taṃ","wits":["bjt"],"category":"lexical","sim":0.333,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[15,16],"vri":[15,16],"bjt":[15,16],"thai":[15,16]},"page":"S v 414","sc_seg":"sn56.66:1.1","n":3},
+{"pts":[16,16],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"kissa","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form"],"features":["addition","expansion"]}],"loc":{"sc":[16,16],"vri":[16,16],"bjt":[16,17],"thai":[16,16]},"page":"S v 414","sc_seg":"sn56.66:1.2","n":4},
+{"pts":[16,17],"base":"Petteyyā","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"Petteyyā","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala","features":["omission","expansion"]},{"text":"hetu","wits":["bjt"],"category":"lexical","sim":0.333,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[16,16],"vri":[16,16],"bjt":[17,18],"thai":[16,16]},"page":"S v 414","sc_seg":"sn56.66:1.2","n":5},
+{"pts":[17,17],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Adiṭṭhattā bhikkhave catunnaṃ ariyasaccānaṃ Katamesaṃ Catunnaṃ dukkhassa ariyasaccassa dukkhasamudayassa ariyasaccassa Dukkhanirodhassa ariyasaccassa dukkhanirodhagāminī paṭipadāya ariyasaccassa Tasmātiha bhikkhave idaṃ dukkhanti yogo karaṇīyo ayaṃ dukkhasamudayoti yogo karaṇīyo ayaṃ dukkhanirodhoti yogo karaṇīyo","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[16,16],"vri":[16,16],"bjt":[18,47],"thai":[16,16]},"page":"S v 414","sc_seg":"sn56.66:1.2","n":6},
+{"pts":[17,18],"base":"Evam","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"Evam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Chaṭṭhaṃ","wits":["sc","vri"],"category":"lexical","sim":0.286,"weak_pairing":true,"dpd":["form"]},{"text":"ayaṃ","wits":["bjt"],"category":"lexical","sim":0.5,"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"peyyala","singular":true,"features":["omission","expansion"]}],"loc":{"sc":[16,17],"vri":[16,17],"bjt":[47,48],"thai":[16,16]},"page":"S v 414","sc_seg":"sn56.66:1.2","n":7},
+{"pts":[18,18],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"dukkhanirodhagāminīpaṭipadā\"ti yogo karaṇīyoti Petteyyasuttaṃ","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[17,17],"vri":[17,17],"bjt":[48,52],"thai":[16,16]},"page":"S v 414","sc_seg":"sn56.66:1.2","n":8}
+ ]
 }

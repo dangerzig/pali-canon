@@ -1,55 +1,117 @@
 {
-  "id": "sn46_72",
-  "schema_version": 1,
-  "nikaya": "SN",
-  "witnesses": [
-    "GRETIL/PTS",
-    "SC",
-    "VRI",
-    "BJT",
-    "Thai"
-  ],
-  "word_counts": {
-    "gretil": 3,
-    "sc": 5,
-    "vri": 5,
-    "bjt": 513,
-    "thai": 1
+ "id": "sn46_72",
+ "schema_version": 2,
+ "collection": "sn",
+ "base": "pts",
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "thai": "Se"
+ },
+ "witness_names": {
+  "pts": "PTS edition (Ee), GRETIL digitization",
+  "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+  "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST",
+  "thai": "Syāmaraṭṭhassa Tepiṭakaṃ (Se), BUDSIR digitization"
+ },
+ "word_counts": {
+  "pts": 5,
+  "sc": 5,
+  "vri": 5,
+  "thai": 3
+ },
+ "categories": [
+  "orthographic",
+  "word_division",
+  "morphological",
+  "lexical",
+  "omission",
+  "addition",
+  "peyyala"
+ ],
+ "apparatus_count": 3,
+ "stats": {
+  "base_tokens": 5,
+  "units": 6,
+  "varying_units": 3,
+  "entries": 3,
+  "entries_by_category": {
+   "orthographic": 0,
+   "word_division": 0,
+   "morphological": 0,
+   "lexical": 1,
+   "omission": 0,
+   "addition": 0,
+   "peyyala": 2
   },
-  "apparatus_count": 1,
-  "apparatus": [
-    {
-      "position": 1,
-      "type": "variant",
-      "selected": "pahānasaññā",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "pahānasaññā",
-        "sc": "dukkhasaññā",
-        "vri": "dukkhasaññā",
-        "bjt": "pahānasuttaṃ",
-        "thai": null
-      },
-      "rejected": [
-        "dukkhasaññā",
-        "pahānasuttaṃ"
-      ],
-      "notes": "Textual variant: PTS \"pahānasaññā\" vs SC/VRI \"dukkhasaññā\", BJT has \"pahānasuttaṃ\""
-    }
-  ],
-  "provenance": {
-    "generated_at": "2026-06-29T14:02:39.852925+00:00",
-    "builder": "build_critical_edition.py",
-    "collation_source": "data/collation/sn/sn46_72_collation.json",
-    "dpd_validation_source": "data/dpd/dpd_headwords.json",
-    "collation_stats": {
-      "total_positions": 3,
-      "orthographic": 0,
-      "errors": 0,
-      "variants": 1,
-      "uncertain": 0,
-      "match": 0,
-      "other": 2
-    }
+  "readings_by_witness": {
+   "sc": {
+    "peyyala": 2,
+    "lexical": 1
+   },
+   "vri": {
+    "peyyala": 2,
+    "lexical": 1
+   },
+   "thai": {
+    "agrees_with_base": 1,
+    "peyyala": 2
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 2
+   },
+   "thai": {
+    "peyyala": 1
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {},
+   "vri": {},
+   "thai": {}
+  },
+  "weak_pairings": {
+   "sc": 1,
+   "vri": 1
+  },
+  "boundary_slips_suppressed": 0,
+  "boundary_slip_readings_flagged": 0
+ },
+ "alignment_quality": {
+  "sc": {
+   "identical_rate": 0.6,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
+  },
+  "vri": {
+   "identical_rate": 0.6,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "identical_rate": 0.6,
+   "low_similarity_pairs": 0,
+   "unanchored_base_tokens": 0
   }
+ },
+ "provenance": {
+  "generated_at": "2026-11-19T22:50:36.106754+00:00",
+  "builder": "build_critical_edition.py",
+  "collation_source": "data/collation/sn/sn46_72_collation.json",
+  "collation_algorithm_version": "2.1.1",
+  "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
+ },
+ "apparatus": [
+{"pts":[3,3],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","thai"],"base":true},{"text":"…pe…","wits":["sc","vri"],"category":"peyyala","dpd":["form"]}],"loc":{"sc":[3,4],"vri":[3,4],"thai":[3,3]},"page":"S v 133","sc_seg":"sn46.72:1.1","n":1},
+{"pts":[3,4],"base":"Anatta","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"Anatta","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"chaṭṭhaṃ","wits":["sc","vri"],"category":"lexical","sim":0.429,"weak_pairing":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"peyyala","singular":true,"features":["omission","expansion"]}],"loc":{"sc":[4,5],"vri":[4,5],"thai":[3,3]},"page":"S v 133","sc_seg":"sn46.72:1.2","n":2},
+{"pts":[4,5],"base":"I-VI","category":"peyyala","categories":["peyyala"],"readings":[{"text":"I-VI","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala","features":["omission","expansion"]}],"loc":{"sc":[5,5],"vri":[5,5],"thai":[3,3]},"page":"S v 133","sc_seg":"sn46.72:1.2","n":3}
+ ]
 }
