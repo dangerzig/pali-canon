@@ -1,0 +1,176 @@
+# Five-witness collation: method (algorithm 2.0.0)
+
+Code: `src/collation_core.py` (alignment, variation units, classification),
+`src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
+collections), `src/build_critical_edition.py` (apparatus files),
+`scripts/collation_stats.py` (corpus statistics). Output schema:
+`docs/critical_edition_schema.md`. Tests: `tests/test_collation_logic.py`,
+`tests/test_critical_edition.py`, `tests/test_apparatus_export.py`.
+
+This replaces the collation used for the first submission (difflib pivot
+alignment; apparatus lists capped at 1,000 entries; categories "error"
+(normalization), "variant", "uncertain"). Paragraphs marked **Methods note**
+are written to be adapted for the paper.
+
+## 1. Witnesses and units
+
+Five witnesses, with the sigla used in Pāli philology: Ee (PTS, GRETIL
+digitization; the base text), M (Mahāsaṅgīti, SuttaCentral root text), Be (VRI
+Chaṭṭha Saṅgāyana), Ce (Buddha Jayanti), Se (Syāmaraṭṭhassa Tepiṭakaṃ). The unit
+of collation is the sutta (DN, MN, SN, AN) or the book (KN, Vinaya,
+Abhidhamma). Which file of each witness belongs to which PTS unit is decided
+before collation (file mapping; an optional concordance file
+`data/alignment/<coll>_concordance.json` overrides the default mapping). A
+witness that has no file for a unit is *unavailable* and is left out of every
+count for that unit.
+
+## 2. Tokens and what is (not) normalized
+
+**Methods note.** A token is a maximal run of Pāli letters. Only encoding
+differences are neutralized before comparison: letter case, Unicode
+composition, the two transliterations of niggahīta (ṁ and ṃ), hyphens inside a
+word (PTS marks compound boundaries with hyphens), and quotation marks written
+between letters without a space (M and Be write *bhikkhusatehī”ti* for
+*bhikkhusatehīti*). Punctuation and numbers are not tokens. No spelling is
+rewritten: earlier versions silently replaced *saṅgh-* by *saṃgh-* in every
+witness, so the apparatus could not show the Ee/Se *saṃgha* against M/Be/Ce
+*saṅgha*; now every such difference is recorded and labelled orthographic. The
+PTS elision mark (*yev' assa*) is kept on the displayed reading. Abbreviation
+markers (*…pe…*, *-pe-*, *.pe.*, *…la…*, *…pa…*, *[pe*) become one marker token,
+so that an abbreviation in one witness is aligned with the abbreviation or the
+written-out text in another. SuttaCentral's editorial headings (segment ids
+ending in `.0`) are not part of M's text and are excluded.
+
+**PTS page breaks (methods note).** The GRETIL text carries the printed page
+breaks (`[page 002]`, and in DN running-head lines such as `D. i. 1. 7] OF
+PRAISE AND BLAME. 3`). They are converted into metadata attached to the next
+word, so each apparatus entry can cite its Ee page (*D i 3*); the page number,
+running head, and bracketed section reference that follow a page break are
+removed, so they no longer appear as words (previously they were tokens that
+interrupted the alignment).
+
+## 3. Pairwise alignment
+
+**Methods note.** Each witness is aligned with Ee in two stages. First, exact
+anchors: the longest common beginning and end, then words (and, failing that,
+word sequences of length 2 to 16) that occur exactly once in both texts within
+the current stretch, chained in order by a longest-increasing-subsequence step
+and applied recursively between anchors (the "patience" strategy). Repeated
+formulas therefore cannot attract one another: a word is used as an anchor
+only where it is unique in both stretches. Second, every stretch between
+anchors is aligned with the Needleman–Wunsch algorithm. The score of pairing
+two words is 2s − 1, where s is their character similarity (1 minus the
+normalized edit distance after the spelling folds of section 4, 0.98 for words
+equal after folding, 1 for identical words); leaving a word unpaired costs 0.5.
+The alignment may also pair two or three words of one witness with one word of
+the other (and vice versa) when they differ only in word division (section 4),
+which models compounds and sandhi written as one word or several. Stretches too
+large for an exact dynamic programme without any exact anchor (a sign that the
+texts do not correspond) are split proportionally and counted
+(`unanchored_base_tokens`). The procedure is deterministic and takes about
+[N] minutes of processor time for the whole canon.
+
+What changed: the earlier aligner (Python difflib) took the longest identical
+block first, ignored frequent words in long texts (`autojunk`), and paired the
+remaining words of a differing stretch by position, with no similarity test.
+
+## 4. Variation units and readings
+
+**Methods note.** The four pairwise alignments are combined into *variation
+units*. Ee words are grouped so that a word-division merge in any witness falls
+inside one unit; words a witness has and Ee lacks form their own units at their
+position, and the additions of several witnesses at the same place are aligned
+with each other. Every word of every witness belongs to exactly one unit. In
+each unit every available witness has a reading, possibly empty (it lacks the
+text there). A unit in which all available witnesses have the same reading is
+not in the apparatus; every other unit is an apparatus entry, listing each
+distinct reading once with the witnesses that attest it. Consecutive entries in
+which the same witnesses lack successive Ee words, and all others agree with
+Ee, are merged into one omission. An unavailable witness is never counted as
+agreeing; a witness with an empty reading is recorded as omitting.
+
+Earlier versions kept one row per PTS word only, so words present in M, Be,
+Ce, or Se but not in Ee were discarded, and readings found in only one
+non-PTS witness (or where only Ce or Se differed) never reached the apparatus.
+
+## 5. Categories
+
+**Methods note.** Each reading is described by its relation to the Ee reading
+of the same unit, following the classes of the Pāḷi Canon Variant Explorer
+(palivariants.com): orthographic, word division, morphological, lexical,
+omission, addition, and, for abbreviation, peyyāla. The categories are
+descriptive: none implies that a reading is wrong, and no reading is
+preferred. Operational definitions, applied in this order:
+
+1. *addition*: Ee has no text in the unit, the witness has.
+2. *omission*: the witness has no text, Ee has.
+3. *peyyāla*: either reading contains an abbreviation marker.
+4. *word division*: the same letters divided differently, also allowing the
+   spelling folds below and the vowel coalescence or nasal assimilation of
+   sandhi at the junction: *yev' assa* / *yevassa*, *evam āha* / *evamāha*,
+   *bhikkhusaṃghañ ca* / *bhikkhusaṅghañca*, *yena āyasmā* / *yenāyasmā*,
+   *paṭhamaṃ jhānaṃ* / *paṭhamajjhānaṃ*.
+5. *orthographic*: the same division, and every word equal after these
+   spelling folds: nasals (ṃ ṅ ñ ṇ n m before a consonant or at the end of a
+   word, and ṃ/m before a vowel: *saṃgha*/*saṅgha*, *evaṃ*/*evam*); vowel length
+   except at the end of a word (*vāṇṇaṃ*/*vaṇṇaṃ*); doubled consonants
+   (*ubbillāvita-*/*ubbilāvita-*); ḷ/l; retroflex/dental ṭ ḍ ṇ / t d n
+   (*paṭhavī*/*pathavī*); and vy/by (*vyākaroti*/*byākaroti*). The folds that
+   apply are recorded (`features`).
+6. *morphological*: the same stem with a different ending: after folding, the
+   two words share at least their first three letters and at least half of the
+   shorter word, and each differs only in its last four letters or fewer
+   (*tumhe*/*tumhehi*, *bhikkhu*/*bhikkhū*, *ubbillāvitā*/*ubbilāvino*).
+   Word-final vowel length is therefore morphological, not orthographic.
+7. *lexical*: any other difference (including aspiration, voicing, b/p, and
+   different words).
+
+An entry's primary category is the most substantive among its readings
+(lexical, morphological, omission, addition, peyyāla, word division,
+orthographic). A lexical reading whose character similarity to Ee is below 0.5
+is flagged `weak_pairing`: the pairing may come from misalignment rather than
+a variant. This flag replaces the former "uncertain" category, which mixed
+three different situations (PTS words missing from both M and Be, three-way
+disagreements, and readings absent from the dictionary).
+
+**Dictionary attestation (methods note).** Separately from the category, each
+word of each reading is annotated with its status in the Digital Pāḷi
+Dictionary (v0.4, `lookup` table): an inflected form of a headword, a known
+sandhi compound, a listed variant or spelling, or absent. This is a neutral
+annotation. The former category "error" (shown in the paper as
+"normalization") was decided by this test alone (M and Be agree, the Ee word is
+absent from the dictionary, theirs is present) and labelled many Ee word
+divisions (*yev*, *evam*) and genuine readings (*ubbillāvitā*) as errors.
+
+## 6. What is recorded for each entry
+
+Ee token span and page, the SuttaCentral segment of M's reading, each
+witness's token span, every distinct reading with its witnesses, category,
+spelling features, singular-reading flag (one witness only, at least three
+available), and dictionary status. Nothing is truncated (the earlier
+apparatus stored only the first 1,000 entries per category and text).
+
+## 7. Statistics
+
+`scripts/collation_stats.py` writes `data/collation/_stats.json`: for each
+collection, piṭaka, and the whole canon, apparatus entries by category, each
+witness's readings by category (relative to Ee), singular readings, added and
+omitted words, weak pairings, dictionary attestation by category, and the
+identity rate of each witness. Witness–text pairs in which fewer than 10% of
+Ee words have an identical partner are listed as probable file-mapping errors
+(the witness file is a different text); every count is reported with and
+without them (`all`, `reliable`).
+
+## 8. Known limitations
+
+- The base is Ee; readings are classified relative to Ee, and the statistics
+  are Ee-relative. A reading shared by M, Be, Ce, and Se against Ee is one
+  entry with one non-base reading.
+- Word-division merges are limited to two or three words against one.
+  Sandhi that changes consonants beyond nasal assimilation (*iti evaṃ* /
+  *iccevaṃ*; *tumhaṃ yev' assa* / *tumhaññevassa*) is aligned word by word and
+  appears as a lexical reading plus an omission.
+- The morphological rule looks at word endings only; differences in stem
+  vowels (*dakkhinti*/*dakkhanti*) are lexical.
+- The aligner cannot repair a wrong file mapping; it reports it
+  (`identical_rate`, `unanchored_base_tokens`).
