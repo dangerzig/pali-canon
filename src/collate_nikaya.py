@@ -119,6 +119,8 @@ ABHIDHAMMA_TEXTS = [
 
 # Cache for SC JSON files (avoids re-reading per sutta)
 _sc_file_cache = {}
+# cache: nikaya -> {gretil_id: {bjt_files: [...]}}
+_bjt_mappings = {}
 
 
 # ==================== DPD (neutral attestation annotation) ====================
@@ -160,6 +162,14 @@ _PAGE_RE = re.compile(
 _RECTO_RE = re.compile(rf"^\s*[DMSA]\.\s*[ivx]+\.\s*[\d.\s]*\]\s*[^\n]*?(\d+)\s*$", re.MULTILINE)
 _VERSO_RE = re.compile(rf"^\s*(\d+)\s+[^\n]*\[[DMSA]\.\s*[ivx]+\.[\d.\s]*$", re.MULTILINE)
 _STRADDLE_RE = re.compile(r"\[\.\.\. content straddling page break[^\]]*\]")
+
+
+# PTS editorial abbreviations: "(as in last corresponding answer, ...)", "(as above ...)",
+# "Text as in xxxiii. xvi ante", and spaced dots ". . ." standing for omitted repetition.
+_PTS_ABBREV_RE = re.compile(
+    r"\((?:as in|as above|Text as in|etc|repeat|read as)\b[^)]{0,300}\)"
+    r"|\bText as in\b[^\n]{0,60}?\bante\b\.?"
+    r"|(?:\.\s){2,}\.")
 
 
 def _sentinel(label) -> str:
@@ -206,6 +216,8 @@ def clean_gretil_text(text: str) -> str:
     text = _RECTO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _VERSO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _strip_repeated_heads(text)
+    # PTS editorial abbreviations stand for repeated text: mark them as peyyāla
+    text = _PTS_ABBREV_RE.sub(" …pe… ", text)
     text = re.sub(r"\d+\.\d+\.", " ", text)
     text = re.sub(r"^\s*\d+\.\s*$", " ", text, flags=re.MULTILINE)
     text = re.sub(r"\[[DMSA]\.\s*[ivx]+\.\s*\d+(?:\.\s*\d+)?", " ", text)

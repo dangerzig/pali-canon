@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.0.0"
+ALGORITHM_VERSION = "2.0.1"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -152,6 +152,12 @@ def tokenize_witness(text: str, witness: str = "", offsets: bool = False) -> Tok
             pbs.append((len(keys), m.group("pb")))
             continue
         if m.group("pe") is not None:
+            if keys and flags[-1] & FLAG_PEYYALA and (not pbs or pbs[-1][0] != len(keys)):
+                # adjacent markers (e.g. "…pe… …pe…") are one abbreviation
+                surface[-1] = surface[-1] + " " + m.group("pe")
+                if offsets:
+                    spans[-1] = (spans[-1][0], me[m.end() - 1] + 1)
+                continue
             keys.append(PEYYALA_TOKEN)
             surface.append(m.group("pe"))
             flags.append(FLAG_PEYYALA)
@@ -165,6 +171,11 @@ def tokenize_witness(text: str, witness: str = "", offsets: bool = False) -> Tok
         f = 0
         if k == PEYYALA_TOKEN:
             f |= FLAG_PEYYALA
+            if keys and flags[-1] & FLAG_PEYYALA and (not pbs or pbs[-1][0] != len(keys)):
+                surface[-1] = surface[-1] + " " + w
+                if offsets:
+                    spans[-1] = (spans[-1][0], me[m.end("w") - 1] + 1)
+                continue
         el = m.group("el")
         if el and witness == "pts":
             f |= FLAG_ELIDED
