@@ -176,9 +176,14 @@ _PTS_ABBREV_RE = re.compile(
 # numerals ((I--IV), I., IV.).
 _PTS_REF_RE = re.compile(
     r"(?<![\w])[A-Z][A-Za-z]{0,7}_[^\s/|]*"
-    r"|\((?:Cfr|cf|Cf|=|see|See|vide|Comp)\b[^)]{0,300}\)"
+    r"|\((?:Cfr|cf|Cf|=|see|See|vide|Comp|The|This|N\.\s?B|Note|Read)\b[^)]{0,300}\)"
     r"|\((?:[ivxlc]+|\d+|[IVXLC]+(?:\s*-+\s*[IVXLC]+)?)\)"
-    r"|(?<![\w'’])[IVXLC]+\.(?=\s)")
+    r"|(?<![\w'’-])(?=[IVXLC])X{0,3}(?:IX|IV|V?I{0,3})\.?(?![\w'’-])"
+    r"|(?<![\w'’-])(?=[ivxlc]{2})x{0,3}(?:ix|iv|v?i{0,3})(?:\.|(?=\s*[)\]]))(?![\w'’-])")
+# Paṭṭhāna count tables: "H 3 K 3 Āh 3 Avg 3", "Na-Ās 9", "No-Nat 1": the cells
+# abbreviate the computed combinations (marked as abbreviation).
+_PTS_TABLE_RE = re.compile(
+    r"(?:(?<![\w'’-])(?:N[ao]-)?[A-ZĀĪŪ][a-zāīūṭḍṇṅñṃḷ]{0,3}\s+\d+\b[\s,]*)+")
 _L_PTS = "A-Za-zāīūṭḍṇṅñṃḷĀĪŪṬḌṆṄÑṂḶ"
 # Real Pāli words of one or two letters (never treated as abbreviations).
 SHORT_WORDS = frozenset("ca na vā pi hi te me so no ti ce sā yo tu ve mā ko va vo ye yā tā "
@@ -191,6 +196,15 @@ _PTS_WORD_ABBREV_RE = re.compile(
 # Truncated words ending in a hyphen before a space ("a- a- maggam",
 # "nivāpabhojanā- pe --"): abbreviations of the rest of the word or phrase.
 _PTS_TRUNC_RE = re.compile(rf"(?<![{_L_PTS}])([{_L_PTS}]+)-(?=\s)")
+
+
+# Remaining stubs: a token of at most three letters ending in a consonant other
+# than m/n/ṃ (Pāli words end in a vowel or a nasal) that is NOT followed by a
+# vowel-initial word (then it would be an elision written without apostrophe,
+# e.g. "tv eva", "Kathañ c Ānanda", which are kept).
+_PTS_STUB_RE = re.compile(
+    rf"(?<![{_L_PTS}'’-])[{_L_PTS}]{{0,2}}[kgcjṭḍtdpbṅñṇyrlḷvshKGCJTDPBYRLVSH]"
+    rf"(?![{_L_PTS}'’-])(?=\s+[^\saāiīuūeoAĀIĪUŪEO'’\x00]|\s*$)")
 
 
 def _abbrev_word(m):
@@ -252,8 +266,11 @@ def clean_gretil_text(text: str) -> str:
     # PTS editorial abbreviations stand for repeated text: mark them as peyyāla
     text = _PTS_ABBREV_RE.sub(" …pe… ", text)
     text = _PTS_REF_RE.sub(" ", text)
+    text = _PTS_TABLE_RE.sub(" …pe… ", text)
     text = _PTS_WORD_ABBREV_RE.sub(_abbrev_word, text)
     text = _PTS_TRUNC_RE.sub(_trunc, text)
+    text = _PTS_STUB_RE.sub(" …pe… ", text)
+    text = re.sub(r"(?<![\w'’-])pa(?![\w'’-])", " …pe… ", text)   # bare 'pa' = peyyāla
     text = re.sub(r"\d+\.\d+\.", " ", text)
     text = re.sub(r"^\s*\d+\.\s*$", " ", text, flags=re.MULTILINE)
     text = re.sub(r"\[[DMSA]\.\s*[ivx]+\.\s*\d+(?:\.\s*\d+)?", " ", text)

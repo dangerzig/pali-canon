@@ -91,21 +91,40 @@ def test_stats_file_reproducible(collations, tmp_path):
 
 SHORT_OK = {"ca", "na", "vā", "pi", "hi", "te", "me", "so", "no", "ti", "ce", "sā", "yo", "tu",
             "ve", "mā", "ko", "a", "u", "e", "va", "vo", "ye", "yā", "tā", "ma", "ha", "ta", "nu",
-            "su", "re", "he", "pe", "kho", "taṃ", "yaṃ", "maṃ", "naṃ", "kaṃ"}
+            "su", "re", "he", "pe", "cā", "sa", "si", "vā", "kho", "taṃ", "yaṃ", "maṃ", "naṃ", "kaṃ"}
+
+
+ROMAN = r"(?=[IVXLC])X{0,3}(?:IX|IV|V?I{0,3})|(?=[ivxlc]{2})x{0,3}(?:ix|iv|v?i{0,3})"
+VOWELS = "aāiīuūeoAĀIĪUŪEO"
+
+
+def implausible(tokens):
+    """Base tokens that are not Pāli words: one or two letters not in SHORT_OK and
+    not an elision (marked with an apostrophe, or a vowel-less form such as tv,
+    c, n before a vowel-initial word), or a Roman numeral."""
+    import re
+    out = []
+    for i, t in enumerate(tokens):
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else ""
+        if re.fullmatch(ROMAN, t) and t:
+            out.append(t)
+            continue
+        if len(t) > 2 or t.lower() in SHORT_OK or t.endswith(("'", "’")) or t.startswith(("'", "’")):
+            continue
+        if not any(ch in VOWELS for ch in t) and nxt[:1] in VOWELS + "'’":
+            continue
+        out.append(t)
+    return out
 
 
 def test_pts_base_tokens_are_words(collations):
-    """Regression (coordinator 2026-11-20): PTS base tokens of one or two letters
-    that are not Pāli words (abbreviations, references, numerals) must be < 0.1%
-    of entries. Elided forms written with an apostrophe (t' eva) are words."""
-    import re
+    """Regression (coordinator 2026-11-20): entries whose PTS base contains a token
+    that is not a Pāli word (abbreviation, reference, numeral) must be < 0.1%."""
     bad = entries = 0
     for f in collations:
         d = json.loads(f.read_text(encoding="utf-8"))
         for e in d["apparatus"]:
             entries += 1
-            toks = e["base"].split()
-            if any(len(t) <= 2 and not t.endswith(("'", "’")) and not t.startswith(("'", "’")) and t.lower() not in SHORT_OK
-                   or re.fullmatch(r"[IVXLC]+|[ivxlc]{2,}", t) for t in toks):
+            if implausible(e["base"].split()):
                 bad += 1
     assert bad < 0.001 * entries, (bad, entries)

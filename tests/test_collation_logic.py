@@ -386,6 +386,10 @@ class TestCollatorGlue:
             ("pāpaṃ (Cfr. Dhp. vv.328-30 & p.108.) saddhiṃ", ["pāpaṃ", "saddhiṃ"]),
             ("dve? (i) Nāmañ ca. (ii) Avijjā", ["dve", "nāmañ", "ca", "avijjā"]),
             ("I. Tena samayena", ["tena", "samayena"]),
+            ("kho II Tena samayena V hoti (iii) so ii. ca", ["kho", "tena", "samayena", "hoti", "so", "ca"]),
+            ("V 1 M 1 Avg 2 Āh 2 Na-Ās 9 Na-hetupaccayā", ["pe", "nahetupaccayā"]),
+            ("(The text of this Sutta is identical with that of Sutta No. 35.) Evam", ["evam"]),
+            ("muñjamhā tv eva, Kathañ c Ānanda", ["muñjamhā", "tv", "eva", "kathañ", "c", "ānanda"]),
             ("Subhan t' eva hoti so. Atha. na ca. ahan. Tena", ["subhan", "t", "eva", "hoti", "so", "atha", "na", "ca", "ahan", "tena"]),
         ]
         for raw, keys in cases:
