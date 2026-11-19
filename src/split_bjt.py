@@ -19,6 +19,8 @@ import sys
 import json
 from pathlib import Path
 
+import edition_notes
+
 DATA_DIR = Path(__file__).parent.parent / "data"
 BJT_DIR = DATA_DIR / "bjt-parsed"
 
@@ -39,6 +41,9 @@ def save_sutta(output_dir: Path, filename: str, sutta_id, text: str):
         "word_count": len(words),
         "source": "bjt",
     }
+    notes = edition_notes.notes_for_slice(text)
+    if notes:
+        data["notes"] = notes   # the edition's own footnotes (not collated)
     with open(output_dir / filename, 'w', encoding='utf-8') as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
@@ -87,6 +92,7 @@ def split_dn():
 
         vol_data = json.loads(vol_file.read_text())
         text = vol_data['text']
+        edition_notes.register_volume(text, vol_data.get('notes', []))
         expected_count = sutta_end - sutta_start + 1
 
         starts = {}  # dn_num → position
@@ -181,6 +187,7 @@ def split_mn():
 
         vol_data = json.loads(vol_file.read_text())
         text = vol_data['text']
+        edition_notes.register_volume(text, vol_data.get('notes', []))
         vol_texts[vol_num] = text
 
         # Find sutta boundaries: N.N.N. followed by sutta title on next line
@@ -310,6 +317,7 @@ def split_sn():
 
         vol_data = json.loads(vol_file.read_text())
         text = vol_data['text']
+        edition_notes.register_volume(text, vol_data.get('notes', []))
         offset = SN_VOL_OFFSETS[vol_num]
         max_local = SN_VOL_MAX[vol_num]
 
@@ -381,6 +389,7 @@ def split_an():
 
         vol_data = json.loads(vol_file.read_text())
         text = vol_data['text']
+        edition_notes.register_volume(text, vol_data.get('notes', []))
 
         # Match 3-level and 4-level markers
         # Use [ ]+ (not \s+) between numbers to avoid matching across lines

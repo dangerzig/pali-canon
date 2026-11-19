@@ -320,36 +320,207 @@ ABHIDHAMMA_VOLUMES = {
 }
 
 
+# ============================================================
+# Edition footnotes
+#
+# Each page of the e-text ends with the edition's own footnotes, on lines
+# starting with '#' (in a few Abhidhamma pages '@'), e.g.
+#   #๑ สี. อุชุวิปจฺจนีกวาทา ฯ ๒ อนุพทฺธาติปิ ปาโฐ ฯ
+# A note may continue on a following '#' line, and may cover a range of
+# references ("๑-๒", "๔-๕"). In the running text each note is referenced by
+# a bare Thai numeral (numbering restarts on every page), either standing
+# alone ("อนุพนฺธา ๒ โหนฺติ") or glued to a word ("๑มหลฺลเก", "เวทนํ๔").
+# Bracketed numerals "[๑]" are paragraph numbers and "(๑)" rule numbers;
+# both stay in the text.
+#
+# Before 2026-11 the note lines were joined into the running text, so the
+# notes' variant readings were collated as if they were the Thai text.
+# They are now removed from 'text' and kept in a separate 'notes' list.
+# ============================================================
+
+NOTE_LINE = re.compile(r'^\s*[#@]')
+# Arabic digits occur ~150 times in the e-text where ๘ etc. were keyed as 8.
+THAI_NUM = '[๐-๙0-9]+'
+# A footnote reference: a Thai numeral (or range) outside brackets/parens.
+# Bracketed/parenthesised groups are matched first so they are skipped.
+FOOTNOTE_REF = re.compile(
+    r'(?P<br>(?P<lead>^[ \t]*|(?<=\n)[ \t]*)?\[(?P<bnum>' + THAI_NUM + r')\])'
+    r'|\[[^\]\n]*\]|\([^)\n]*\)'
+    r'|(?P<ref>' + THAI_NUM + r'(?:\s*[-,]\s*' + THAI_NUM + r')*-?)(?!\s*\.)',
+    re.MULTILINE,
+)
+# Splits a page's note block into (number, note text) pairs.
+NOTE_NUMBER = re.compile(r'(?:^|(?<=\s))(' + THAI_NUM + r'(?:\s*[-,]\s*' + THAI_NUM + r')*)\.?\s')
+REF_OPEN, REF_CLOSE = '', ''   # private-use sentinels
+
+
+def thai_num_to_int_list(num: str) -> list:
+    """'๔-๕' -> [4, 5]; '๑' -> [1]; '๗-' -> [7]."""
+    if ',' in num:
+        return [n for p in num.split(',') for n in thai_num_to_int_list(p)]
+    parts = [p for p in re.split(r'\s*-\s*', num.strip()) if p]
+    ints = [int(''.join(THAI_DIGITS.get(c, c) for c in p)) for p in parts]
+    if len(ints) == 2 and ints[1] >= ints[0]:
+        return list(range(ints[0], ints[1] + 1))
+    return ints
+
+
+def split_page(content: str) -> tuple:
+    """Split one e-text page into (body, list of (numbers, Thai note text)).
+
+    Also joins words hyphenated across a line break ("ปหูต-\\nธนธญฺญา"):
+    in this print edition a line-final hyphen only marks the break.
+    """
+    body_lines, note_lines = [], []
+    for line in content.split('\n'):
+        if NOTE_LINE.match(line):
+            note_lines.append(line.strip()[1:].strip())
+        else:
+            body_lines.append(line)
+    body = '\n'.join(body_lines)
+    body = re.sub(r'(?<=[ก-๏])-[ \t]*\n\s*(?=[ก-๏])', '', body)
+
+    notes = []
+    block = ' ' + ' '.join(note_lines) + ' '
+    if block.strip():
+        # Note numbers run 1, 2, 3 ... on each page; a numeral that does not
+        # continue the sequence is part of the note text (e.g. a cross
+        # reference "อภิ. ปุ. ๑๒๗" = Abhi. Pu. 127).
+        starts = []
+        last = None
+        for m in NOTE_NUMBER.finditer(block):
+            nums = thai_num_to_int_list(m.group(1))
+            if not nums:
+                continue
+            if last is None or nums[0] == last + 1:
+                starts.append((m.start(1), m.end(), nums))
+                last = nums[-1]
+        lead = block[:starts[0][0]].strip() if starts else block.strip()
+        if lead:
+            notes.append(([], lead))
+        for k, (s0, e0, nums) in enumerate(starts):
+            end = starts[k + 1][0] if k + 1 < len(starts) else len(block)
+            notes.append((nums, block[e0:end].strip()))
+    return body, notes
+
+
+def mark_footnote_refs(body: str, note_nums=()) -> str:
+    """Replace footnote reference numerals by sentinel-wrapped Arabic numbers.
+
+    A bracketed numeral "[๑]" is normally a paragraph number, but some
+    volumes (e.g. AN vol. 23) also write footnote references in brackets in
+    mid-line ("สกฺการกาโม จ [๑]"). A bracketed single numeral counts as a
+    reference only if it is not at the start of a line and its number is one
+    of this page's note numbers. Parenthesised numerals "(๑)" (Vinaya rule
+    numbers) are never references.
+    """
+    note_nums = set(note_nums)
+
+    def repl(m):
+        if m.group('br') is not None:
+            n = thai_num_to_int_list(m.group('bnum'))
+            if m.group('lead') is None and n and n[0] in note_nums:
+                return ' ' + REF_OPEN + str(n[0]) + REF_CLOSE
+            return m.group(0)
+        if m.group('ref') is None:
+            return m.group(0)
+        nums = thai_num_to_int_list(m.group('ref'))
+        return REF_OPEN + '-'.join(str(n) for n in nums) + REF_CLOSE
+    return FOOTNOTE_REF.sub(repl, body)
+
+
 def extract_text_from_volumes(db_path, volumes):
-    """Extract and transliterate text from specified volumes."""
+    """Extract and transliterate text from specified volumes.
+
+    Returns (thai_text, roman_text, notes). 'notes' lists the edition's own
+    footnotes: {'volume', 'page', 'num', 'text' (romanized), 'thai',
+    'offset' (character offset in roman_text of the reference, or None),
+    'anchor' (the word the reference follows)}.
+    """
     conn = sqlite3.connect(db_path)
-    all_text = []
+    all_thai = []
+    acc = ''      # roman text built so far
+    notes = []
 
     try:
         for vol in volumes:
             vol_str = f'{vol:02d}'
             cursor = conn.execute(
-                "SELECT content FROM main WHERE volume = ? ORDER BY CAST(page AS INTEGER)",
+                "SELECT page, content FROM main WHERE volume = ? ORDER BY CAST(page AS INTEGER)",
                 (vol_str,)
             )
             rows = cursor.fetchall()
             if not rows:
                 print(f"WARNING: No data found for volume {vol_str}")
-            for row in rows:
-                content = row[0]
-                if content:
-                    # Clean formatting artifacts
-                    content = content.replace('\t', ' ')
-                    content = re.sub(r'\s+', ' ', content)
-                    all_text.append(content.strip())
+            for page, content in rows:
+                if not content:
+                    continue
+                body, page_notes = split_page(content)
+                body = mark_footnote_refs(
+                    body, {n for nums, _ in page_notes for n in nums})
+                # Clean formatting artifacts
+                body = body.replace('\t', ' ')
+                body = re.sub(r'\s+', ' ', body).strip()
+                if not body:
+                    continue
+                all_thai.append(body)
+                roman = transliterate_thai_to_roman(body)
+
+                # Resolve reference sentinels into offsets. Body whitespace
+                # is already collapsed, so after removing a reference the
+                # two neighbouring pieces are joined by exactly one space.
+                refs = {}
+                out = ''
+                for j, piece in enumerate(re.split(
+                        '(' + REF_OPEN + r'[0-9\-]+' + REF_CLOSE + ')', roman)):
+                    if j % 2 == 0:
+                        piece = piece.strip(' ') if out else piece.rstrip(' ')
+                        if piece:
+                            if out and not out.endswith(' '):
+                                out += ' '
+                            out += piece
+                        continue
+                    out = out.rstrip(' ')
+                    words = re.findall(r'[^\s\.]+', out[-60:])
+                    for n in piece[1:-1].split('-'):
+                        if n:
+                            refs.setdefault(int(n), (len(out), words[-1] if words else ''))
+                roman = out.strip()
+
+                if not acc:
+                    base = 0
+                elif acc.endswith('-'):
+                    # word hyphenated across a page break
+                    acc = acc[:-1]
+                    base = len(acc)
+                else:
+                    acc += ' '
+                    base = len(acc)
+                acc += roman
+
+                for nums, thai_note in page_notes:
+                    if not nums and notes:
+                        # continuation of the previous page's last note
+                        notes[-1]['thai'] += ' ' + thai_note
+                        notes[-1]['text'] = transliterate_thai_to_roman(
+                            notes[-1]['thai']).strip()
+                        continue
+                    first = nums[0] if nums else None
+                    off, anchor = refs.get(first, (None, None))
+                    notes.append({
+                        'volume': int(vol),
+                        'page': int(page),
+                        'num': nums,
+                        'text': transliterate_thai_to_roman(thai_note).strip(),
+                        'thai': thai_note,
+                        'offset': (base + off) if off is not None else None,
+                        'anchor': anchor,
+                    })
     finally:
         conn.close()
 
-    # Join all pages and transliterate
-    thai_text = ' '.join(all_text)
-    roman_text = transliterate_thai_to_roman(thai_text)
-
-    return thai_text, roman_text
+    thai_text = ' '.join(all_thai)
+    return thai_text, acc, notes
 
 
 def process_collection(name, volume_map, db_path, output_dir):
@@ -361,7 +532,7 @@ def process_collection(name, volume_map, db_path, output_dir):
     for text_name, volumes in volume_map.items():
         print(f"  {text_name} (vol {volumes})...", end=' ', flush=True)
 
-        thai_text, roman_text = extract_text_from_volumes(db_path, volumes)
+        thai_text, roman_text, notes = extract_text_from_volumes(db_path, volumes)
         words = tokenize_pali(roman_text)
         word_count = len(words)
         total_words += word_count
@@ -373,6 +544,9 @@ def process_collection(name, volume_map, db_path, output_dir):
             'volumes': volumes,
             'text': roman_text,
             'word_count': word_count,
+            # The edition's own footnotes (variant readings etc.), kept out
+            # of 'text'; 'offset' indexes into 'text'.
+            'notes': notes,
         }
 
         output_file = output_dir / f"{text_name}.json"
