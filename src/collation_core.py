@@ -144,6 +144,9 @@ def tokenize_witness(text: str, witness: str = "", offsets: bool = False) -> Tok
     NFC-normalized input text (used to typeset the apparatus on a witness text).
     """
     text = unicodedata.normalize("NFC", text or "")
+    # control characters other than the page sentinel \x00 are not text (a stray
+    # \x01 would otherwise open a marker group and swallow the rest of the text)
+    text = re.sub(r"[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]", " ", text)
     sub, ms, me = _substitute_peyyala(text, offsets)
     keys, surface, flags, pbs = [], [], [], []
     spans = [] if offsets else None

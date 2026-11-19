@@ -61,6 +61,9 @@ class TestTokenizer:
         t = T("iratā-pe-yogo")
         assert t.keys == ["iratā", "pe", "yogo"]
 
+    def test_stray_control_character(self):
+        assert T("eko\x01 dve …pe… tayo").keys == ["eko", "dve", "pe", "tayo"]
+
     def test_page_break_is_metadata_not_token(self):
         t = T("eko dve \x00PB3\x00 tayo", "pts")
         assert t.keys == ["eko", "dve", "tayo"]
