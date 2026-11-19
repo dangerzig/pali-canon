@@ -234,6 +234,11 @@ def load_lemmatized(collection: str, sutta_id: str) -> Optional[dict]:
     return None
 
 
+def is_sc_heading(seg_id: str) -> bool:
+    from collate_nikaya import is_sc_heading as _h
+    return _h(seg_id)
+
+
 def _crit_id(sutta_id: str) -> str:
     return sutta_id.replace('.', '_')
 
@@ -359,6 +364,9 @@ def generate_sutta_latex(collection: str, sutta_id: str,
             if ':0.' in seg_id:
                 if not pali.startswith(('Khuddaka', 'Dīgha', 'Majjhima')):
                     lines.append(f'\\section*{{{escape_latex(pali)}}}')
+                continue
+            if is_sc_heading(seg_id):  # SC section heading (not collated)
+                lines.append(f'\\subsection*{{{escape_latex(pali)}}}')
                 continue
             verse_mode = is_verse(pali)
             # Verse is set inside numbered paragraphs (reledmac notes require
