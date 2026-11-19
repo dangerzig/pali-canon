@@ -1,99 +1,160 @@
 {
-  "pitaka": "Vinaya",
-  "editions": {
-    "primary": "PTS (GRETIL)",
-    "witnesses": [
-      "VRI (CST)",
-      "SC (Mahāsaṅgīti)",
-      "BJT",
-      "Thai (Syām Raṭṭha)"
-    ]
+ "schema": "collation-summary/2",
+ "algorithm_version": "2.1.1",
+ "collection": "vinaya",
+ "base": "pts",
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "bjt": "Ce",
+  "thai": "Se"
+ },
+ "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db",
+ "texts_collated": 5,
+ "texts_skipped": {},
+ "entries_by_category": {
+  "orthographic": 12548,
+  "word_division": 23038,
+  "morphological": 9939,
+  "lexical": 19111,
+  "omission": 3231,
+  "addition": 7217,
+  "peyyala": 55798
+ },
+ "readings_by_witness": {
+  "sc": {
+   "agrees_with_base": 42827,
+   "addition": 2208,
+   "omission": 1562,
+   "orthographic": 9857,
+   "word_division": 21257,
+   "lexical": 9460,
+   "peyyala": 40453,
+   "morphological": 3258
   },
-  "dpd_words": 1297048,
-  "texts_processed": 5,
-  "texts_with_vri": 5,
-  "texts_with_thai": 5,
-  "texts_skipped": [],
-  "texts": [
-    {
-      "text": "suttavibhanga1",
-      "gretil_name": "suttavibhanga1",
-      "has_vri": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 62856,
-        "orthographic": 31767,
-        "errors": 884,
-        "variants": 1761,
-        "uncertain": 8694,
-        "match": 549,
-        "other": 19201
-      }
-    },
-    {
-      "text": "suttavibhanga2",
-      "gretil_name": "suttavibhanga2",
-      "has_vri": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 70057,
-        "orthographic": 36004,
-        "errors": 956,
-        "variants": 1957,
-        "uncertain": 9557,
-        "match": 54,
-        "other": 21529
-      }
-    },
-    {
-      "text": "mahavagga",
-      "gretil_name": "mahavagga",
-      "has_vri": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 87936,
-        "orthographic": 54307,
-        "errors": 2037,
-        "variants": 3864,
-        "uncertain": 10945,
-        "match": 884,
-        "other": 15899
-      }
-    },
-    {
-      "text": "cullavagga",
-      "gretil_name": "cullavagga",
-      "has_vri": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 72586,
-        "orthographic": 44791,
-        "errors": 2203,
-        "variants": 3311,
-        "uncertain": 8721,
-        "match": 927,
-        "other": 12633
-      }
-    },
-    {
-      "text": "parivara",
-      "gretil_name": "parivara",
-      "has_vri": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 44789,
-        "orthographic": 16155,
-        "errors": 740,
-        "variants": 1107,
-        "uncertain": 6311,
-        "match": 261,
-        "other": 20215
-      }
-    }
-  ],
-  "totals": {
-    "errors": 6820,
-    "variants": 12000,
-    "uncertain": 44228
+  "vri": {
+   "agrees_with_base": 51961,
+   "addition": 4005,
+   "lexical": 8256,
+   "orthographic": 11295,
+   "word_division": 23725,
+   "peyyala": 27226,
+   "morphological": 3481,
+   "omission": 933
+  },
+  "bjt": {
+   "addition": 3910,
+   "agrees_with_base": 35711,
+   "lexical": 12748,
+   "orthographic": 11429,
+   "word_division": 22166,
+   "peyyala": 35043,
+   "morphological": 7444,
+   "omission": 2431
+  },
+  "thai": {
+   "agrees_with_base": 52209,
+   "addition": 2378,
+   "lexical": 9114,
+   "orthographic": 9541,
+   "word_division": 26109,
+   "omission": 1284,
+   "peyyala": 26802,
+   "morphological": 3445
   }
+ },
+ "texts": [
+  {
+   "id": "cullavagga",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 70076,
+   "entries": 27130,
+   "identical_rate": {
+    "sc": 0.7261,
+    "vri": 0.7256,
+    "bjt": 0.7007,
+    "thai": 0.7219
+   }
+  },
+  {
+   "id": "mahavagga",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 84359,
+   "entries": 26246,
+   "identical_rate": {
+    "sc": 0.7547,
+    "vri": 0.7601,
+    "bjt": 0.7131,
+    "thai": 0.7351
+   }
+  },
+  {
+   "id": "parivara",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 45726,
+   "entries": 23690,
+   "identical_rate": {
+    "sc": 0.4556,
+    "vri": 0.7197,
+    "bjt": 0.6855,
+    "thai": 0.725
+   }
+  },
+  {
+   "id": "suttavibhanga1",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 60958,
+   "entries": 19555,
+   "identical_rate": {
+    "sc": 0.6579,
+    "vri": 0.7748,
+    "bjt": 0.7443,
+    "thai": 0.7525
+   }
+  },
+  {
+   "id": "suttavibhanga2",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 68457,
+   "entries": 34261,
+   "identical_rate": {
+    "sc": 0.5865,
+    "vri": 0.7803,
+    "bjt": 0.6729,
+    "thai": 0.7582
+   }
+  }
+ ],
+ "skipped": {}
 }
