@@ -83,5 +83,7 @@ def test_stats_file_reproducible(collations, tmp_path):
     subprocess.run([sys.executable, str(Path(__file__).parent.parent / "scripts" / "collation_stats.py"),
                     "--collation-dir", str(COLL), "--out", str(out)], check=True)
     s = json.loads(out.read_text())
-    total = sum(json.loads(f.read_text())["stats"]["entries"] for f in collations)
+    docs = [json.loads(f.read_text()) for f in collations]
+    total = sum(d["stats"]["entries"] for d in docs if not d.get("excluded_from_stats"))
+    assert {(x["collection"], x["id"]) for x in s["excluded_texts"]} == {("kn", "cnd")}
     assert s["scopes"]["all"]["ALL"]["entries"] == total

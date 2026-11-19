@@ -2,7 +2,7 @@
 """Corpus statistics of the five-witness collation (the numbers the paper cites).
 
 Reads every data/collation/<collection>/<id>_collation.json (schema collation/2)
-and writes one JSON with, for each scope (collection, piṭaka, ALL):
+and writes one JSON with, for each scope (collection, 'pitaka:<name>', ALL):
 
 - texts, base (Ee) tokens, variation units, apparatus entries;
 - entries by primary category;
@@ -157,7 +157,7 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
                                      "siglum": core.SIGLA[w], "identical_rate": d["alignment"][w]["identical_rate"],
                                      "base_tokens": d["stats"]["base_tokens"]})
             for name, susp in (("all", set()), ("reliable", sus)):
-                for sc in (coll, PITAKA[coll], "ALL"):
+                for sc in (coll, f"pitaka:{PITAKA[coll]}", "ALL"):
                     _add_text(scopes[name][sc], d, susp)
     return {
         "schema": "collation-stats/1",
