@@ -125,9 +125,13 @@ def split_dn():
             if dn_num:
                 add_start(dn_num, m.start())
 
-        # Pattern B: number and title on same line ("6. mahālisuttaṃ")
+        # Pattern B: number and title on same line ("6. mahālisuttaṃ",
+        # "2 Mahānidānasuttaṃ"). The title must end in sutta[ṃm] so that a
+        # numbered verse containing "...suttamā" (DN 20 v. 15 "mānusuttamā")
+        # is not taken for a sutta title (it was: BJT "DN 15" was a DN 20
+        # verse fragment).
         for m in re.finditer(
-            r'^(\d+)\.\s+.{0,80}?sutta',
+            r'^(\d+)\.?\s+[^\n]{0,80}?sutta[ṃm](?![\wāīūṭḍṇṅñṃḷ])',
             text, re.MULTILINE | re.IGNORECASE
         ):
             if is_ending(m.start()):
