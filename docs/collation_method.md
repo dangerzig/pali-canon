@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.0.0)
+# Five-witness collation: method (algorithm 2.1.1)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -18,11 +18,15 @@ Five witnesses, with the sigla used in Pāli philology: Ee (PTS, GRETIL
 digitization; the base text), M (Mahāsaṅgīti, SuttaCentral root text), Be (VRI
 Chaṭṭha Saṅgāyana), Ce (Buddha Jayanti), Se (Syāmaraṭṭhassa Tepiṭakaṃ). The unit
 of collation is the sutta (DN, MN, SN, AN) or the book (KN, Vinaya,
-Abhidhamma). Which file of each witness belongs to which PTS unit is decided
-before collation (file mapping; an optional concordance file
-`data/alignment/<coll>_concordance.json` overrides the default mapping). A
-witness that has no file for a unit is *unavailable* and is left out of every
-count for that unit.
+Abhidhamma). For DN, MN, SN, and AN the units are SuttaCentral's sutta list
+(PTS numbering), and every witness, PTS included, is cut into them by the
+content-verified concordance of the data branch (`data/concordance/`,
+`src/witness_units.py`, described in `docs/source-data-fixes.md`); units whose
+PTS text is absent are skipped. For KN, Vinaya, and Abhidhamma the units are
+books, read from the per-book files. A witness that has no text for a unit is
+*unavailable* and is left out of every count for that unit. The Cullaniddesa is
+collated but left out of all statistics: the GRETIL PTS text contains Part I
+only.
 
 ## 2. Tokens and what is (not) normalized
 
@@ -36,7 +40,8 @@ rewritten: earlier versions silently replaced *saṅgh-* by *saṃgh-* in every
 witness, so the apparatus could not show the Ee/Se *saṃgha* against M/Be/Ce
 *saṅgha*; now every such difference is recorded and labelled orthographic. The
 PTS elision mark (*yev' assa*) is kept on the displayed reading. Abbreviation
-markers (*…pe…*, *-pe-*, *.pe.*, *…la…*, *…pa…*, *[pe*) become one marker token,
+markers (*…pe…*, *-pe-*, *.pe.*, *…la…*, *…pa…*, *[pe*, PTS *. . .*; normalized
+by `src/peyyala.py` in every witness) become one marker token,
 so that an abbreviation in one witness is aligned with the abbreviation or the
 written-out text in another. SuttaCentral's editorial headings (segment ids
 ending in `.0`) are not part of M's text and are excluded.
@@ -141,6 +146,27 @@ annotation. The former category "error" (shown in the paper as
 "normalization") was decided by this test alone (M and Be agree, the Ee word is
 absent from the dictionary, theirs is present) and labelled many Ee word
 divisions (*yev*, *evam*) and genuine readings (*ubbillāvitā*) as errors.
+
+**Abbreviation against written-out text (methods note).** When one witness
+abbreviates a passage (*pe*) that another writes out, the written-out words
+have no counterpart in the abbreviating witness. Such readings are not
+counted as omissions or additions: in every run of adjacent entries that
+contains an abbreviation marker in any witness, omission and addition readings
+are labelled *peyyāla* (feature `expansion`), and consecutive entries of this
+kind by the same witnesses are merged into one.
+
+**Unit-boundary slips (methods note).** The unit boundaries of different
+editions can differ by a word or two (an opening *evaṃ me* assigned to the end
+of the previous sutta, a *Cattāro* printed before a sutta number). At each end
+of a unit, the differences of a witness in the entries that run from the edge
+are treated as a boundary slip if base and witness become identical once up to
+three words from the neighbouring unit (in either edition) are added at that
+end, comparing after the spelling folds and ignoring word division. Slip
+readings are flagged and not counted; entries with no other difference are
+removed from the apparatus and listed separately (`boundary_slips`). In the
+full run this suppressed 603 entries and flagged 526 further readings (entries
+suppressed / readings flagged: DN 0 / 1, MN 0 / 0, SN 146 / 321, AN 457 / 204;
+the book-length units of KN, Vinaya, and Abhidhamma have no neighbours).
 
 ## 6. What is recorded for each entry
 
