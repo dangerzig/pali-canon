@@ -386,7 +386,10 @@ python src/parse_vri_complete.py
 python src/parse_bjt.py
 python src/split_bjt.py
 python src/parse_thai.py
-python src/split_thai.py
+python src/split_thai.py              # incl. split_vinaya(): Thai Suttavibhaṅga in the PTS division
+python src/build_concordance.py       # DN/MN/SN/AN unit concordance -> data/concordance/ (load with src/witness_units.py)
+python scripts/check_witness_mapping.py --units --out OUTDIR   # content check of every witness pairing
+python scripts/build_source_manifest.py --data PATH/TO/data      # provenance + checksums -> data/sources/manifest.json
 
 # Build critical editions (apparatus, from collation output)
 python src/build_critical_edition.py
