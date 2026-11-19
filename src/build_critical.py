@@ -243,7 +243,7 @@ def build_critical_edition(sutta_num: int) -> dict:
         },
         'apparatus': {
             'total': len(apparatus),
-            'entries': apparatus[:100]  # Limit for readability
+            'entries': apparatus  # complete (no truncation)
         },
         'sc_cross_ref': {
             'total_segments': len(sc_refs),

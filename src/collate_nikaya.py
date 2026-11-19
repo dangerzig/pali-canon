@@ -949,7 +949,7 @@ def align_sutta_an(sutta_id: str) -> dict:
     }
 
 
-def collate_sutta_an(sutta_id: str, max_variants: int = 1000) -> dict:
+def collate_sutta_an(sutta_id: str) -> dict:
     """Collate a single AN sutta and classify all variants."""
     alignment_data = align_sutta_an(sutta_id)
     if 'error' in alignment_data:
@@ -981,7 +981,7 @@ def collate_sutta_an(sutta_id: str, max_variants: int = 1000) -> dict:
         'uncertain': []
     }
 
-    return _process_collation(collation, alignment, max_variants)
+    return _process_collation(collation, alignment)
 
 
 def main_an(output_dir: Path):
@@ -1106,7 +1106,7 @@ def main_an(output_dir: Path):
             'suttas_with_thai': with_thai,
             'suttas_without_thai': without_thai,
             'suttas_skipped': len(skipped),
-            'skipped_ids': skipped[:100],
+            'skipped_ids': skipped,
             'suttas': results,
             'totals': {
                 'errors': total_errors,
@@ -1248,8 +1248,7 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
 
 
 def collate_text_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
-                    bjt_name: str = None, thai_name: str = None,
-                    max_variants: int = 1000) -> dict:
+                    bjt_name: str = None, thai_name: str = None) -> dict:
     """Collate a single KN text across editions."""
     data = load_text_data_kn(sc_abbrev, gretil_name, vri_code, bjt_name=bjt_name,
                              thai_name=thai_name)
@@ -1346,7 +1345,7 @@ def collate_text_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
         'uncertain': []
     }
 
-    return _process_collation(collation, alignment, max_variants)
+    return _process_collation(collation, alignment)
 
 
 def main_kn(output_dir: Path):
@@ -1559,8 +1558,7 @@ def load_text_data_vinaya(name: str, gretil_name: str, vri_codes: list,
 
 def collate_text_vinaya(name: str, gretil_name: str, vri_codes: list,
                         sc_name: str = None, bjt_name: str = None,
-                        thai_name: str = None,
-                        max_variants: int = 1000) -> dict:
+                        thai_name: str = None) -> dict:
     """Collate a Vinaya text across all available witnesses (up to 5)."""
     data = load_text_data_vinaya(name, gretil_name, vri_codes, sc_name,
                                  bjt_name, thai_name)
@@ -1659,7 +1657,7 @@ def collate_text_vinaya(name: str, gretil_name: str, vri_codes: list,
         'uncertain': []
     }
 
-    return _process_collation(collation, alignment, max_variants)
+    return _process_collation(collation, alignment)
 
 
 def main_vinaya(output_dir: Path):
@@ -1889,8 +1887,7 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
 
 def collate_text_abhidhamma(name: str, gretil_name: str, vri_codes: list,
                             sc_name: str = None, bjt_name=None,
-                            thai_name=None,
-                            max_variants: int = 1000) -> dict:
+                            thai_name=None) -> dict:
     """Collate an Abhidhamma text across all available witnesses (up to 5)."""
     data = load_text_data_abhidhamma(name, gretil_name, vri_codes, sc_name,
                                       bjt_name, thai_name)
@@ -1987,7 +1984,7 @@ def collate_text_abhidhamma(name: str, gretil_name: str, vri_codes: list,
         'uncertain': []
     }
 
-    return _process_collation(collation, alignment, max_variants)
+    return _process_collation(collation, alignment)
 
 
 def main_abhidhamma(output_dir: Path):
@@ -2321,7 +2318,7 @@ def align_sutta_sn(sutta_id: str) -> dict:
     }
 
 
-def collate_sutta(nikaya: str, sutta_num: int, max_variants: int = 1000) -> dict:
+def collate_sutta(nikaya: str, sutta_num: int) -> dict:
     """Collate a single sutta and classify all variants."""
     alignment_data = align_sutta(nikaya, sutta_num)
     if 'error' in alignment_data:
@@ -2351,10 +2348,10 @@ def collate_sutta(nikaya: str, sutta_num: int, max_variants: int = 1000) -> dict
         'uncertain': []
     }
 
-    return _process_collation(collation, alignment, max_variants)
+    return _process_collation(collation, alignment)
 
 
-def collate_sutta_sn(sutta_id: str, max_variants: int = 1000) -> dict:
+def collate_sutta_sn(sutta_id: str) -> dict:
     """Collate a single SN sutta and classify all variants."""
     alignment_data = align_sutta_sn(sutta_id)
     if 'error' in alignment_data:
@@ -2384,10 +2381,10 @@ def collate_sutta_sn(sutta_id: str, max_variants: int = 1000) -> dict:
         'uncertain': []
     }
 
-    return _process_collation(collation, alignment, max_variants)
+    return _process_collation(collation, alignment)
 
 
-def _process_collation(collation: dict, alignment: list, max_variants: int) -> dict:
+def _process_collation(collation: dict, alignment: list) -> dict:
     """Process alignment data and classify variants.
 
     Handles five-way (GRETIL/SC/VRI/BJT/Thai), three-way (GRETIL/SC/VRI), and
@@ -2426,7 +2423,7 @@ def _process_collation(collation: dict, alignment: list, max_variants: int) -> d
                 collation['stats']['orthographic'] += 1
             elif var_type == 'error':
                 collation['stats']['errors'] += 1
-                if len(collation['errors']) < max_variants:
+                if True:  # no cap: apparatus lists are complete
                     collation['errors'].append({
                         'position': i,
                         'gretil': g,
@@ -2438,7 +2435,7 @@ def _process_collation(collation: dict, alignment: list, max_variants: int) -> d
                     })
             elif var_type == 'variant':
                 collation['stats']['variants'] += 1
-                if len(collation['variants']) < max_variants:
+                if True:  # no cap: apparatus lists are complete
                     collation['variants'].append({
                         'position': i,
                         'gretil': g,
@@ -2450,7 +2447,7 @@ def _process_collation(collation: dict, alignment: list, max_variants: int) -> d
                     })
             elif var_type in ('uncertain', 'pts_omission', 'pts_addition'):
                 collation['stats']['uncertain'] += 1
-                if len(collation['uncertain']) < max_variants:
+                if True:  # no cap: apparatus lists are complete
                     collation['uncertain'].append({
                         'position': i,
                         'gretil': g,
@@ -2496,7 +2493,7 @@ def _process_collation(collation: dict, alignment: list, max_variants: int) -> d
                         extra_notes.append('Thai agrees with PTS')
                     note_suffix = ', ' + ', '.join(extra_notes) if extra_notes else ''
                     collation['stats']['errors'] += 1
-                    if len(collation['errors']) < max_variants:
+                    if True:  # no cap: apparatus lists are complete
                         collation['errors'].append({
                             'position': i,
                             'gretil': g,
@@ -2525,7 +2522,7 @@ def _process_collation(collation: dict, alignment: list, max_variants: int) -> d
                         extra_notes.append('Thai agrees with SC')
                     note_suffix = ', ' + ', '.join(extra_notes) if extra_notes else ''
                     collation['stats']['errors'] += 1
-                    if len(collation['errors']) < max_variants:
+                    if True:  # no cap: apparatus lists are complete
                         collation['errors'].append({
                             'position': i,
                             'gretil': g,
@@ -2551,7 +2548,7 @@ def _process_collation(collation: dict, alignment: list, max_variants: int) -> d
                         extra.append('Thai agrees with PTS')
                     note_suffix = ' (' + ', '.join(extra) + ')' if extra else ''
                     collation['stats']['variants'] += 1
-                    if len(collation['variants']) < max_variants:
+                    if True:  # no cap: apparatus lists are complete
                         collation['variants'].append({
                             'position': i,
                             'gretil': g,
@@ -2565,7 +2562,7 @@ def _process_collation(collation: dict, alignment: list, max_variants: int) -> d
                 else:
                     # Neither valid
                     collation['stats']['uncertain'] += 1
-                    if len(collation['uncertain']) < max_variants:
+                    if True:  # no cap: apparatus lists are complete
                         collation['uncertain'].append({
                             'position': i,
                             'gretil': g,
@@ -2579,7 +2576,7 @@ def _process_collation(collation: dict, alignment: list, max_variants: int) -> d
             else:
                 # One is missing
                 collation['stats']['uncertain'] += 1
-                if len(collation['uncertain']) < max_variants:
+                if True:  # no cap: apparatus lists are complete
                     collation['uncertain'].append({
                         'position': i,
                         'gretil': g,
@@ -2702,7 +2699,7 @@ def main_sn(output_dir: Path):
             'suttas_with_thai': with_thai,
             'suttas_without_thai': without_thai,
             'suttas_skipped': len(skipped),
-            'skipped_ids': skipped[:100],
+            'skipped_ids': skipped,
             'suttas': results,
             'totals': {
                 'errors': total_errors,
