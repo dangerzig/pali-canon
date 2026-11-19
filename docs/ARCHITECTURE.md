@@ -380,6 +380,7 @@ Word-level alignment between witnesses for detailed apparatus.
 ```bash
 # Parse all sources
 python src/parse_gretil_complete.py
+python src/clean_gretil_heads.py      # strip PTS running heads, GRETIL notices; page markers -> metadata
 python src/parse_vri_complete.py
 python src/parse_bjt.py
 python src/split_bjt.py
