@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.1.1"
+ALGORITHM_VERSION = "2.1.2"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1023,8 +1023,13 @@ def _boundary_slips(app, n, base, neighbours, window=BOUNDARY_WINDOW):
                     if ok:
                         break
                 if ok:
-                    for e2 in run:
-                        slipped.setdefault(id(e2), set()).add(w)
+                    # only the edge-most entry, and omissions/additions further in, are
+                    # boundary effects; other differences in the run (spelling, word
+                    # division) are real and stay
+                    for idx, e2 in enumerate(run):
+                        r2 = next(r for r in e2["readings"] if w in r["wits"])
+                        if idx == 0 or r2.get("category") in ("omission", "addition"):
+                            slipped.setdefault(id(e2), set()).add(w)
     removed = []
     for e in app:
         ws = slipped.get(id(e))
