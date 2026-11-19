@@ -37,3 +37,12 @@ def test_thai_book_files(table, sub):
         names = row[5] if isinstance(row[5], list) else [row[5]]
         missing += [n for n in names if n and not (THAI / sub / f"{n}.json").exists()]
     assert not missing, missing
+
+
+def test_thai_suttavibhanga_in_pts_division():
+    """Thai Sv II starts with the Pācittiya, like PTS Vin IV (fix 2026-11)."""
+    import json
+    sv1 = json.loads((THAI / "vinaya" / "suttavibhanga1.json").read_text())["text"]
+    sv2 = json.loads((THAI / "vinaya" / "suttavibhanga2.json").read_text())["text"]
+    assert sv2.startswith("pācittiyakaṇḍaṃ")
+    assert "nissaggiyakaṇḍaṃ niṭṭhitaṃ" in sv1[-300:]
