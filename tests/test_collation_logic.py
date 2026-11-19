@@ -459,6 +459,15 @@ class TestBoundarySlips:
         assert res["apparatus"] == []
         assert res["stats"]["boundary_slips_suppressed"] == 1
 
+    def test_real_difference_after_slip_kept(self):
+        # AN 3.79: Se's unit starts with "paññāyāti" (end of AN 3.78 in PTS), then
+        # "athakho" against PTS "Atha kho": the addition is a slip, the division is real
+        toks = {"pts": T("Atha kho āyasmā ānando", "pts"), "thai": T("paññāyāti athakho āyasmā ānando")}
+        nb = {"pts": (("samasamo", "paññāyā", "ti"), ()), "thai": (("sulabharūpo", "samasamo"), ())}
+        res = cc.collate_tokens(toks, neighbours=nb)
+        assert [e["category"] for e in res["apparatus"]] == ["word_division"]
+        assert res["stats"]["boundary_slips_suppressed"] == 1
+
     def test_genuine_initial_omission_kept(self):
         toks = {"pts": T("evam me sutaṃ ekaṃ", "pts"), "thai": T("sutaṃ ekaṃ")}
         nb = {"pts": (("pakkāmi",), ()), "thai": (("pakkāmi",), ())}
