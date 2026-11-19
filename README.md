@@ -1,5 +1,12 @@
 # Pāli Canon Critical Edition
 
+> **Known issues (November 2026).** A review of this release found errors that affect some of the data here. A corrected, tagged release will follow. Until then:
+>
+> - **Thai witness:** a romanization bug corrupts about 13,500 words in the Thai text (for example, *dve* appears as *deva* and *tumhe* as *tumeha*). All Thai readings and Thai statistics are unreliable.
+> - **Collation and critical apparatus (`data/critical/`):** apparatus lists were capped at 1,000 entries per category per text, so they are incomplete. Some witness files are matched to the wrong text: the BJT Vinaya books, much of the Aṅguttara Nikāya (sutta numbering differs between editions), Thai Saṃyutta Nikāya, and the PTS Jātaka, which includes its commentary. Readings found in only one non-PTS witness are not recorded. The Dīgha and Majjhima Nikāyas are the most reliable.
+> - **Lemmas:** lemmatization takes the Digital Pāli Dictionary's first reading for each form, so some lemmas are inflected forms (*bhikkhave*, *bhagavato*) or the wrong homonym (*araha* for *arahaṃ*). An improved lemmatizer is in progress.
+> - **Licensing:** the licence statement in this README is being revised. Source texts and the Digital Pāli Dictionary keep their own licences.
+
 A digital critical edition of the complete Pāli Tipiṭaka with multi-witness collation, lemmatization, and analysis tools.
 
 ## Overview
