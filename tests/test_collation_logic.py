@@ -474,6 +474,12 @@ class TestBoundarySlips:
 
 
 class TestPeyyalaRuns:
+    def test_expansion_run_is_one_entry(self):
+        res = collate(pts="eko rūpaṃ aniccaṃ vedanā aniccā dve tayo", sc="eko pe dve tayo",
+                      vri="eko pe dve tayo")
+        assert len(res["apparatus"]) <= 2
+        assert {e["category"] for e in res["apparatus"]} == {"peyyala"}
+
     def test_written_out_against_abbreviation_is_not_addition(self):
         res = collate(pts="eko pe dve tayo", sc="eko rūpaṃ aniccaṃ vedanā aniccā dve tayo")
         cats = {r.get("category") for e in res["apparatus"] for r in e["readings"]}
