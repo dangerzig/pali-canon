@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.1.0"
+ALGORITHM_VERSION = "2.1.1"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1110,9 +1110,17 @@ def _is_pure_omission(e, base):
     for r in e["readings"]:
         if r.get("base"):
             continue
-        if r.get("category") != "omission":
+        if r["text"] or r.get("boundary_slip"):
             return None
-        om = tuple(r["wits"])
+        if r.get("category") == "omission":
+            kind = "omission"
+        elif r.get("category") == "peyyala" and "expansion" in r.get("features", []):
+            kind = "expansion"   # the base writes out what this witness abbreviates
+        else:
+            return None
+        if om is not None:
+            return None
+        om = (kind, tuple(r["wits"]))
     return om
 
 
