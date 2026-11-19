@@ -383,20 +383,6 @@ class TestCollatorGlue:
         src = inspect.getsource(cn) + inspect.getsource(cc)
         assert "max_variants" not in src
 
-    def test_concordance_overrides_files(self, tmp_path, monkeypatch):
-        import collate_nikaya as cn
-        (tmp_path / "alignment").mkdir()
-        (tmp_path / "bjt-parsed" / "an").mkdir(parents=True)
-        (tmp_path / "bjt-parsed" / "an" / "an4_7.json").write_text(json.dumps({"text": "eko dve"}))
-        (tmp_path / "alignment" / "an_concordance.json").write_text(json.dumps(
-            {"mappings": {"an4_1": {"bjt": ["an4_7"], "thai": []}}}))
-        monkeypatch.setattr(cn, "DATA_DIR", tmp_path)
-        cn._concordances.clear()
-        data = cn.apply_concordance("an", "an4_1", {"gretil": {"text": "x"}, "thai": {"text": "y"}})
-        assert data["bjt"]["text"].split() == ["eko", "dve"]
-        assert "thai" not in data
-        cn._concordances.clear()
-
     def test_dump_collation_roundtrip(self, tmp_path):
         import collate_nikaya as cn
         obj = {"schema": "collation/2", "algorithm_version": cc.ALGORITHM_VERSION, "id": "dn1",
@@ -408,41 +394,85 @@ class TestCollatorGlue:
 
 
 class TestCollatorSmoke:
-    """End-to-end on a tiny synthetic data tree (catches loader/glue errors)."""
+    """End-to-end on a tiny synthetic concordance tree (loader/glue errors, boundary slips)."""
 
     def _tree(self, tmp_path):
         def w(rel, obj):
             f = tmp_path / rel
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
-        w("gretil-parsed/sn/sn1_1.json", {"text": "Evam me sutaṃ. [page 002] 2 DEVATĀ-SAṂYUTTA I. ekaṃ samayaṃ bhagavā", "volume": 1})
-        w("vri-parsed/sn/sn1_1.json", {"text": "Evaṃ me sutaṃ ekaṃ samayaṃ bhagavā"})
-        w("vri-parsed/sn/_summary.json", {"samyutta_counts": {"1": 1}})
-        w("canonical/sn/sn1.json", {"suttas": [{"id": "sn1.1", "segments": [
-            {"id": "sn1.1:0.1", "pali": "Saṁyutta Nikāya"},
-            {"id": "sn1.1:1.1", "pali": "Evaṁ me sutaṁ—ekaṁ samayaṁ bhagavā"}]}]})
-        w("alignment/sn_bjt_mapping.json", {"mappings": {"sn1.1": {"bjt_files": ["sn1-1"], "confidence": 0.9}}})
-        w("bjt-parsed/sn/sn1-1.json", {"text": "Evaṃ me sutaṃ ekaṃ samayaṃ bhagavā"})
-        w("thai-parsed/sn/sn1_1.json", {"text": "evaṃ me sutaṃ [3] ekaṃ samayaṃ bhikkhave bhagavā"})
+        # unit 1 ends with "evaṃ me" in Se only (boundary slip); unit 2 = AN 8.1-like
+        vols = {
+            "gretil": "atha kho bhagavā pakkāmi. [page 150] Evam me sutaṃ ekaṃ samayaṃ bhagavā viharati",
+            "vri": "atha kho bhagavā pakkāmi. Evaṃ me sutaṃ ekaṃ samayaṃ bhagavā viharati",
+            "thai": "atha kho bhagavā pakkāmi evaṃ me [3] sutaṃ ekaṃ samayaṃ bhikkhave bhagavā viharati",
+        }
+        cut = {"gretil": vols["gretil"].index("[page"), "vri": vols["vri"].index("Evaṃ"),
+               "thai": vols["thai"].index("[3]")}
+        dirs = {"gretil": "gretil-parsed", "vri": "vri-parsed", "thai": "thai-parsed"}
+        units = {"an1.1": {}, "an1.2": {"pts": "A iv 150"}}
+        for wit, text in vols.items():
+            f = f"{dirs[wit]}/an/vol.json"
+            w(f, {"text": text})
+            units["an1.1"][wit] = {"spans": [[f, 0, cut[wit]]], "score": [0.9, 0.9]}
+            units["an1.2"][wit] = {"spans": [[f, cut[wit], len(text)]], "score": [0.9, 0.9]}
+        w("concordance/an.json", {"collection": "an", "units": units})
+        w("canonical/an/an1.json", {"suttas": [
+            {"id": "an1.1", "segments": [{"id": "an1.1:1.1", "pali": "Atha kho bhagavā pakkāmi."}]},
+            {"id": "an1.2", "segments": [{"id": "an1.2:0.1", "pali": "Aṅguttara Nikāya"},
+                                         {"id": "an1.2:1.1", "pali": "Evaṁ me sutaṁ—ekaṁ samayaṁ bhagavā viharati"}]}]})
 
-    def test_sn_end_to_end(self, tmp_path, monkeypatch):
+    def test_an_end_to_end(self, tmp_path, monkeypatch):
         import collate_nikaya as cn
         self._tree(tmp_path)
         monkeypatch.setattr(cn, "DATA_DIR", tmp_path)
         monkeypatch.setattr(cn, "_dpd", lambda k: None)
-        cn._bjt_mappings.clear()
-        cn._sc_file_cache.clear()
-        jobs = cn.collection_jobs("sn")
-        assert [j[0] for j in jobs] == ["sn1_1"]
-        res = cn.collate_sutta_sn("sn1.1")
+        assert [j[0] for j in cn.collection_jobs("an")] == ["an1_1", "an1_2"]
+        res = cn.collate_unit("an", "an1.2")
         assert "error" not in res, res
-        assert res["witnesses"] == ["pts", "sc", "vri", "bjt", "thai"]
-        cats = {e["base"]: e["category"] for e in res["apparatus"]}
-        assert cats["Evam"] == "orthographic"
-        assert any(e["category"] == "addition" for e in res["apparatus"])   # Se bhikkhave
-        assert res["pts_page_breaks"] == 1
-        assert all(e.get("sc_seg", "").startswith("sn1.1:1") for e in res["apparatus"])
-        out = cn.run_collection("sn", out_dir=tmp_path / "out")
-        assert out["texts_collated"] == 1
-        cn._bjt_mappings.clear()
-        cn._sc_file_cache.clear()
+        assert res["witnesses"] == ["pts", "sc", "vri", "thai"]
+        # Se lacks "evaṃ me" here because it ends Se's previous unit: suppressed
+        assert res["stats"]["boundary_slips_suppressed"] + res["stats"]["boundary_slip_readings_flagged"] >= 1
+        assert not any(e["category"] == "omission" for e in res["apparatus"])
+        assert any(e["category"] == "addition" for e in res["apparatus"])      # Se bhikkhave stays
+        assert res["apparatus"][0]["page"] == "A iv 150"
+        assert all(e.get("sc_seg", "").startswith("an1.2:1") for e in res["apparatus"])
+        out = cn.run_collection("an", out_dir=tmp_path / "out")
+        assert out["texts_collated"] == 2
+        import witness_units as wu
+        wu.DATA_DIR = cn.REPO_DIR / "data"
+        wu.concordance.cache_clear(); wu._file_text.cache_clear(); wu._sc_index.cache_clear()
+
+
+class TestBoundarySlips:
+    def test_word_held_by_previous_unit(self):
+        # AN 4.10: PTS and Ce begin "me bhikkhave"; M Be Se "Cattārome bhikkhave";
+        # "cattāro" ends PTS's and Ce's previous unit
+        toks = {"pts": T("me bhikkhave yogā", "pts"), "sc": T("Cattārome bhikkhave yogā"),
+                "bjt": T("me bhikkhave yogā")}
+        nb = {"pts": (("paribbaje", "ti", "cattāro"), ()), "bjt": (("ti", "cattāro"), ()),
+              "sc": (("paribbajeti",), ())}
+        res = cc.collate_tokens(toks, neighbours=nb)
+        assert res["apparatus"] == []
+        assert res["stats"]["boundary_slips_suppressed"] == 1
+
+    def test_genuine_initial_omission_kept(self):
+        toks = {"pts": T("evam me sutaṃ ekaṃ", "pts"), "thai": T("sutaṃ ekaṃ")}
+        nb = {"pts": (("pakkāmi",), ()), "thai": (("pakkāmi",), ())}
+        res = cc.collate_tokens(toks, neighbours=nb)
+        assert res["apparatus"][0]["category"] == "omission"
+        assert res["stats"]["boundary_slips_suppressed"] == 0
+
+    def test_interior_not_affected(self):
+        toks = {"pts": T("a b c d e f g h", "pts"), "sc": T("a b c e f g h")}
+        nb = {"pts": ((), ()), "sc": (("d",), ("d",))}
+        res = cc.collate_tokens(toks, neighbours=nb)
+        assert res["apparatus"][0]["category"] == "omission"
+
+
+class TestPeyyalaRuns:
+    def test_written_out_against_abbreviation_is_not_addition(self):
+        res = collate(pts="eko pe dve tayo", sc="eko rūpaṃ aniccaṃ vedanā aniccā dve tayo")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"]}
+        assert "addition" not in cats and "omission" not in cats
+        assert "peyyala" in cats

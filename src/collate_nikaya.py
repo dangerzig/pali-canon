@@ -74,7 +74,7 @@ KN_TEXTS = [
     ('thi-ap', 'apadana', 's0510m2.mul', 'apadana2', 'thi-ap'),  # Therī-apadāna (part 2), same GRETIL file
     ('bv', 'buddhavamsa', 's0511m.mul', 'buddhavamsa', 'bv'),
     ('cp', 'cariyapitaka', 's0512m.mul', 'cariyapitaka', 'cp'),
-    ('ja', 'jataka', 's0513m.mul', 'jataka', 'ja'),  # Jātaka vol 1 (GRETIL has jataka1-6, BJT has jataka1-6)
+    ('ja', 'jataka', ['s0513m.mul', 's0514m.mul'], 'jataka', 'ja'),  # VRI Jātaka has two books  # Jātaka vol 1 (GRETIL has jataka1-6, BJT has jataka1-6)
     ('mnd', 'mahaniddesa', 's0515m.mul', 'mahaniddesa', 'mnd'),
     ('cnd', 'cullaniddesa', 's0516m.mul', 'cullaniddesa', 'cnd'),
     ('ps', 'patisambhidamagga', 's0517m.mul', 'patisambhidamagga', 'ps'),  # GRETIL/BJT have 1-2
@@ -119,8 +119,6 @@ ABHIDHAMMA_TEXTS = [
 
 # Cache for SC JSON files (avoids re-reading per sutta)
 _sc_file_cache = {}
-# cache: nikaya -> {gretil_id: {bjt_files: [...]}}
-_bjt_mappings = {}
 
 
 # ==================== DPD (neutral attestation annotation) ====================
@@ -264,48 +262,6 @@ def clean_thai_text(text: str) -> str:
     return text
 
 
-def load_bjt_mapping(nikaya: str) -> dict:
-    """Load GRETIL→BJT sutta mapping for SN or AN.
-
-    Returns dict: gretil_sutta_id → {'bjt_files': [...], 'confidence': float}
-    """
-    if nikaya not in _bjt_mappings:
-        mapping_file = DATA_DIR / f"alignment/{nikaya}_bjt_mapping.json"
-        if mapping_file.exists():
-            data = json.loads(mapping_file.read_text())
-            _bjt_mappings[nikaya] = data.get('mappings', {})
-        else:
-            _bjt_mappings[nikaya] = {}
-    return _bjt_mappings[nikaya]
-
-
-def load_bjt_via_mapping(nikaya: str, sutta_id: str) -> dict | None:
-    """Load BJT text for a GRETIL sutta using the alignment mapping.
-
-    Returns {'text': cleaned_text, 'raw_text': raw_text} or None.
-    """
-    mapping = load_bjt_mapping(nikaya)
-    entry = mapping.get(sutta_id)
-    if not entry:
-        return None
-
-    bjt_dir = DATA_DIR / f"bjt-parsed/{nikaya}"
-    bjt_texts = []
-    for bf in entry.get('bjt_files', []):
-        bjt_file = bjt_dir / f"{bf}.json"
-        if bjt_file.exists():
-            bjt = json.loads(bjt_file.read_text())
-            bjt_texts.append(bjt.get('text', ''))
-
-    if bjt_texts:
-        combined = ' '.join(bjt_texts)
-        return {
-            'text': clean_bjt_text(combined),
-            'raw_text': combined,
-        }
-    return None
-
-
 def is_sc_heading(seg_id: str) -> bool:
     """SuttaCentral editorial headings: ids ':0.x' (text titles) and ids whose
     last component is 0 (section headings such as dn1:1.0 '1. Paribbājakakathā').
@@ -327,139 +283,6 @@ def clean_sc_segments(segments: list) -> str:
         if pali:
             text_parts.append(pali)
     return ' '.join(text_parts)
-
-
-def get_an_sutta_ids() -> list:
-    """Get all AN sutta IDs from the GRETIL parsed data.
-
-    Uses GRETIL as the primary source since VRI only covers nipātas 1-4.
-    """
-    gretil_dir = DATA_DIR / "gretil-parsed/an"
-    summary_file = gretil_dir / "_summary.json"
-
-    if not summary_file.exists():
-        return []
-
-    summary = json.loads(summary_file.read_text())
-    nipata_counts = summary.get('nipata_counts', {})
-
-    sutta_ids = []
-    for nipata, count in sorted(nipata_counts.items(), key=lambda x: int(x[0])):
-        for sutta in range(1, count + 1):
-            sutta_ids.append(f"an{nipata}.{sutta}")
-
-    return sutta_ids
-
-
-def load_sutta_data_an(sutta_id: str) -> dict:
-    """Load AN sutta data from all available sources.
-
-    Args:
-        sutta_id: Full sutta ID like "an1.1", "an4.23"
-
-    Note: VRI only has nipātas 1-4. For nipātas 5-11, only GRETIL and SC
-    are available. BJT has per-sutta files but may have more entries than GRETIL
-    due to expanded peyyāla.
-    """
-    data = {}
-
-    # Parse sutta ID
-    match = re.match(r'an(\d+)\.(\d+)', sutta_id)
-    if not match:
-        return data
-
-    nipata = int(match.group(1))
-    sutta_num = int(match.group(2))
-
-    gretil_dir = DATA_DIR / "gretil-parsed/an"
-    vri_dir = DATA_DIR / "vri-parsed/an"
-    sc_dir = DATA_DIR / "canonical/an"
-    bjt_dir = DATA_DIR / "bjt-parsed/an"
-    thai_dir = DATA_DIR / "thai-parsed/an"
-
-    # GRETIL - file named like an1_1.json
-    gretil_file = gretil_dir / f"an{nipata}_{sutta_num}.json"
-    if gretil_file.exists():
-        gretil = json.loads(gretil_file.read_text())
-        raw_text = gretil.get('text', '')
-        data['gretil'] = {
-            'text': clean_gretil_text(raw_text),
-            'raw_text': raw_text,
-            'volume': gretil.get('volume'),
-        }
-
-    # VRI - file named like an1_1.json (only nipātas 1-4)
-    if nipata <= 4:
-        vri_file = vri_dir / f"an{nipata}_{sutta_num}.json"
-        if vri_file.exists():
-            vri = json.loads(vri_file.read_text())
-            raw_text = vri.get('text', '')
-            data['vri'] = {
-                'text': clean_vri_text(raw_text),
-                'raw_text': raw_text,
-            }
-
-    # BJT - use alignment mapping (BJT has more files due to peyyāla expansion)
-    bjt_data = load_bjt_via_mapping('an', sutta_id)
-    if bjt_data:
-        data['bjt'] = bjt_data
-
-    # Thai - file named like an1_1.json
-    thai_file = thai_dir / f"an{nipata}_{sutta_num}.json"
-    if thai_file.exists():
-        thai = json.loads(thai_file.read_text())
-        raw_text = thai.get('text', '')
-        data['thai'] = {
-            'text': clean_thai_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # SC - file named like an{nipata}.json, suttas nested within
-    # SC AN uses range IDs like "an1.1-10" while GRETIL uses individual IDs
-    sc_file = sc_dir / f"an{nipata}.json"
-    if sc_file.exists():
-        sc_key = str(sc_file)
-        if sc_key not in _sc_file_cache:
-            _sc_file_cache[sc_key] = json.loads(sc_file.read_text())
-        sc_data = _sc_file_cache[sc_key]
-        # Find the sutta - could be exact match or within a range
-        for sutta in sc_data.get('suttas', []):
-            sc_id = sutta.get('id', '')
-            # Check for exact match first
-            if sc_id == sutta_id:
-                segments = sutta.get('segments', [])
-                data['sc'] = {
-                    'segments': segments,
-                    'text': clean_sc_segments(segments)
-                }
-                break
-            # Check if sutta_id falls within a range (e.g., "an1.1-10")
-            range_match = re.match(rf'an{nipata}\.(\d+)-(\d+)', sc_id)
-            if range_match:
-                range_start = int(range_match.group(1))
-                range_end = int(range_match.group(2))
-                if range_start <= sutta_num <= range_end:
-                    # This sutta is part of a range - extract relevant segments
-                    segments = sutta.get('segments', [])
-                    # Filter segments for this specific sutta
-                    sutta_segments = []
-                    for seg in segments:
-                        seg_id = seg.get('id', '')
-                        # Check if segment belongs to this sutta
-                        # Segment IDs look like "an1.1:1.1" or "an1.5:0.1"
-                        seg_match = re.match(rf'an{nipata}\.(\d+):', seg_id)
-                        if seg_match:
-                            seg_sutta = int(seg_match.group(1))
-                            if seg_sutta == sutta_num:
-                                sutta_segments.append(seg)
-                    if sutta_segments:
-                        data['sc'] = {
-                            'segments': sutta_segments,
-                            'text': clean_sc_segments(sutta_segments)
-                        }
-                    break
-
-    return data
 
 
 def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
@@ -520,12 +343,16 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
                     'files': [f.name for f in gretil_files]
                 }
 
-    # VRI
+    # VRI (a code or a list of codes, concatenated in order)
     if vri_code:
-        vri_file = vri_dir / f"{vri_code}.json"
-        if vri_file.exists():
-            vri = json.loads(vri_file.read_text())
-            raw_text = vri.get('text', '')
+        codes = [vri_code] if isinstance(vri_code, str) else list(vri_code)
+        texts = []
+        for code in codes:
+            vri_file = vri_dir / f"{code}.json"
+            if vri_file.exists():
+                texts.append(json.loads(vri_file.read_text()).get('text', ''))
+        if texts:
+            raw_text = ' '.join(texts)
             data['vri'] = {
                 'text': clean_vri_text(raw_text),
                 'raw_text': raw_text,
@@ -813,240 +640,6 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
     return data
 
 
-def get_sn_sutta_ids() -> list:
-    """Get all SN sutta IDs from the VRI parsed data."""
-    vri_dir = DATA_DIR / "vri-parsed/sn"
-    summary_file = vri_dir / "_summary.json"
-
-    if not summary_file.exists():
-        return []
-
-    summary = json.loads(summary_file.read_text())
-    samyutta_counts = summary.get('samyutta_counts', {})
-
-    sutta_ids = []
-    for samyutta, count in sorted(samyutta_counts.items(), key=lambda x: int(x[0])):
-        for sutta in range(1, count + 1):
-            sutta_ids.append(f"sn{samyutta}.{sutta}")
-
-    return sutta_ids
-
-
-def load_sutta_data_sn(sutta_id: str) -> dict:
-    """Load SN sutta data from all available sources.
-
-    Args:
-        sutta_id: Full sutta ID like "sn1.1", "sn12.23"
-    """
-    data = {}
-
-    # Parse sutta ID
-    match = re.match(r'sn(\d+)\.(\d+)', sutta_id)
-    if not match:
-        return data
-
-    samyutta = int(match.group(1))
-    sutta_num = int(match.group(2))
-
-    gretil_dir = DATA_DIR / "gretil-parsed/sn"
-    vri_dir = DATA_DIR / "vri-parsed/sn"
-    sc_dir = DATA_DIR / "canonical/sn"
-    bjt_dir = DATA_DIR / "bjt-parsed/sn"
-    thai_dir = DATA_DIR / "thai-parsed/sn"
-
-    # GRETIL - file named like sn1_1.json
-    gretil_file = gretil_dir / f"sn{samyutta}_{sutta_num}.json"
-    if gretil_file.exists():
-        gretil = json.loads(gretil_file.read_text())
-        raw_text = gretil.get('text', '')
-        data['gretil'] = {
-            'text': clean_gretil_text(raw_text),
-            'raw_text': raw_text,
-            'volume': gretil.get('volume'),
-        }
-
-    # VRI - file named like sn1_1.json
-    vri_file = vri_dir / f"sn{samyutta}_{sutta_num}.json"
-    if vri_file.exists():
-        vri = json.loads(vri_file.read_text())
-        raw_text = vri.get('text', '')
-        data['vri'] = {
-            'text': clean_vri_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # BJT - use alignment mapping (BJT file numbering differs from GRETIL)
-    bjt_data = load_bjt_via_mapping('sn', sutta_id)
-    if bjt_data:
-        data['bjt'] = bjt_data
-
-    # Thai - file named like sn1_1.json
-    thai_file = thai_dir / f"sn{samyutta}_{sutta_num}.json"
-    if thai_file.exists():
-        thai = json.loads(thai_file.read_text())
-        raw_text = thai.get('text', '')
-        data['thai'] = {
-            'text': clean_thai_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # SC - file named like sn{samyutta}.json, suttas nested within
-    sc_file = sc_dir / f"sn{samyutta}.json"
-    if sc_file.exists():
-        sc_key = str(sc_file)
-        if sc_key not in _sc_file_cache:
-            _sc_file_cache[sc_key] = json.loads(sc_file.read_text())
-        sc_data = _sc_file_cache[sc_key]
-        # Find the specific sutta by ID
-        for sutta in sc_data.get('suttas', []):
-            if sutta.get('id') == sutta_id:
-                segments = sutta.get('segments', [])
-                data['sc'] = {
-                    'segments': segments,
-                    'text': clean_sc_segments(segments)
-                }
-                break
-
-    return data
-
-
-def load_sutta_data(nikaya: str, sutta_num: int) -> dict:
-    """Load sutta data from all available sources."""
-    data = {}
-
-    gretil_dir = DATA_DIR / f"gretil-parsed/{nikaya}"
-    vri_dir = DATA_DIR / f"vri-parsed/{nikaya}"
-    sc_dir = DATA_DIR / f"canonical/{nikaya}"
-    bjt_dir = DATA_DIR / f"bjt-parsed/{nikaya}"
-    thai_dir = DATA_DIR / f"thai-parsed/{nikaya}"
-
-    # GRETIL
-    gretil_file = gretil_dir / f"{nikaya}{sutta_num}.json"
-    if gretil_file.exists():
-        gretil = json.loads(gretil_file.read_text())
-        raw_text = gretil.get('text', '')
-        data['gretil'] = {
-            'text': clean_gretil_text(raw_text),
-            'raw_text': raw_text,
-            'volume': gretil.get('volume'),
-        }
-
-    # VRI
-    vri_file = vri_dir / f"{nikaya}{sutta_num}.json"
-    if vri_file.exists():
-        vri = json.loads(vri_file.read_text())
-        raw_text = vri.get('text', '')
-        data['vri'] = {
-            'text': clean_vri_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # BJT
-    bjt_file = bjt_dir / f"{nikaya}{sutta_num}.json"
-    if bjt_file.exists():
-        bjt = json.loads(bjt_file.read_text())
-        raw_text = bjt.get('text', '')
-        data['bjt'] = {
-            'text': clean_bjt_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # Thai
-    thai_file = thai_dir / f"{nikaya}{sutta_num}.json"
-    if thai_file.exists():
-        thai = json.loads(thai_file.read_text())
-        raw_text = thai.get('text', '')
-        data['thai'] = {
-            'text': clean_thai_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # SC
-    sc_file = sc_dir / f"{nikaya}{sutta_num}.json"
-    if sc_file.exists():
-        sc = json.loads(sc_file.read_text())
-        segments = sc.get('segments', [])
-        data['sc'] = {
-            'segments': segments,
-            'text': clean_sc_segments(segments)
-        }
-
-    return data
-
-
-# ==================== Concordance (optional, from the data branch) ====================
-
-_concordances = {}
-
-
-def load_concordance(collection: str) -> dict:
-    """Optional witness-to-PTS concordance: data/alignment/<coll>_concordance.json.
-
-    Format: {"mappings": {"<pts text id>": {"sc": [...], "vri": [...],
-    "bjt": [...], "thai": [...]}}}. For vri/bjt/thai the values are file stems
-    in that witness's parsed directory for the collection (texts concatenated
-    in the given order); for sc they are SuttaCentral text ids. An empty list
-    means "this witness has no text for this unit". Witnesses not listed keep
-    the default file selection. If the file is absent, nothing changes.
-    """
-    if collection not in _concordances:
-        f = DATA_DIR / "alignment" / f"{collection}_concordance.json"
-        _concordances[collection] = json.loads(f.read_text()).get("mappings", {}) if f.exists() else {}
-    return _concordances[collection]
-
-
-_PARSED_DIRS = {"vri": "vri-parsed", "bjt": "bjt-parsed", "thai": "thai-parsed"}
-_CLEANERS = {"vri": lambda t: clean_vri_text(t), "bjt": lambda t: clean_bjt_text(t),
-             "thai": lambda t: clean_thai_text(t)}
-
-
-def _sc_segments_by_id(collection: str, sc_id: str):
-    base = DATA_DIR / "canonical" / collection
-    m = re.match(r"([a-z]+)(\d+)", sc_id)
-    cands = [base / f"{sc_id}.json"]
-    if m and collection in ("sn", "an"):
-        cands.append(base / f"{m.group(1)}{m.group(2)}.json")
-    for f in cands:
-        if not f.exists():
-            continue
-        key = str(f)
-        if key not in _sc_file_cache:
-            _sc_file_cache[key] = json.loads(f.read_text())
-        d = _sc_file_cache[key]
-        if "segments" in d and f.stem == sc_id:
-            return d["segments"]
-        for s in d.get("suttas", []):
-            if s.get("id") == sc_id:
-                return s.get("segments", [])
-    return None
-
-
-def apply_concordance(collection: str, text_id: str, data: dict) -> dict:
-    """Override witness file selection with the concordance, if one is present."""
-    entry = load_concordance(collection).get(text_id)
-    if not entry:
-        return data
-    for w, files in entry.items():
-        if w in _PARSED_DIRS:
-            texts = []
-            for stem in files:
-                f = DATA_DIR / _PARSED_DIRS[w] / collection / f"{stem}.json"
-                if f.exists():
-                    texts.append(json.loads(f.read_text()).get("text", ""))
-            if texts:
-                raw = " ".join(texts)
-                data[w] = {"text": _CLEANERS[w](raw), "raw_text": raw, "files": list(files)}
-            else:
-                data.pop(w, None)
-        elif w == "sc":
-            segs = []
-            for sid in files:
-                segs.extend(_sc_segments_by_id(collection, sid) or [])
-            if segs:
-                data["sc"] = {"segments": segs, "text": clean_sc_segments(segs), "ids": list(files)}
-            else:
-                data.pop("sc", None)
-    return data
 
 
 # ==================== Collation of one text ====================
@@ -1062,12 +655,103 @@ def sc_token_segments(segments: list):
     return ids
 
 
-PAGE_COLLECTION = {"dn": "D", "mn": "M", "sn": "S", "an": "A"}
+# ==================== Concordance units (DN, MN, SN, AN) ====================
+
+UNIT_COLLECTIONS = ("dn", "mn", "sn", "an")
+NEIGHBOUR_WORDS = 6
+# Texts collated but left out of corpus statistics, with the reason.
+EXCLUDED_FROM_STATS = {
+    ("kn", "cnd"): "GRETIL PTS Cullaniddesa has Part I only (the Suttanipāta verses); "
+                   "Part II is not in the digitization",
+}
 
 
-def collate_loaded(text_id: str, collection: str, data: dict) -> dict:
+def _witness_units():
+    """src/witness_units.py (data branch) reading from this module's DATA_DIR."""
+    import witness_units as wu
+    if wu.DATA_DIR != DATA_DIR:
+        wu.DATA_DIR = DATA_DIR
+        wu.concordance.cache_clear()
+        wu._file_text.cache_clear()
+        wu._sc_index.cache_clear()
+    return wu
+
+
+def unit_ids(collection: str) -> list:
+    """Unit ids (SuttaCentral sutta ids, PTS numbering) from data/concordance/<coll>.json."""
+    return _witness_units().unit_ids(collection)
+
+
+def load_unit(collection: str, unit_id: str) -> dict:
+    """Witness texts of one unit through the content-verified concordance."""
+    return _witness_units().load_unit(collection, unit_id)
+
+
+def _unit_page_start(collection: str, unit_id: str):
+    """('A ii ', 1) from the concordance's PTS reference 'A ii 1–241'."""
+    rec = _witness_units().concordance(collection)["units"].get(unit_id, {})
+    m = re.match(r"([A-Z][a-z]*)\s+([ivxl]+)\s+(\d+)", rec.get("pts") or "")
+    return (f"{m.group(1)} {m.group(2)} ", m.group(3)) if m else ("", None)
+
+
+def _neighbour_keys(collection: str, unit_id: str) -> dict:
+    """{witness: (last words of the previous unit, first words of the next unit)}."""
+    ids = unit_ids(collection)
+    try:
+        i = ids.index(unit_id)
+    except ValueError:
+        return {}
+    out = {}
+    for j, slot in ((i - 1, 0), (i + 1, 1)):
+        if not 0 <= j < len(ids):
+            continue
+        data = _marked(load_unit(collection, ids[j]))
+        for k, v in data.items():
+            if k not in LOADER_TO_WITNESS:
+                continue
+            w = LOADER_TO_WITNESS[k]
+            keys = core.tokenize_witness(v.get("text", ""), w).keys
+            pair = out.setdefault(w, [(), ()])
+            pair[slot] = tuple(keys[-NEIGHBOUR_WORDS:]) if slot == 0 else tuple(keys[:NEIGHBOUR_WORDS])
+    return {w: tuple(p) for w, p in out.items()}
+
+
+def collate_unit(collection: str, unit_id: str) -> dict:
+    """Collate one DN/MN/SN/AN unit loaded through the concordance."""
+    data = load_unit(collection, unit_id)
+    if not data:
+        return {"error": f"unit {unit_id} not in concordance"}
+    if "gretil" not in data:
+        return {"error": "PTS (GRETIL) text absent for this unit (concordance)"}
+    prefix, first_page = _unit_page_start(collection, unit_id)
+    if first_page is not None:
+        data["gretil"] = dict(data["gretil"], text=_sentinel(first_page) + data["gretil"]["text"])
+    res = collate_loaded(unit_id.replace(".", "_"), collection, data, page_prefix=prefix,
+                         neighbours=_neighbour_keys(collection, unit_id))
+    if "error" not in res:
+        res["unit"] = unit_id
+        res["concordance_scores"] = {LOADER_TO_WITNESS[k]: v.get("score") for k, v in data.items()
+                                     if k in LOADER_TO_WITNESS and v.get("score") is not None}
+    return res
+
+
+# ==================== Collation of one text ====================
+
+def _marked(data: dict) -> dict:
+    """Uniform peyyāla notation in every witness (src/peyyala.py, idempotent)."""
+    import peyyala
+    out = {}
+    for k, v in data.items():
+        if k in LOADER_TO_WITNESS and isinstance(v, dict) and v.get("text"):
+            v = dict(v, text=peyyala.mark(v["text"], k))
+        out[k] = v
+    return out
+
+
+def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str = "",
+                   neighbours: dict = None) -> dict:
     """Collate the loaded witness texts of one unit."""
-    data = apply_concordance(collection, text_id, data)
+    data = _marked(data)
     present = {LOADER_TO_WITNESS[k]: v for k, v in data.items() if k in LOADER_TO_WITNESS}
     if "pts" not in present:
         return {"error": "Missing PTS (GRETIL) source"}
@@ -1082,13 +766,9 @@ def collate_loaded(text_id: str, collection: str, data: dict) -> dict:
         sc_segments = sc_token_segments(present["sc"]["segments"])
         if len(sc_segments) != len(toks.get("sc", [])):
             sc_segments = None
-    prefix = ""
-    vol = present["pts"].get("volume")
-    if collection in PAGE_COLLECTION and vol:
-        prefix = f"{PAGE_COLLECTION[collection]} {roman(vol)} "
     res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
-                              page_prefix=prefix)
-    return {
+                              page_prefix=page_prefix, neighbours=neighbours)
+    out = {
         "schema": "collation/2",
         "algorithm_version": core.ALGORITHM_VERSION,
         "id": text_id,
@@ -1100,22 +780,12 @@ def collate_loaded(text_id: str, collection: str, data: dict) -> dict:
         "pts_page_breaks": len(toks["pts"].page_breaks),
         "alignment": res["alignment"],
         "stats": res["stats"],
+        "boundary_slips": res["boundary_slips"],
         "apparatus": res["apparatus"],
     }
-
-
-# Compatibility entry points (same signatures as before; no cap parameter).
-
-def collate_sutta(nikaya: str, sutta_num: int) -> dict:
-    return collate_loaded(f"{nikaya}{sutta_num}", nikaya, load_sutta_data(nikaya, sutta_num))
-
-
-def collate_sutta_sn(sutta_id: str) -> dict:
-    return collate_loaded(sutta_id.replace(".", "_"), "sn", load_sutta_data_sn(sutta_id))
-
-
-def collate_sutta_an(sutta_id: str) -> dict:
-    return collate_loaded(sutta_id.replace(".", "_"), "an", load_sutta_data_an(sutta_id))
+    if (collection, text_id) in EXCLUDED_FROM_STATS:
+        out["excluded_from_stats"] = EXCLUDED_FROM_STATS[(collection, text_id)]
+    return out
 
 
 def collate_text_kn(sc_abbrev, gretil_name, vri_code, bjt_name=None, thai_name=None) -> dict:
@@ -1142,13 +812,8 @@ COLLECTIONS = ("dn", "mn", "sn", "an", "kn", "vinaya", "abhidhamma")
 
 def collection_jobs(collection: str) -> list:
     """[(text_id, function, args)] for every unit of a collection."""
-    if collection in ("dn", "mn"):
-        return [(f"{collection}{i}", collate_sutta, (collection, i))
-                for i in range(1, NIKAYAS[collection][1] + 1)]
-    if collection == "sn":
-        return [(s.replace(".", "_"), collate_sutta_sn, (s,)) for s in get_sn_sutta_ids()]
-    if collection == "an":
-        return [(s.replace(".", "_"), collate_sutta_an, (s,)) for s in get_an_sutta_ids()]
+    if collection in UNIT_COLLECTIONS:
+        return [(u.replace(".", "_"), collate_unit, (collection, u)) for u in unit_ids(collection)]
     if collection == "kn":
         return [(t[0], collate_text_kn, t) for t in KN_TEXTS if t[1] is not None]
     if collection == "vinaya":
