@@ -87,3 +87,25 @@ def test_stats_file_reproducible(collations, tmp_path):
     total = sum(d["stats"]["entries"] for d in docs if not d.get("excluded_from_stats"))
     assert {(x["collection"], x["id"]) for x in s["excluded_texts"]} == {("kn", "cnd")}
     assert s["scopes"]["all"]["ALL"]["entries"] == total
+
+
+SHORT_OK = {"ca", "na", "vā", "pi", "hi", "te", "me", "so", "no", "ti", "ce", "sā", "yo", "tu",
+            "ve", "mā", "ko", "a", "u", "e", "va", "vo", "ye", "yā", "tā", "ma", "ha", "ta", "nu",
+            "su", "re", "he", "pe", "kho", "taṃ", "yaṃ", "maṃ", "naṃ", "kaṃ"}
+
+
+def test_pts_base_tokens_are_words(collations):
+    """Regression (coordinator 2026-11-20): PTS base tokens of one or two letters
+    that are not Pāli words (abbreviations, references, numerals) must be < 0.1%
+    of entries. Elided forms written with an apostrophe (t' eva) are words."""
+    import re
+    bad = entries = 0
+    for f in collations:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        for e in d["apparatus"]:
+            entries += 1
+            toks = e["base"].split()
+            if any(len(t) <= 2 and not t.endswith(("'", "’")) and not t.startswith(("'", "’")) and t.lower() not in SHORT_OK
+                   or re.fullmatch(r"[IVXLC]+|[ivxlc]{2,}", t) for t in toks):
+                bad += 1
+    assert bad < 0.001 * entries, (bad, entries)
