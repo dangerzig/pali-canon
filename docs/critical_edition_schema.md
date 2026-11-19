@@ -71,6 +71,7 @@ Reading object:
 | `dpd` | (string\|null)[] | per token: `form` (inflected form of a DPD headword), `sandhi` (known to DPD only as a sandhi compound), `variant` (listed by DPD only as a variant or spelling), `null` (not in DPD). DPD v0.4 `dpd.db`, table `lookup` |
 | `sim` | float | for `lexical` readings: character similarity to the base (0 to 1) |
 | `weak_pairing` | bool | `lexical` reading with `sim` < 0.5: the pairing may reflect misalignment rather than a variant |
+| `boundary_slip` | bool | the reading arises from where the unit boundary falls in this witness (see `docs/collation_method.md`); not counted in statistics or in the entry's category |
 
 ## Categories (operational definitions)
 
@@ -82,7 +83,7 @@ inside a word):
 |---|---|
 | `addition` | B empty, R not (R present in the witness, absent from Ee) |
 | `omission` | R empty, B not. Consecutive omissions by the same witnesses, with all other witnesses agreeing with Ee, are one entry |
-| `peyyala` | either side contains the abbreviation marker (`…pe…`, `-pe-`, `.pe.`, `…la…`, `…pa…`, `[pe`), or an addition/omission consists only of it |
+| `peyyala` | either side contains the abbreviation marker (`…pe…`, `-pe-`, `.pe.`, `…la…`, `…pa…`, `[pe`, PTS `. . .`), or an addition/omission consists only of it, or an omission/addition lies in a run of adjacent entries containing the marker (feature `expansion`: one witness writes out what another abbreviates) |
 | `word_division` | the same letters divided differently: R and B concatenate to the same string, or to the same string up to the spelling folds below and vowel coalescence at a junction (*yev' assa* / *yevassa*; *evam āha* / *evamāha*; *yena āyasmā* / *yenāyasmā*) |
 | `orthographic` | same division, every word equal after the spelling folds: nasal (ṃ ṅ ñ ṇ n m before a consonant or word-finally; ṃ/m before a vowel), vowel length except word-final, geminate consonants, ḷ/l |
 | `morphological` | same stem, different ending: after the folds the readings share a prefix of at least 3 letters and at least half the shorter word, and each differs in at most its last 4 letters (*tumhe* / *tumhehi*; *bhikkhu* / *bhikkhū*) |
