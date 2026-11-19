@@ -586,14 +586,30 @@ def parse_kn() -> dict:
 
 # ==================== Vinaya Parser ====================
 
-# BJT Vinaya volumes -> GRETIL text names
+# BJT Vinaya volumes -> GRETIL text names.
+# The SLTP files are numbered by PTS Vinaya volume (their first marker is
+# "[PTS Vol V - n]"): PTS Vin I = Mahāvagga, II = Cullavagga,
+# III = Suttavibhaṅga I (Pārājika), IV = Suttavibhaṅga II (Pācittiya),
+# V = Parivāra. Until 2026-11 they were mapped as if numbered by book order
+# (I = Pārājika ...), so every BJT Vinaya file held the wrong book. Each
+# entry also gives the book title printed at the head of the file, which
+# parse_vinaya() checks.
 VINAYA_VOLUMES = [
-    ('I', 'suttavibhanga1', 'Suttavibhaṅga I (Pārājika)'),
-    ('II', 'suttavibhanga2', 'Suttavibhaṅga II (Pācittiya)'),
-    ('III', 'parivara', 'Parivāra'),
-    ('IV', 'mahavagga', 'Mahāvagga'),
-    ('V', 'cullavagga', 'Cūḷavagga'),
+    ('I', 'mahavagga', 'Mahāvagga', 'mahāvaggapāḷi'),
+    ('II', 'cullavagga', 'Cūḷavagga', 'cullavaggapāḷi'),
+    ('III', 'suttavibhanga1', 'Suttavibhaṅga I (Pārājika)', 'pārājikapāḷi'),
+    ('IV', 'suttavibhanga2', 'Suttavibhaṅga II (Pācittiya)', 'pācittiyapāḷi'),
+    ('V', 'parivara', 'Parivāra', 'parivārapāḷi'),
 ]
+
+
+def check_book_title(text: str, expected: str, filename: str) -> None:
+    """Raise if the opening of a BJT file does not name the expected book."""
+    head = text[:600].lower()
+    if expected not in head:
+        raise ValueError(
+            f"{filename}: expected book title '{expected}' near the start, "
+            f"found: {text[:200]!r}")
 
 
 def parse_vinaya() -> dict:
@@ -608,10 +624,11 @@ def parse_vinaya() -> dict:
     results = []
     total_words = 0
 
-    for roman, name, title in VINAYA_VOLUMES:
+    for roman, name, title, head in VINAYA_VOLUMES:
         filepath = BJT_DIR / f"vinaya/Vin_{roman}_utf8.html"
         data = parse_file(filepath, 'vinaya', name)
         if data:
+            check_book_title(data['text'], head, filepath.name)
             data['title'] = title
             output_file = output_dir / f"{name}.json"
             with open(output_file, 'w', encoding='utf-8') as f:

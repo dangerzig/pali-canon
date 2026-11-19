@@ -63,3 +63,32 @@ def test_bjt_dn_vol1_has_notes():
     assert "machasaṃ" not in d["text"]
     anchored = [n for n in d["notes"] if n["offset"] is not None]
     assert len(anchored) / len(d["notes"]) > 0.8
+
+
+# ---------------------------------------------------------------------------
+# BJT Vinaya files hold the book their name says (fix 2026-11)
+# ---------------------------------------------------------------------------
+BJT_VIN = Path(__file__).parent.parent / "data" / "bjt-parsed" / "vinaya"
+
+
+def test_bjt_vinaya_volume_table():
+    names = {name: head for _, name, _, head in pb.VINAYA_VOLUMES}
+    assert names == {
+        "mahavagga": "mahāvaggapāḷi", "cullavagga": "cullavaggapāḷi",
+        "suttavibhanga1": "pārājikapāḷi", "suttavibhanga2": "pācittiyapāḷi",
+        "parivara": "parivārapāḷi"}
+    # SLTP files are numbered by PTS Vinaya volume (I = Mahāvagga)
+    assert pb.VINAYA_VOLUMES[0][:2] == ("I", "mahavagga")
+    with pytest.raises(ValueError):
+        pb.check_book_title("Vinayapiṭake Mahāvaggapāḷiyā", "pārājikapāḷi", "x")
+
+
+@pytest.mark.corpus
+@pytest.mark.skipif(not BJT_VIN.exists(), reason="BJT parsed data absent")
+@pytest.mark.parametrize("name, head", [
+    ("mahavagga", "mahāvaggapāḷi"), ("cullavagga", "cullavaggapāḷi"),
+    ("suttavibhanga1", "pārājikapāḷi"), ("suttavibhanga2", "pācittiyapāḷi"),
+    ("parivara", "parivārapāḷi")])
+def test_bjt_vinaya_file_opens_with_its_book(name, head):
+    text = json.loads((BJT_VIN / f"{name}.json").read_text())["text"]
+    assert head in text[:300].lower()
