@@ -146,6 +146,285 @@ CAUSATIVE_ABSOLUTIVE_PATTERNS = [
 CASE_ENDINGS = ['assa', 'ānaṃ', 'ena', 'āya', 'ssa', 'aṃ', 'ehi', 'āsu', 'esu', 'ā']
 
 
+# =============================================================================
+# Lemmatizer v2: choosing among DPD readings
+# =============================================================================
+#
+# v1 took DPD's first-listed headword for a form. v2 builds the full set of
+# readings and chooses among them with four rules, each switchable for
+# blast-radius measurement (docs/lemmatizer_v2_report.md):
+#
+#   "forms"     Rule 1. A DPD *form headword* (stem starting "!", grammar such
+#               as "masc, voc pl of bhikkhu") is an inflected form of another
+#               lemma, not a lemma. Its reading resolves to the headword it is
+#               a form of (bhikkhave -> bhikkhu, bhagavato -> bhagavant).
+#   "free"      Rule 2. Readings that cannot stand as a free word (grammar
+#               "in comps"; pos letter, prefix, suffix, root, conjugational
+#               sign, verbal ending) are demoted for free-standing tokens. They
+#               stay available when nothing else is (and are never demoted for
+#               sandhi/compound components).
+#   "priors"    Rule 3. Among the remaining readings, choose the lemma with
+#               the highest corpus-estimated prior (EM over the whole canon,
+#               see estimate_lemma_priors), weighted for citation spellings
+#               (CITATION_WEIGHT), moving away from DPD's first reading only
+#               by PRIOR_MARGIN; ties go to DPD's order. The prior table is
+#               data/lemmatizer/lemma_priors_v2.json (--estimate-priors).
+#   "overrides" A short, documented list (READING_OVERRIDES) for forms whose
+#               DPD readings counts cannot settle.
+#
+# Lemmatizer(rules=frozenset()) reproduces v1 exactly.
+
+LEMMATIZER_VERSION = "2.0"
+V2_RULES = frozenset({"forms", "free", "priors", "overrides"})
+
+PRIORS_DIR = DATA_DIR / "lemmatizer"
+PRIORS_FILE = PRIORS_DIR / "lemma_priors_v2.json"
+
+# Parts of speech that are never a free-standing word.
+NON_FREE_POS = frozenset({"letter", "prefix", "suffix", "root", "cs", "ve"})
+IN_COMPS_PATTERN = re.compile(r'\bin comps\b')
+# "<case/person ...> of <lemma>" (first occurrence) and "from <lemma>".
+FORM_OF_PATTERN = re.compile(r'\bof\s+([^\s,;()]+)')
+FORM_FROM_PATTERN = re.compile(r'\bfrom\s+([^\s,;()]+)')
+HOMONYM_DIGITS = re.compile(r'\d+$')
+# Rule 3 weight for a reading whose DPD headword is spelled exactly like the
+# surface form (the surface is a citation form: sayaṃ, ve, icchā, or a form
+# headword such as arahaṃ). From the pālifinder design (~/pali-stemmer), where
+# CITATION_PRIOR = 3. It multiplies the reading's corpus mass both in the EM
+# rounds and in the final choice, so a frequent other lemma still wins
+# (dhammā -> dhamma, not the rare fem dhammā).
+CITATION_WEIGHT = 3.0
+# Rule 3 moves a form away from DPD's first remaining reading only when the
+# winner's weighted mass is at least this many times that reading's. DPD
+# lists the usual reading first, so its order is itself evidence, and near
+# ties (kappe: kappa 612 vs kappeti 677) are where global counts mislead.
+PRIOR_MARGIN = 2.0
+# Tense/mood headwords get no citation weight: DPD lists many such forms as
+# headwords of their own (bhavissati fut, āmantesi aor) beside the verb, and a
+# citation bonus would pull them away from the verb DPD lists first.
+NO_CITATION_POS = frozenset({"aor", "fut", "opt", "imperf", "cond", "perf", "imp"})
+# Nor do plural headwords (khandhā "masc pl of khanda"): they are spelled like
+# the nominative plural of their singular twin, so the spelling is no evidence.
+PLURAL_HEADWORD = re.compile(r'^(masc|fem|nt),? pl\b')
+# Verbal parts of speech (a form of one resolves to a verb headword).
+VERBAL_POS = FINITE_VERB_POS | {"imp", "opt", "cond"}
+# How far to follow a form headword that points at another form headword.
+MAX_FORM_CHAIN = 3
+
+# Surface forms whose DPD readings corpus counts cannot settle. Each entry is
+# (lemma, pos, reason); the lemma/pos must be a real DPD headword (checked in
+# tests/test_lemmatizer_v2.py). Applied to free-standing tokens only.
+READING_OVERRIDES: dict[str, tuple[str, str, str]] = {
+    "ti": ("iti", "ind",
+           "Free-standing ti is the quotative clitic cut off by the tokenizer "
+           "at a closing quotation mark (dhammo'ti). DPD's readings are ti 1 "
+           "(numeral 'three', a stem only), ti 2 ('in comps, abbrev of iti') "
+           "and ti 3 (verbal ending). DPD's deconstructor already gives iti "
+           "for host + ti splits, so iti keeps the two paths consistent."),
+    "tī": ("iti", "ind",
+           "Metrically lengthened quotative clitic; as for ti."),
+    "ve": ("ve", "ind",
+           "The emphatic particle ve has no other form, so its only evidence "
+           "is its own count, which ties with the verb vāti 'blows' (ve is "
+           "listed as one of its forms) within the Rule 3 margin."),
+    "sati": ("sati", "fem",
+             "sati 'mindfulness' shares every form with the participle santa "
+             "(sati = loc sg, 'when there is'), so counts cannot separate them "
+             "and EM gives all to santa. Both are frequent (satindriya contexts "
+             "vs imasmiṃ sati); only context can decide. Keep DPD's first "
+             "reading, as v1 did."),
+    "satiṃ": ("sati", "fem", "Accusative of sati; shared with santa as for sati."),
+    "satiyā": ("sati", "fem", "Oblique case of sati; shared with santa as for sati."),
+    "pe": ("peyyāla", "nt",
+           "pe is the editorial abbreviation for peyyāla (elided repetition). "
+           "None of DPD's readings of the spelling (pa adj 'in comps', root "
+           "pā, letter pa, pāti, peti) is right, and counts cannot tell."),
+}
+
+
+def clean_lemma(lemma_1: str) -> str:
+    """DPD lemma without its homonym number (dhamma 1.01 -> dhamma)."""
+    return LEMMA_VERSION_PATTERN.sub('', lemma_1 or '')
+
+
+def parse_form_target(grammar: str, stem: str, pattern: str) -> list:
+    """Candidate spellings of the lemma a DPD form headword is a form of.
+
+    Form headwords have a stem starting with "!" and a grammar string naming
+    the lemma: "masc, voc pl of bhikkhu", "opt of adhigacchati", "aor 1st sg
+    of anucaṅkami, irreg form of anucaṅkamiṃ" (the FIRST "of X" names the
+    lemma; a later "irreg form of" names the regular spelling). Negated forms
+    say "of na X" (ajānaṃ: "prp, masc & nt nom sg of na jānanta"), which
+    names the a-/an- compound (ajānanta). Comps-only forms say "from X" (ayo:
+    "masc, in comps, mano group, from ayas").
+
+    The stem and inflection pattern also spell the lemma ("!*" + "dvi card" ->
+    dvi, "!gacch" + "ati pr" -> gacchati). That spelling comes second: it is
+    the only one for strings like "pr" or "card, x pl", and the fallback when
+    the grammar names a non-headword such as the imperative "gacchatu" or the
+    root "√dis". Returns the candidates in that order, without duplicates.
+    """
+    grammar = grammar or ''
+    out = []
+    m = FORM_OF_PATTERN.search(grammar)
+    if m:
+        target = m.group(1)
+        if target == 'na':
+            neg = re.search(r'\bof\s+na\s+([^\s,;()]+)', grammar)
+            if neg:
+                base = neg.group(1)
+                if base[0] in 'aāiīuūeo':
+                    out.append('an' + base)
+                else:
+                    out.append('a' + base)
+                    # a- often geminates the initial (na ṭhāna -> aṭṭhāna)
+                    out.append('a' + base[0] + base)
+        else:
+            out.append(target)
+    else:
+        m = FORM_FROM_PATTERN.search(grammar)
+        if m:
+            out.append(m.group(1))
+    stem = stem or ''
+    words = (pattern or '').split()
+    if stem.startswith('!') and words:
+        ending = HOMONYM_DIGITS.sub('', words[0])
+        spelled = ending if stem == '!*' else stem[1:] + ending
+        if spelled and spelled not in out:
+            out.append(spelled)
+    return out
+
+
+def is_non_free(pos: Optional[str], grammar: Optional[str]) -> bool:
+    """True if a DPD reading cannot be a free-standing word (Rule 2)."""
+    return (pos in NON_FREE_POS) or bool(IN_COMPS_PATTERN.search(grammar or ''))
+
+
+@dataclass(frozen=True)
+class Reading:
+    """One candidate lemma for a form, in DPD order."""
+    lemma: str
+    pos: Optional[str]
+    root: Optional[str]
+    rank: int            # position of the source headword in DPD's list
+    demoted: bool = False
+    via_form: bool = False
+    citation: bool = False  # source headword spelled like the surface form
+
+    @property
+    def key(self) -> str:
+        return reading_key(self.lemma, self.pos)
+
+    @property
+    def prior_key(self) -> str:
+        return prior_key(self.lemma, self.pos)
+
+    @property
+    def weight(self) -> float:
+        return CITATION_WEIGHT if self.citation else 1.0
+
+
+def prior_key(lemma: str, pos: Optional[str]) -> str:
+    """Prior-table key: the lemma, with "|v" for a verb reading.
+
+    Keyed by lemma, not lemma and pos: DPD often lists one word under several
+    parts of speech with identical forms (dhamma masc/adj, citta nt/adj), and
+    per-pos priors would split such a word's mass and let an unrelated lemma
+    win (kappe -> kappeti). Verbs are kept apart so that a noun spelled like
+    a verb (atthi "one who has", masc) does not borrow the verb's mass."""
+    return f"{lemma}|v" if pos in VERBAL_POS else lemma
+
+
+def reading_key(lemma: str, pos: Optional[str]) -> str:
+    """Identity of a reading: lemma and part of speech (homonym numbers dropped)."""
+    return f"{lemma}|{pos or ''}"
+
+
+def estimate_lemma_priors(observations: dict, max_iter: int = 20000,
+                          tol: float = 1e-3) -> tuple[dict, int]:
+    """Estimate lemma priors from ambiguous counts by EM.
+
+    observations maps a candidate set to the number of corpus tokens whose
+    form has exactly that set of readings. A set is a tuple of reading keys or
+    of (key, weight) pairs (weight 1 if absent; CITATION_WEIGHT for a reading
+    spelled like the form). Each round, every set shares its tokens among its
+    readings in proportion to mass x weight; a reading's new mass is the sum
+    of its shares. Unambiguous sets anchor their lemma with their full count.
+    This maximises the likelihood sum_S c_S log(sum_{k in S} w_k p_k), which
+    is concave in p, so the optimum does not depend on where EM starts (we
+    start from an even split of each set); where the optimum is not unique
+    (readings that never occur apart), the start decides, deterministically.
+    Iteration stops when no mass moves by more than `tol` tokens or after
+    max_iter rounds (the canon converges in about 6,200 rounds). Sets and keys are processed in sorted order and
+    returned masses are rounded to 3 decimals, so the table is reproducible.
+
+    Returns ({key: expected token count}, rounds).
+    """
+    def norm(s):
+        pairs = {}
+        for item in s:
+            k, w = (item, 1.0) if isinstance(item, str) else (item[0], float(item[1]))
+            pairs[k] = max(w, pairs.get(k, 0.0))
+        return tuple(sorted(pairs.items()))
+    # Merge duplicate sets that normalising made identical.
+    merged: dict = {}
+    for s, c in observations.items():
+        if s and c > 0:
+            key = norm(s)
+            merged[key] = merged.get(key, 0) + c
+    sets = sorted(merged.items())
+    keys = sorted({k for s, _c in sets for k, _w in s})
+    index = {k: i for i, k in enumerate(keys)}
+    anchors = [0.0] * len(keys)          # unambiguous sets: constant
+    ambiguous = []                       # (count, [(key index, weight), ...])
+    mass = [0.0] * len(keys)
+    for s, c in sets:
+        if len(s) == 1:
+            anchors[index[s[0][0]]] += c
+        else:
+            ambiguous.append((c, [(index[k], w) for k, w in s]))
+        for k, _w in s:
+            mass[index[k]] += c / len(s)
+    rounds = 0
+    for rounds in range(1, max_iter + 1):
+        new = list(anchors)
+        for c, members in ambiguous:
+            total = sum(mass[i] * w for i, w in members)
+            if total <= 0:
+                for i, _w in members:
+                    new[i] += c / len(members)
+                continue
+            for i, w in members:
+                new[i] += c * mass[i] * w / total
+        delta = max((abs(a - b) for a, b in zip(new, mass)), default=0.0)
+        mass = new
+        if delta < tol:
+            break
+    mass = dict(zip(keys, mass))
+    return {k: round(v, 3) for k, v in sorted(mass.items())}, rounds
+
+
+def priors_checksum(priors: dict) -> str:
+    """SHA-256 of the canonical JSON of a prior table."""
+    import hashlib
+    blob = json.dumps(priors, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+    return hashlib.sha256(blob.encode('utf-8')).hexdigest()
+
+
+def load_lemma_priors(path: Path = PRIORS_FILE) -> Optional[dict]:
+    """Load a prior table ({lemma: mass}), verifying its checksum.
+    None if the file is absent."""
+    if not path.exists():
+        return None
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    priors = data["priors"]
+    if priors_checksum(priors) != data.get("sha256"):
+        raise ValueError(f"Prior table checksum mismatch: {path}")
+    return priors
+
+
+
 # Import Token from shared models (canonical data model with to_dict())
 try:
     from pali.models import Token as TokenInfo
@@ -159,6 +438,7 @@ except ImportError:
         root: Optional[str] = None
         sandhi: Optional[list] = None
         components: Optional[list] = None
+        lemma_alternatives: Optional[list] = None
 
         def to_dict(self) -> dict:
             """Convert to dict, excluding None values."""
@@ -173,6 +453,8 @@ except ImportError:
                 d["sandhi"] = self.sandhi
             if self.components is not None:
                 d["components"] = self.components
+            if self.lemma_alternatives:
+                d["lemma_alternatives"] = self.lemma_alternatives
             return d
 
 
@@ -862,11 +1144,30 @@ class Lemmatizer:
     """Lemmatizer using the Digital Pali Dictionary."""
 
     def __init__(self, db_path: Path = DPD_DB, dppn_path: Path = DPPN_FILE,
-                 sandhi_rules_path: Path = SANDHI_RULES_FILE):
+                 sandhi_rules_path: Path = SANDHI_RULES_FILE,
+                 rules: frozenset = V2_RULES, priors: Optional[dict] = None,
+                 priors_path: Path = PRIORS_FILE):
+        """rules: the v2 rules to apply (frozenset() reproduces v1).
+        priors: a prior table ({lemma: mass}); if None and "priors" is in
+        rules, it is loaded from priors_path (DPD order is used if absent)."""
         if not db_path.exists():
             raise FileNotFoundError(f"DPD database not found: {db_path}")
         self.conn = sqlite3.connect(db_path)
         self.conn.row_factory = sqlite3.Row
+        unknown = set(rules) - V2_RULES
+        if unknown:
+            raise ValueError(f"Unknown lemmatizer rules: {sorted(unknown)}")
+        self.rules = frozenset(rules)
+        if priors is None and "priors" in self.rules:
+            priors = load_lemma_priors(priors_path)
+        self.priors = priors or {}
+        self._hw_cache = {}        # headword id -> sqlite3.Row
+        self._lemma_index = None   # clean lemma -> [headword ids], built lazily
+        self._form_cache = {}      # form headword id -> [target rows]
+        # word -> ((prior key, weight), ...) for free-standing tokens decided
+        # among DPD readings (the EM observations), and the rule that decided.
+        self.reading_pools = {}
+        self.decisions = {}
         self.cache = {}  # word -> TokenInfo
         self._valid_word_cache = {}  # word -> bool (for _is_valid_word)
         self._finite_verb_cache = {}  # word -> bool (for _is_finite_verb)
@@ -1277,6 +1578,209 @@ class Lemmatizer:
         """, (word,))
         return cursor.fetchone()
 
+    # ------------------------------------------------------------------
+    # v2 reading machinery
+    # ------------------------------------------------------------------
+
+    def _headword_row(self, hw_id: int):
+        """Full DPD headword row (cached)."""
+        if hw_id not in self._hw_cache:
+            self._hw_cache[hw_id] = self.conn.execute(
+                "SELECT id, lemma_1, pos, grammar, stem, pattern, root_key "
+                "FROM dpd_headwords WHERE id = ?", (hw_id,)).fetchone()
+        return self._hw_cache[hw_id]
+
+    def _headwords_for_lemma(self, lemma: str) -> list:
+        """Headword ids whose lemma (without homonym number) is `lemma`."""
+        if self._lemma_index is None:
+            index = {}
+            for r in self.conn.execute("SELECT id, lemma_1 FROM dpd_headwords ORDER BY id"):
+                index.setdefault(clean_lemma(r['lemma_1']), []).append(r['id'])
+            self._lemma_index = index
+        return self._lemma_index.get(lemma, [])
+
+    @staticmethod
+    def _root_of(row) -> Optional[str]:
+        return f"√{row['root_key'].lstrip('√')}" if row['root_key'] else None
+
+    def _resolve_form(self, hw_id: int, depth: int = 0) -> list:
+        """Rule 1: the headword rows a form headword is a form of ([] if none).
+
+        Among headwords spelled like the target, prefer ones that are not
+        themselves form headwords, then the form's own part of speech (a verb
+        form of a verb: opt/aor/... -> pr), then any. A target that is only a
+        form headword is followed up to MAX_FORM_CHAIN steps.
+        """
+        if hw_id in self._form_cache:
+            return self._form_cache[hw_id]
+        row = self._headword_row(hw_id)
+        result = []
+        targets = parse_form_target(row['grammar'], row['stem'], row['pattern']) if row else []
+        for target in targets:
+            if result:
+                break
+            cands = [self._headword_row(i) for i in self._headwords_for_lemma(target)
+                     if i != hw_id]
+            lemmas = [c for c in cands if not (c['stem'] or '').startswith('!')]
+            if lemmas:
+                same = [c for c in lemmas if c['pos'] == row['pos']]
+                verbal = [c for c in lemmas
+                          if row['pos'] in VERBAL_POS and c['pos'] in VERBAL_POS]
+                verbal = [c for c in verbal if c['pos'] == 'pr'] or verbal
+                result = same or verbal or lemmas
+            elif depth < MAX_FORM_CHAIN:
+                for c in cands:
+                    for t in self._resolve_form(c['id'], depth + 1):
+                        if t not in result:
+                            result.append(t)
+        self._form_cache[hw_id] = result
+        return result
+
+    def _surface_spellings(self, word: str) -> set:
+        """The form and the spellings DPD may list it under (-n/-m -> -ṃ,
+        metrically lengthened final vowel shortened): for citation matching."""
+        out = {word, self._normalize_variant(word)}
+        # The shortened spelling only stands in for a surface DPD lacks;
+        # otherwise taṇhā would count as a citation of the adjective taṇha.
+        if (word and word[-1] in METRICAL_NORMALIZATIONS
+                and not self._has_useful_data(self._lookup_dpd(word))):
+            out.add(word[:-1] + METRICAL_NORMALIZATIONS[word[-1]])
+        return out
+
+    def _readings(self, headword_ids: list, free_standing: bool,
+                  word: Optional[str] = None) -> list:
+        """Candidate readings for a form, deduplicated by (lemma, pos), DPD order.
+
+        `word` (the surface form) marks citation readings: those whose DPD
+        headword, before any form resolution, is spelled like the surface."""
+        spellings = self._surface_spellings(word) if word else set()
+        by_key = {}
+        order = []
+        for rank, hid in enumerate(headword_ids):
+            row = self._headword_row(hid)
+            if not row:
+                continue
+            non_free = is_non_free(row['pos'], row['grammar'])
+            citation = (row['pos'] not in NO_CITATION_POS
+                        and not PLURAL_HEADWORD.match(row['grammar'] or '')
+                        and clean_lemma(row['lemma_1']) in spellings)
+            sources = [(row, False)]
+            if "forms" in self.rules and (row['stem'] or '').startswith('!'):
+                targets = self._resolve_form(hid)
+                if targets:
+                    sources = [(t, True) for t in targets]
+            for src, via_form in sources:
+                demoted = (free_standing and "free" in self.rules
+                           and (non_free or is_non_free(src['pos'], src['grammar'])))
+                r = Reading(clean_lemma(src['lemma_1']), src['pos'], self._root_of(src),
+                            rank, demoted, via_form, citation)
+                prev = by_key.get(r.key)
+                if prev is None:
+                    by_key[r.key] = r
+                    order.append(r.key)
+                elif (prev.demoted and not demoted) or (citation and not prev.citation):
+                    # Same lemma reached again: keep the earlier DPD rank, but
+                    # it is free if either route is, a citation if either is.
+                    by_key[r.key] = Reading(prev.lemma, prev.pos, prev.root, prev.rank,
+                                            prev.demoted and demoted, prev.via_form,
+                                            prev.citation or citation)
+        return [by_key[k] for k in order]
+
+    def _choose_reading(self, readings: list) -> tuple:
+        """Rules 2 and 3: (chosen Reading, considered pool, deciding rule).
+
+        Rule 2: demoted readings are used only if nothing else is left.
+        Rule 3: lemmas (prior_key) compete on prior mass x weight
+        (CITATION_WEIGHT if any of the lemma's readings is a citation of this
+        form); ties go to DPD order. Within the chosen lemma, DPD's first
+        reading supplies pos and root. One exception, in the spirit of Bug B:
+        when DPD's first remaining reading is a present verb spelled exactly
+        like the form (bhavati, hoti), it stands; a present-tense citation
+        form is the verb, however common a homograph's lemma (bhavant).
+        Rule label: "priors" if Rule 3 moved the choice away from DPD's first
+        remaining reading, "priors_kept" if it agreed or could not move it,
+        "dpd_order" if it did not apply.
+        """
+        pool = [r for r in readings if not r.demoted] or list(readings)
+        first = min(pool, key=lambda r: r.rank)
+        lemmas = {}
+        for r in pool:
+            rank, weight = lemmas.get(r.prior_key, (r.rank, 1.0))
+            lemmas[r.prior_key] = (min(rank, r.rank), max(weight, r.weight))
+        if not ("priors" in self.rules and self.priors and len(lemmas) > 1):
+            return first, pool, "dpd_order"
+        if first.pos == "pr" and first.citation:
+            return first, pool, "priors_kept"
+        score = {l: self.priors.get(l, 0.0) * w for l, (_rank, w) in lemmas.items()}
+        b = max(lemmas, key=lambda l: (score[l], -lemmas[l][0]))
+        if b == first.prior_key or score[b] < PRIOR_MARGIN * score[first.prior_key]:
+            return first, pool, "priors_kept"
+        return min((r for r in pool if r.prior_key == b), key=lambda r: r.rank), pool, "priors"
+
+    def _override_reading(self, word: str) -> Optional[Reading]:
+        """An entry of READING_OVERRIDES as a Reading (None if not listed)."""
+        if "overrides" not in self.rules or word not in READING_OVERRIDES:
+            return None
+        lemma, pos, _reason = READING_OVERRIDES[word]
+        root = None
+        for hid in self._headwords_for_lemma(lemma):
+            row = self._headword_row(hid)
+            if row['pos'] == pos:
+                root = self._root_of(row)
+                break
+        return Reading(lemma, pos, root, -1)
+
+    def _bug_b_choice(self, word: str, headword_ids: list) -> Optional[int]:
+        """Bug B (see _apply_headword_to_token): the present-verb headword id to
+        use instead of DPD's first reading, or None."""
+        first = self._get_headword_by_id(headword_ids[0])
+        short = (word[:-1] + METRICAL_NORMALIZATIONS[word[-1]]
+                 if word and word[-1] in METRICAL_NORMALIZATIONS else word)
+        citation_forms = {word, short}
+        if (first and first.get('pos') not in FINITE_VERB_POS
+                and first.get('lemma') not in citation_forms
+                and (word.endswith('ti') or word.endswith('tī'))):
+            for hid in headword_ids[1:]:
+                cand = self._get_headword_by_id(hid)
+                if (cand and cand.get('pos') == 'pr'
+                        and cand.get('lemma') in citation_forms):
+                    return hid
+        return None
+
+    def _apply_reading_v2(self, token: TokenInfo, headword_ids: list) -> bool:
+        """v2 counterpart of _apply_headword_to_token for a free-standing token."""
+        word = token.word
+        readings = self._readings(headword_ids, free_standing=True, word=word)
+        if not readings:
+            return False
+        override = self._override_reading(word)
+        bug_b = None if override else self._bug_b_choice(word, headword_ids)
+        chosen, pool, rule = self._choose_reading(readings)
+        em_pool = pool
+        if override:
+            chosen, pool, rule = override, [override], "override"
+            em_pool = pool
+        elif bug_b is not None:
+            row = self._headword_row(bug_b)
+            chosen = Reading(clean_lemma(row['lemma_1']), row['pos'], self._root_of(row),
+                             headword_ids.index(bug_b))
+            rule = "bug_b"
+            em_pool = [chosen]  # a rule-decided token anchors its reading
+        # EM observation for this form: the readings its tokens are shared
+        # among, with their weights.
+        weights = {}
+        for r in em_pool:
+            weights[r.prior_key] = max(weights.get(r.prior_key, 0.0), r.weight)
+        self.reading_pools[word] = tuple(sorted(weights.items()))
+        self.decisions[word] = rule
+        token.lemma, token.pos, token.root = chosen.lemma, chosen.pos, chosen.root
+        alts = []
+        for r in pool:
+            if r.lemma != chosen.lemma and r.lemma not in alts:
+                alts.append(r.lemma)
+        token.lemma_alternatives = alts or None
+        return True
+
     def _apply_headword_to_token(self, token: TokenInfo, row) -> bool:
         """Apply headword info from a DPD row to a token. Returns True if successful.
 
@@ -1300,6 +1804,12 @@ class Lemmatizer:
         """
         if not row or not row['headwords']:
             return False
+        if self.rules:
+            try:
+                headword_ids = json.loads(row['headwords'])
+            except (json.JSONDecodeError, TypeError):
+                return False
+            return bool(headword_ids) and self._apply_reading_v2(token, headword_ids)
         try:
             headword_ids = json.loads(row['headwords'])
             if not headword_ids:
@@ -1505,6 +2015,16 @@ class Lemmatizer:
         if row and row['headwords']:
             try:
                 headword_ids = json.loads(row['headwords'])
+                if headword_ids and self.rules:
+                    # v2: Rules 1 and 3 for components; no free-standing
+                    # demotion (a comps-only reading is right in a compound).
+                    readings = self._readings(headword_ids, free_standing=False, word=word)
+                    if readings:
+                        chosen = self._choose_reading(readings)[0]
+                        info = {"lemma": chosen.lemma, "pos": chosen.pos}
+                        if chosen.root:
+                            info["root"] = chosen.root
+                        return info
                 if headword_ids:
                     return self._get_headword_by_id(headword_ids[0])
             except (json.JSONDecodeError, TypeError):
@@ -1579,6 +2099,9 @@ class Lemmatizer:
         num_unique = len(unique)
         result = {
             "dpd_version": self.dpd_version,
+            "lemmatizer_version": LEMMATIZER_VERSION if self.rules else "1",
+            "lemmatizer_rules": sorted(self.rules),
+            "lemma_priors_sha256": priors_checksum(self.priors) if self.priors else None,
             "total_words": self.stats["total_words"],
             "unique_words": num_unique,
             "words_found": words_found,
@@ -1677,14 +2200,120 @@ def process_collection(collection: str, lemmatizer: Lemmatizer,
         print(f"  [{i+1}/{len(files)}] {input_path.name}")
 
 
+ALL_COLLECTIONS = ["dn", "mn", "sn", "an", "kn", "vinaya", "abhidhamma"]
+NESTED_KEYS = {"sn": "suttas", "an": "suttas", "kn": "items"}
+
+
+def iter_canonical_segments(collections: list = ALL_COLLECTIONS):
+    """Yield every canonical segment dict, in the order the pipeline reads them."""
+    for collection in collections:
+        files = sorted(f for f in (CANONICAL_DIR / collection).glob("*.json")
+                       if not f.name.startswith("_"))
+        nested = NESTED_KEYS.get(collection)
+        for path in files:
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+            if nested is None:
+                yield from data.get("segments", [])
+            else:
+                for item in data.get(nested, []):
+                    yield from item.get("segments", [])
+
+
+def surface_counts(lemmatizer: 'Lemmatizer', collections: list = ALL_COLLECTIONS) -> Counter:
+    """Token count of every surface type in the canon (pipeline tokenization)."""
+    counts = Counter()
+    for seg in iter_canonical_segments(collections):
+        counts.update(lemmatizer.tokenize(seg.get("pali", "")))
+    return counts
+
+
+def collect_reading_observations(rules: frozenset, counts: Counter,
+                                 strategies: list = None) -> tuple[dict, 'Lemmatizer']:
+    """EM observations: {candidate-set: tokens} over the corpus surface types.
+
+    A type contributes its token count to the set of readings its free-standing
+    token was chosen from (after Rules 1 and 2; an override anchors its own
+    reading). Pools do not depend on the priors, so they are collected with an
+    empty prior table. Types are visited in sorted order for reproducibility.
+    """
+    lem = Lemmatizer(rules=rules, priors={})
+    if strategies is not None:
+        lem._active_strategies = strategies
+    observations = Counter()
+    for word in sorted(counts):
+        lem.lookup_word(word)
+    for word in sorted(counts):
+        pool = lem.reading_pools.get(word)
+        if pool:
+            observations[pool] += counts[word]
+    return dict(observations), lem
+
+
+def build_prior_table(rules: frozenset = V2_RULES, collections: list = ALL_COLLECTIONS,
+                      counts: Counter = None) -> dict:
+    """Run the EM estimation over the canon and return the prior-file payload."""
+    with Lemmatizer(rules=rules, priors={}) as tmp:
+        dpd_version = tmp.dpd_version
+        if counts is None:
+            counts = surface_counts(tmp, collections)
+    observations, lem = collect_reading_observations(rules, counts)
+    lem.close()
+    priors, rounds = estimate_lemma_priors(observations)
+    ambiguous = {s: c for s, c in observations.items() if len(s) > 1}
+    return {
+        "description": ("Lemma priors for lemmatizer v2 Rule 3: expected corpus "
+                        "token counts per lemma, estimated by EM over the candidate "
+                        "sets of free-standing tokens (estimate_lemma_priors in "
+                        "src/lemmatize_canon.py). sha256 is over the canonical JSON "
+                        "of priors (priors_checksum)."),
+        "lemmatizer_version": LEMMATIZER_VERSION,
+        "dpd_version": dpd_version,
+        "rules_for_candidate_sets": sorted(rules - {"priors"}),
+        "collections": list(collections),
+        "corpus_tokens": sum(counts.values()),
+        "corpus_types": len(counts),
+        "observed_tokens": sum(observations.values()),
+        "ambiguous_tokens": sum(ambiguous.values()),
+        "candidate_sets": len(observations),
+        "ambiguous_sets": len(ambiguous),
+        "em_rounds": rounds,
+        "citation_weight": CITATION_WEIGHT,
+        "priors": priors,
+        "sha256": priors_checksum(priors),
+    }
+
+
+def write_prior_table(payload: dict, path: Path = PRIORS_FILE) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(payload, f, indent=1, ensure_ascii=False, sort_keys=False)
+        f.write("\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Lemmatize the Pāli Canon")
     parser.add_argument('--legacy', action='store_true',
                         help='Use legacy pipeline without sandhi-aware splitting')
     parser.add_argument('--collections', nargs='*',
-                        default=["dn", "mn", "sn", "an", "kn", "vinaya", "abhidhamma"],
+                        default=list(ALL_COLLECTIONS),
                         help='Collections to process (default: all)')
+    parser.add_argument('--v1', action='store_true',
+                        help='Reproduce lemmatizer v1 (DPD first reading; no v2 rules)')
+    parser.add_argument('--estimate-priors', action='store_true',
+                        help=f'Re-estimate the Rule 3 prior table over the WHOLE canon '
+                             f'and write {PRIORS_FILE.relative_to(DATA_DIR.parent)} '
+                             f'before lemmatizing')
     args = parser.parse_args()
+    rules = frozenset() if args.v1 else V2_RULES
+
+    if args.estimate_priors and not args.v1:
+        print("Estimating lemma priors over the whole canon...")
+        payload = build_prior_table(rules)
+        write_prior_table(payload)
+        print(f"  {len(payload['priors']):,} readings, {payload['ambiguous_tokens']:,} "
+              f"ambiguous tokens, {payload['em_rounds']} EM rounds, sha256 "
+              f"{payload['sha256'][:12]}")
 
     pipeline_name = "legacy" if args.legacy else "enhanced"
     strategies = DEFAULT_STRATEGIES if args.legacy else ENHANCED_STRATEGIES
@@ -1693,8 +2322,13 @@ def main() -> None:
     print(f"Lemmatizing the Pāli Canon ({pipeline_name} pipeline)")
     print("=" * 60)
 
-    with Lemmatizer() as lemmatizer:
+    if "priors" in rules and not PRIORS_FILE.exists():
+        raise SystemExit(f"No prior table at {PRIORS_FILE}; run with --estimate-priors")
+
+    with Lemmatizer(rules=rules) as lemmatizer:
         print(f"DPD release: {lemmatizer.dpd_version}")
+        print(f"Lemmatizer: {'v1' if not rules else 'v' + LEMMATIZER_VERSION} "
+              f"rules={sorted(rules)}")
         lemmatizer._active_strategies = strategies
         for collection in args.collections:
             print(f"\nProcessing {collection.upper()}...")
