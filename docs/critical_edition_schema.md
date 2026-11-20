@@ -34,6 +34,7 @@ listed does not exist for it and is never counted as agreeing or differing.
 | `schema_version` | int | `2` |
 | `collection` | string | `dn`, `mn`, `sn`, `an`, `kn`, `vinaya`, `abhidhamma` |
 | `base` | string | base witness key (`pts`) |
+| `excluded_from_stats` | string or null | why the text is left out of the corpus statistics (the Cullaniddesa: GRETIL has Part I only) |
 | `apparatus_status` | string | `final`, or `provisional` where alignment quality is below the review targets. Set per collection or per book in `data/collation/_apparatus_status.json` (keys `abhidhamma` or `abhidhamma/patthana`; a book's entry overrides its collection's) |
 | `witnesses` | string[] | witnesses present for this text, in key order |
 | `sigla`, `witness_names` | object | key → siglum / full name |
@@ -43,7 +44,7 @@ listed does not exist for it and is never counted as agreeing or differing.
 | `apparatus` | object[] | entries in text order (below) |
 | `stats` | object | per-text counts (below) |
 | `alignment_quality` | object | per witness: `identical_rate` (share of base tokens paired with an identical token), `low_similarity_pairs`, `unanchored_base_tokens` |
-| `provenance` | object | `generated_at`, `builder`, `collation_source`, `collation_algorithm_version`, `dpd_source` |
+| `provenance` | object | `generated_at`, `builder`, `collation_source`, `collation_algorithm_version`, `dpd_source` (DPD release and dpd.db sha256) |
 
 ## Apparatus entry (one variation unit where the witnesses differ)
 
@@ -85,7 +86,7 @@ inside a word):
 |---|---|
 | `addition` | B empty, R not (R present in the witness, absent from Ee) |
 | `omission` | R empty, B not. Consecutive omissions by the same witnesses, with all other witnesses agreeing with Ee, are one entry |
-| `peyyala` | either side contains the abbreviation marker (`…pe…`, `-pe-`, `.pe.`, `…la…`, `…pa…`, `[pe`, PTS `. . .`), or an addition/omission consists only of it, or an omission/addition lies in a run of adjacent entries containing the marker (feature `expansion`: one witness writes out what another abbreviates) |
+| `peyyala` | either side contains the abbreviation marker (`…pe…`, `-pe-`, `.pe.`, `…la…`, `…pa…`, `[pe`, PTS `. . .`, PTS Apadāna `a-ti`), or an addition/omission consists only of it, or an omission/addition is the other side of an abbreviation with a marker nearby (feature `expansion`; windows of 3, 8, and 30 base words, method doc §10, §11, §13), or a word cut short in the Yamaka or Paṭṭhāna or near a marker (feature `truncation`) |
 | `word_division` | the same letters divided differently: R and B concatenate to the same string, or to the same string up to the spelling folds below and vowel coalescence at a junction (*yev' assa* / *yevassa*; *evam āha* / *evamāha*; *yena āyasmā* / *yenāyasmā*) |
 | `orthographic` | same division, every word equal after the spelling folds: nasal (ṃ ṅ ñ ṇ n m before a consonant or word-finally; ṃ/m before a vowel), vowel length except word-final, geminate consonants, ḷ/l, retroflex/dental (ṭ ḍ ṇ / t d n), vy/by |
 | `morphological` | the same word with another ending: both forms are inflections of a common Digital Pāḷi Dictionary headword (and share their first letters); a form DPD does not know is lexical. Without the DPD the ending list decides (removing an ending from each word leaves the same stem) |
