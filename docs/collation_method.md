@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.6.0)
+# Five-witness collation: method (algorithm 2.7.3)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -134,11 +134,18 @@ preferred. Operational definitions, applied in this order:
    (*ubbillāvita-*/*ubbilāvita-*); ḷ/l; retroflex/dental ṭ ḍ ṇ / t d n
    (*paṭhavī*/*pathavī*); and vy/by (*vyākaroti*/*byākaroti*). The folds that
    apply are recorded (`features`).
-6. *morphological*: the same stem with a different ending: after folding, the
-   two words share at least their first three letters and at least half of the
-   shorter word, and each differs only in its last four letters or fewer
-   (*tumhe*/*tumhehi*, *bhikkhu*/*bhikkhū*, *ubbillāvitā*/*ubbilāvino*).
-   Word-final vowel length is therefore morphological, not orthographic.
+6. *morphological*: the same stem with a different ending: removing an
+   inflectional ending (a fixed list of nominal and verbal endings) from each
+   word leaves the same stem, doubled letters folded (*tumhe*/*tumhehi*,
+   *bhikkhu*/*bhikkhū*, *ubbillāvitā*/*ubbilāvino*, *paṭijāgaronti*/
+   *paṭijāgarenti*). (Since 2.7.3 the DPD decides; see §12.) Stem-internal spellings (*santuṭṭo*/*santuṭṭho*,
+   *parisandeti*/*parisanneti*) and misspellings (*vattababo*/*vattabbo*) are
+   lexical. Enclitic particles are not endings: a particle added or dropped
+   (*mayaṃ*/*mayampi*, *musā ti*/*musā*) is an addition or omission with the
+   feature `particle`; one particle for another (*ajānīye ca*/*ājānīyeva*) is
+   lexical (`particle`); only a different boundary before the same particle is
+   word division. A geminate nasal (*kaṇṇikārā*) is gemination, not
+   assimilation, so *kaṇikārā*/*kaṇṇikārā* is orthographic.
 7. *lexical*: any other difference (including aspiration, voicing, b/p, and
    different words).
 
@@ -302,3 +309,44 @@ without them (`all`, `reliable`).
   bilara-data commit and checksums in `data/sources/manifest.json` and in
   `_stats.json` (`provenance`). `scripts/install_collation.py` installs a run
   without touching the curated `_apparatus_status.json`.
+
+## 11. Changes in 2.7 (after the second blind evaluation)
+
+- Morphological is "same stem, different ending" taken literally: an
+  ending from a fixed list of nominal and verbal endings is removed from each
+  word and the stems must agree (doubled letters folded). Enclitic particles,
+  stem-internal spellings, and misspellings are classed apart (§5).
+- Abbreviation seen from each witness's own text: an omission is peyyāla
+  when the witness has its marker within 3 words; an addition when the base
+  marks within 3 words, when another witness has only its marker in the same
+  entry (where the base has nothing), or when a passage of 4+ words (also
+  split over several entries at one base gap) has a marker within 30 base
+  words; and an omission or addition touching an entry in which the same
+  witness's reading is peyyāla. PTS 'tipe' is 'ti …pe…'.
+- Witness titles and labels: title-only lines of the BJT and VRI texts
+  (…sikkhāpadaṃ, …suttaṃ, …vaggo, …kathā, …ādi, …niṭṭhitaṃ) are removed, as
+  M's own titles are; so are Ce speaker labels in parentheses, Kathāvatthu
+  section labels, and stray single letters.
+- At a title position where M has nothing, base text of two or more words
+  (or one long word) that M lacks is heading material: the PTS prints the
+  vagga uddānas of a whole nipāta after its last sutta.
+- Drift: a run of base words a witness leaves unpaired is also re-aligned
+  against the place where the witness has those words verbatim (within 600
+  words). A word-by-word pairing of a different line (two or more
+  substitutions of dissimilar words, the whole not similar) is one reading.
+
+## 12. Morphology in 2.7.3
+
+- Vowel length is folded word-finally too (orthographic: *udāyi*/*udāyī*,
+  *bhikkhu*/*bhikkhū*). Capitals and quote marks were already folded.
+- Particles are split off sandhi-aware before the ending test: quotative *ti*
+  after a lengthened vowel or after *n* from the niggahīta (*saddhammanti*),
+  *pi*/*api* (*tvampi*), *va*/*eva*/*yeva*/*ñeva*, *ca*/*ñca*, *ce*, also
+  with an elided syllable before *ti* (*sakko'ti*). Same stem, particle
+  added or dropped: addition or omission (feature `particle`).
+- An elided final vowel (*ām' ayya*/*āma ayya*) and a division with the
+  final niggahīta of the joined form (*evam eva*/*evamevaṃ*) are word
+  division (features `elision`, `niggahita`).
+- Morphological needs both forms to be inflections of a common DPD headword;
+  a form DPD does not know (*paṭicci*) and a sandhi contraction (*metaṃ*/
+  *me*) are lexical. (Without the DPD the ending list of §5 decides.)

@@ -68,7 +68,7 @@ Reading object:
 | `wits` | string[] | witnesses with this reading (identical after encoding folds) |
 | `base` | bool | present (true) on the reading shared with Ee |
 | `category` | string | category of this reading relative to the base reading (absent on the base reading) |
-| `features` | string[] | detail: spelling folds (`nasal`, `vowel_length`, `gemination`, `l_retroflex`, `retroflex_dental`, `vy_by`), `word_division`, `sandhi`, or the categories of the word pairs inside a multi-word reading |
+| `features` | string[] | detail: spelling folds (`nasal`, `vowel_length`, `gemination`, `l_retroflex`, `retroflex_dental`, `vy_by`, `final_vowel_length`), `word_division`, `elision`, `niggahita`, `particle`, `sandhi`, or the categories of the word pairs inside a multi-word reading |
 | `singular` | bool | attested by one witness only, with at least three witnesses present |
 | `dpd` | (string\|null)[] | per token: `form` (inflected form of a DPD headword), `sandhi` (known to DPD only as a sandhi compound), `variant` (listed by DPD only as a variant or spelling), `null` (not in DPD). DPD v0.4 `dpd.db`, table `lookup` |
 | `sim` | float | for `lexical` readings: character similarity to the base (0 to 1) |
@@ -88,10 +88,10 @@ inside a word):
 | `peyyala` | either side contains the abbreviation marker (`…pe…`, `-pe-`, `.pe.`, `…la…`, `…pa…`, `[pe`, PTS `. . .`), or an addition/omission consists only of it, or an omission/addition lies in a run of adjacent entries containing the marker (feature `expansion`: one witness writes out what another abbreviates) |
 | `word_division` | the same letters divided differently: R and B concatenate to the same string, or to the same string up to the spelling folds below and vowel coalescence at a junction (*yev' assa* / *yevassa*; *evam āha* / *evamāha*; *yena āyasmā* / *yenāyasmā*) |
 | `orthographic` | same division, every word equal after the spelling folds: nasal (ṃ ṅ ñ ṇ n m before a consonant or word-finally; ṃ/m before a vowel), vowel length except word-final, geminate consonants, ḷ/l, retroflex/dental (ṭ ḍ ṇ / t d n), vy/by |
-| `morphological` | same stem, different ending: after the folds the readings share a prefix of at least 3 letters and at least half the shorter word, and each differs in at most its last 4 letters (*tumhe* / *tumhehi*; *bhikkhu* / *bhikkhū*) |
+| `morphological` | the same word with another ending: both forms are inflections of a common Digital Pāḷi Dictionary headword (and share their first letters); a form DPD does not know is lexical. Without the DPD the ending list decides (removing an ending from each word leaves the same stem) |
 | `lexical` | any other difference |
 
-Word-final vowel length is morphological, not orthographic. Retroflex/dental
+Vowel length is orthographic everywhere, also word-finally (*udāyi* / *udāyī*); editions differ in final length, so it is not taken as an ending. An enclitic particle (*pi*, *api*, *va*, *eva*, *ca*, *ce*, *ti*, *iti*, *hi*, *nu*, *kho*) added or dropped is an addition or omission with the feature `particle` (*mayaṃ* / *mayampi*; *musā ti* / *musā*), one particle exchanged for another is lexical (`particle`), and only a changed boundary before the same particle is word division. Particles are split off sandhi-aware (*saddhammanti* = *saddhammaṃ ti*, *taññeva*, *tvampi*, *sakko'ti* = *sakkosi ti*). An elided final vowel (*ām' ayya* / *āma ayya*) and a division with the compound's final niggahīta (*evam eva* / *evamevaṃ*) are word division. Retroflex/dental
 (*paṭhavī*/*pathavī*) and vy/by (*vyākaroti*/*byākaroti*) are orthographic
 (features `retroflex_dental`, `vy_by`); other b/p and v/b alternations are
 lexical under these rules. The categories
