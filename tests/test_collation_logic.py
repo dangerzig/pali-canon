@@ -959,6 +959,16 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestPageBreakHyphen:
+    def test_word_divided_by_page_break_is_one_token(self):
+        import collate_nikaya as cn
+        t = cn.clean_gretil_text("sambuddho pathamā- [page 104] bhisambuddho ti puna")
+        tk = cc.tokenize_witness(t, "pts")
+        assert tk.keys == ["sambuddho", "pathamābhisambuddho", "ti", "puna"]
+        assert tk.page_breaks == [(2, "104")]
+        assert "…pe…" not in t
+
+
 class TestFailedRerunRemovesStaleOutput:
     def test_stale_file_removed_and_failure_kept(self, tmp_path, monkeypatch):
         import collate_nikaya as cn
