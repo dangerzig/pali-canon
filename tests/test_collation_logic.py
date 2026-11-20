@@ -948,6 +948,13 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestApadanaColophonAbbreviation:
+    def test_a_ti_is_peyyala(self):
+        import collate_nikaya as cn
+        assert cn.clean_gretil_text("bhikkhu imā …pe… a-ti Ekamandāriyattherassa").split() == \
+            ["bhikkhu", "imā", "…pe…", "…pe…", "Ekamandāriyattherassa"]
+
+
 class TestKvLabelsOnlyInKathavatthu:
     def test_pronoun_sa_and_noun_anuyogo_survive_elsewhere(self):
         import collate_nikaya as cn
