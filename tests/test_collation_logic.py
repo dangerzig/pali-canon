@@ -630,6 +630,23 @@ class TestStaggeredAdditions:
         assert out[1].spans == {"pts": (1, 1), "sc": (1, 4), "vri": (1, 4), "bjt": (1, 3)}
 
 
+class TestSplitWords:
+    def test_compound_divided_differently_is_one_unit(self):
+        toks = {"pts": T("na ca hetu-dhammehi", "pts"), "sc": T("na ca hetūhi dhammehi")}
+        U = cc.Unit
+        units = [U((0, 2), {"pts": (0, 2), "sc": (0, 2)}),
+                 U((2, 2), {"pts": (2, 2), "sc": (2, 3)}),
+                 U((2, 3), {"pts": (2, 3), "sc": (3, 4)})]
+        out, n = cc.merge_split_words(units, toks, "pts")
+        assert n == 1 and out[-1].spans == {"pts": (2, 3), "sc": (2, 4)}
+
+    def test_real_addition_next_to_same_word_kept(self):
+        toks = {"pts": T("evaṃ vutte", "pts"), "sc": T("evaṃ evaṃ vutte")}
+        U = cc.Unit
+        units = [U((0, 0), {"pts": (0, 0), "sc": (0, 1)}), U((0, 1), {"pts": (0, 1), "sc": (1, 2)})]
+        assert cc.merge_split_words(units, toks, "pts")[1] == 0
+
+
 class TestSuspectWitnesses:
     def test_absolute_and_relative_screen(self):
         al = {"sc": {"identical_rate": 0.6}, "vri": {"identical_rate": 0.62},
