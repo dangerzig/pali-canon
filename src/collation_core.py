@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.7.3"
+ALGORITHM_VERSION = "2.7.4"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1395,20 +1395,21 @@ def _particle_class(base: tuple, rdg: tuple):
     exchanged -> lexical; the feature 'particle' says the difference is an
     enclitic, not an ending."""
     norm = {"api": "pi", "eva": "va", "yeva": "va", "ñeva": "va", "iti": "ti"}
-    found = None
+    found = same = None
     for sb, cb in _clitic_parts(base):
         for sr, cr in _clitic_parts(rdg):
             nb, nr = [norm.get(c, c) for c in cb], [norm.get(c, c) for c in cr]
-            if nb != nr and (cb or cr) and _same_stem(sb, sr, allow_elision="ti" in nb + nr):
+            if not (cb or cr) or not _same_stem(sb, sr, allow_elision="ti" in nb + nr):
+                continue
+            if nb != nr:
                 found = (nb, nr)
                 break
+            same = True      # the same particle in another sandhi form (taṃ yeva / taññeva)
         if found:
             break
     if not found:
-        return None
+        return ("word_division", ["word_division", "particle"]) if same else None
     nb, nr = found
-    if nb == nr:
-        return "word_division", ["word_division", "particle"]
     if nb[:len(nr)] == nr or nb[-len(nr):] == nr or not nr:
         return "omission", ["omission", "particle"]
     if nr[:len(nb)] == nb or nr[-len(nb):] == nb or not nb:
@@ -1436,12 +1437,23 @@ def _elided(x: str, y: str) -> bool:
 HEADWORDS = None
 
 
+def _vowel_spelling(x: str, y: str) -> bool:
+    """The forms differ only in one vowel e/i or o/u inside the word
+    (desissāmi / desessāmi): a spelling of the stem or its formant, not a
+    different ending."""
+    if len(x) != len(y):
+        return False
+    diff = [i for i, (a, b) in enumerate(zip(x, y)) if a != b]
+    return (len(diff) == 1 and diff[0] < len(x) - 2
+            and {x[diff[0]], y[diff[0]]} in ({"e", "i"}, {"o", "u"}))
+
+
 def _is_morph(x: str, y: str) -> bool:
     """Same word, different ending. With the DPD (HEADWORDS): both forms are
     known inflections sharing a headword; a form DPD does not know
     (paṭicci, a misspelling) is lexical. Without the DPD: the ending test
     (_morph). Stems of fewer than three letters never count."""
-    if x == y or min(len(x), len(y)) < 4:
+    if x == y or min(len(x), len(y)) < 4 or _vowel_spelling(x, y):
         return False
     if HEADWORDS is not None:
         hx, hy = HEADWORDS(x), HEADWORDS(y)

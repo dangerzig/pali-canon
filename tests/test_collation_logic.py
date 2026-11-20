@@ -722,6 +722,9 @@ class TestMorphology7b:
         (("evam", "eva"), ("evamevaṃ",), "word_division"),        # niggahīta + division
         (("metaṃ",), ("me",), "lexical"),                          # me + etaṃ
         (("vedanā",), ("vedanaṃ",), "morphological"),
+        (("cavanadhammaṃ", "yeva"), ("cavanadhammaññeva",), "word_division"),  # same particle
+        (("khippaṃ", "yeva"), ("khippameva",), "word_division"),
+        (("desissāmi",), ("desessāmi",), "lexical"),                # e/i spelling, not an ending
     ])
     def test_categories(self, b, r, cat):
         assert cc.classify_reading(b, r)[0] == cat
