@@ -918,6 +918,36 @@ class TestMarkupHeadings:
         assert {e["heading_by"] for e in app} == {"markup"}
         assert res["stats"]["heading_entries_by"] == {"markup": len(app)}
 
+    def test_unit_end_heading_is_per_reading(self):
+        # R3-3: after M's last word Ee prints the next title, Se its colophon
+        # title, and Ce writes out text: only the title readings are headings
+        e = {"pts": [9, 10], "readings": [
+            {"text": "Nāgo", "wits": ["pts"], "base": True, "_keys": ("nāgo",)},
+            {"text": "", "wits": ["sc", "vri"], "category": "omission", "_keys": ()},
+            {"text": "maggaṃ bhāveti", "wits": ["bjt"], "category": "lexical", "_keys": ("maggaṃ", "bhāveti")},
+            {"text": "nāgasuttaṃ", "wits": ["thai"], "category": "lexical", "_keys": ("nāgasuttaṃ",)}]}
+        assert cc._unit_end_heading(e, [cc._strip_title_ending("nāgasutta")], {}, "pts") is False
+        h = {r["text"]: bool(r.get("heading")) for r in e["readings"] if not r.get("base")}
+        assert h == {"": True, "maggaṃ bhāveti": False, "nāgasuttaṃ": True}
+        assert e["category"] == "addition"
+
+    def test_unit_end_title_only_entry_is_heading(self):
+        e = {"pts": [9, 9], "readings": [
+            {"text": "", "wits": ["pts", "sc"], "base": True, "_keys": ()},
+            {"text": "Dasamaṃ", "wits": ["vri"], "category": "addition", "_keys": ("dasamaṃ",)},
+            {"text": "Kiṃ", "wits": ["bjt"], "category": "addition", "_keys": ("kiṃ",)}]}
+        nb = {"pts": ((), ("kiṃsu", "chetvā")), "bjt": ((), ("su", "chetvā"))}
+        assert cc._unit_end_heading(e, [], nb, "pts") is True
+        assert [bool(r.get("boundary_slip")) for r in e["readings"]] == [False, False, True]
+
+    def test_unit_end_expansion_stays_peyyala(self):
+        e = {"pts": [9, 9], "readings": [
+            {"text": "", "wits": ["pts", "sc"], "base": True, "_keys": ()},
+            {"text": "paññāya abhisamayo", "wits": ["bjt"], "category": "addition",
+             "_keys": ("paññāya", "abhisamayo")}]}
+        assert cc._unit_end_heading(e, [], {}, "pts", {"bjt"}) is False
+        assert e["readings"][1]["category"] == "peyyala" and e["category"] == "peyyala"
+
     def test_text_variant_outside_markup_is_kept(self):
         toks = {"pts": T("evaṃ me sutaṃ", "pts"), "sc": T("evaṃ me sūtaṃ")}
         res = cc.collate_tokens(toks, sc_heading=([False, False, False], set()))
