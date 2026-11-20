@@ -647,6 +647,92 @@ def unit_anchored_align(h: list, unit_starts: list, w: list, k: int = 6) -> list
     return out
 
 
+def paragraph_starts(sc_segments: list) -> list:
+    """SC token positions where a new paragraph begins (segment id without its
+    last '.n': dn29:12.3 -> dn29:12; pli-tv-bu-vb-pc53:1.21 -> ...pc53:1)."""
+    paras = [x.rsplit(".", 1)[0] if "." in x.split(":")[-1] else x for x in sc_segments]
+    return [i for i in range(len(paras)) if i == 0 or paras[i] != paras[i - 1]]
+
+
+def _n_ident(links, bk, wk):
+    return sum(1 for a0, a1, b0, b1 in links
+               if a1 - a0 == 1 and b1 - b0 == 1 and bk[a0] == wk[b0])
+
+
+def _low_identity_units(toks, base, links, links_pre, sc_segments, min_tokens=30, margin=0.15):
+    """SC text units (segment-id prefixes) where Ce or Se pairs far fewer
+    identical words with the base than the unit's median witness does (before
+    the paragraph re-anchoring), with the rates before and after it. Units
+    where the witness is nearly absent (< 0.1) are mapping problems, not drift,
+    and are left out."""
+    bk = toks[base].keys
+    unit_of = [None] * len(bk)
+    for a0, a1, h0, h1 in links["sc"]:
+        if a1 > a0 and h1 > h0 and h0 < len(sc_segments):
+            u = sc_segments[h0].split(":")[0]
+            for a in range(a0, a1):
+                unit_of[a] = u
+    tot = Counter(u for u in unit_of if u)
+
+    def rates(L, wk):
+        c = Counter()
+        for a0, a1, b0, b1 in L:
+            if a1 - a0 == 1 and b1 - b0 == 1 and bk[a0] == wk[b0] and unit_of[a0]:
+                c[unit_of[a0]] += 1
+        return c
+    now = {w: rates(L, toks[w].keys) for w, L in links.items()}
+    pre = {w: rates(links_pre.get(w, L), toks[w].keys) for w, L in links.items()}
+    out = []
+    for u, n in tot.items():
+        if n < min_tokens:
+            continue
+        r_pre = {w: pre[w][u] / n for w in pre}
+        med = sorted(r_pre.values())[len(r_pre) // 2]
+        for w in ("bjt", "thai"):
+            if w in r_pre and 0.1 <= r_pre[w] < med - margin:
+                out.append({"unit": u, "witness": w, "tokens": n, "median": round(med, 3),
+                            "before": round(r_pre[w], 3), "after": round(now[w][u] / n, 3)})
+    return sorted(out, key=lambda x: x["before"] - x["median"])
+
+
+def merge_best(l1: list, l2: list, bk: list, wk: list):
+    """Piecewise best of two base-witness alignments. The identical one-to-one
+    pairs that both alignments make cut them into corresponding pieces (each
+    covers the same base and witness tokens in both); in each piece the
+    alignment with more identical pairs is kept (l1 on ties). Returns
+    (links, pieces) where pieces lists (base_start, gain) for pieces from l2."""
+    def sync(L):
+        return {(a0, b0) for a0, a1, b0, b1 in L
+                if a1 - a0 == 1 and b1 - b0 == 1 and bk[a0] == wk[b0]}
+    S = sync(l1) & sync(l2)
+
+    def split(L):
+        parts, cur = [], []
+        for ln in L:
+            a0, a1, b0, b1 = ln
+            if a1 - a0 == 1 and b1 - b0 == 1 and (a0, b0) in S:
+                parts.append(cur)
+                parts.append([ln])
+                cur = []
+            else:
+                cur.append(ln)
+        parts.append(cur)
+        return parts
+    p1, p2 = split(l1), split(l2)
+    if len(p1) != len(p2):
+        return l1, []
+    out, taken = [], []
+    for x, y in zip(p1, p2):
+        gx, gy = _n_ident(x, bk, wk), _n_ident(y, bk, wk)
+        if gy > gx:
+            out.extend(y)
+            start = next((a0 for a0, a1, b0, b1 in y if a1 > a0), y[0][0] if y else 0)
+            taken.append((start, gy - gx))
+        else:
+            out.extend(x)
+    return out, taken
+
+
 def _swap(links):
     return [(b0, b1, a0, a1) for a0, a1, b0, b1 in links]
 
@@ -1060,6 +1146,10 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     if use_hub and hub == "sc" and sc_segments is not None and len(sc_segments) == len(toks[hub]):
         units = [x.split(":")[0] for x in sc_segments]
         unit_starts = [i for i in range(len(units)) if i == 0 or units[i] != units[i - 1]]
+    links_pre = {}
+    para_starts = None
+    if sc_segments is not None and "sc" in toks and len(sc_segments) == len(toks["sc"]):
+        para_starts = paragraph_starts(sc_segments)
     if use_hub:
         hub_ps = PairStats()
         # base<->hub keeps the global aligner: the PTS edition abbreviates so much
@@ -1084,6 +1174,31 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
             links[w] = compose_links(l_bh, l_hw, n, len(toks[hub]), len(toks[w]))
         else:
             links[w] = align_pair(toks[base].keys, toks[w].keys, ps)
+        reanchored = {}
+        if (w != "sc" and "sc" in toks and base != "sc" and para_starts
+                and len(toks[w]) and len(toks["sc"])):
+            # drift repair: the witness aligned with M piecewise between M's
+            # paragraphs (anchored on SC segment boundaries), composed with
+            # base<->M, wherever that pairs more identical words
+            bk, wk, hk = toks[base].keys, toks[w].keys, toks["sc"].keys
+            l_bm = l_bh if use_hub and hub == "sc" else links.get("sc")
+            if l_bm is None:
+                l_bm = align_pair(bk, hk)
+            cand = compose_links(l_bm, unit_anchored_align(hk, para_starts, wk), n, len(hk), len(wk))
+            links_pre[w] = links[w]
+            links[w], taken = merge_best(links[w], cand, bk, wk)
+            if taken:
+                b2m = {}
+                for a0, a1, h0, h1 in l_bm:
+                    if a1 > a0 and h1 > h0:
+                        for a in range(a0, a1):
+                            b2m[a] = h0
+                for start, gain in taken:
+                    h = b2m.get(start)
+                    if h is None:
+                        h = next((b2m[a] for a in range(start, start + 50) if a in b2m), None)
+                    unit = sc_segments[h].split(":")[0] if h is not None and h < len(sc_segments) else "?"
+                    reanchored[unit] = reanchored.get(unit, 0) + gain
         identical = pairs = merges = low = 0
         for a0, a1, b0, b1 in links[w]:
             if a1 - a0 == 1 and b1 - b0 == 1:
@@ -1105,7 +1220,12 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
             "witness_unpaired": inserted,
             "unanchored_base_tokens": ps.unanchored_tokens,
         }
+        if reanchored:
+            diag[w]["reanchored_identical_gain"] = sum(reanchored.values())
+            diag[w]["reanchored_units"] = dict(sorted(reanchored.items(), key=lambda x: -x[1]))
 
+    low_units = _low_identity_units(toks, base, links, links_pre, sc_segments) \
+        if para_starts and "sc" in links else []
     units = build_units(base, toks, links)
 
     apparatus = []
@@ -1140,6 +1260,8 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats["boundary_slips_suppressed"] = len(slips)
     stats["boundary_slip_readings_flagged"] = sum(
         1 for e in apparatus for r in e["readings"] if r.get("boundary_slip"))
+    if low_units:
+        stats["low_identity_units"] = low_units
     return {"apparatus": apparatus, "stats": stats, "alignment": diag,
             "witnesses": witnesses, "base": base, "boundary_slips": slips}
 
