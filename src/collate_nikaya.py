@@ -872,6 +872,39 @@ def sc_token_segments(segments: list):
     return ids
 
 
+_HEADING_SEGS = None
+
+
+def heading_segments() -> frozenset:
+    """SC segment ids marked as headings or uddāna in the bilara-data HTML
+    templates (data/sc-markup/heading_segments.json, written by
+    scripts/extract_sc_heading_segments.py); empty if the file is missing."""
+    global _HEADING_SEGS
+    if _HEADING_SEGS is None:
+        f = DATA_DIR / "sc-markup" / "heading_segments.json"
+        _HEADING_SEGS = frozenset(json.loads(f.read_text())["segments"]) if f.exists() else frozenset()
+    return _HEADING_SEGS
+
+
+def sc_heading_markers(segments: list):
+    """(mask, gaps) for the SC token stream of sc_token_segments: mask[i] is
+    True when token i lies in a heading or uddāna segment by the HTML markup;
+    gaps holds the token positions where an SC title segment that is not
+    collated (is_sc_heading) stood, i.e. where the other witnesses' version of
+    that title is aligned against nothing in M."""
+    hs = heading_segments()
+    mask, gaps = [], set()
+    for seg in segments:
+        sid = seg.get("id", "")
+        if is_sc_heading(sid):
+            gaps.add(len(mask))
+            continue
+        if not seg.get("pali"):
+            continue
+        mask.extend([sid in hs] * len(core.tokenize_witness(sc_pali(seg), "sc")))
+    return mask, gaps
+
+
 # ==================== Concordance units (DN, MN, SN, AN) ====================
 
 UNIT_COLLECTIONS = ("dn", "mn", "sn", "an")
@@ -983,8 +1016,12 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
         sc_segments = sc_token_segments(present["sc"]["segments"])
         if len(sc_segments) != len(toks.get("sc", [])):
             sc_segments = None
+    sc_heading = None
+    if sc_segments is not None:
+        sc_heading = sc_heading_markers(present["sc"]["segments"])
     res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
-                              page_prefix=page_prefix, neighbours=neighbours, hub=hub)
+                              page_prefix=page_prefix, neighbours=neighbours, hub=hub,
+                              sc_heading=sc_heading)
     out = {
         "schema": "collation/2",
         "algorithm_version": core.ALGORITHM_VERSION,

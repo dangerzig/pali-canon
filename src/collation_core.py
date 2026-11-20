@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.4.5"
+ALGORITHM_VERSION = "2.5.0"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1035,12 +1035,15 @@ def _page_at(page_breaks, idx):
 
 def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
                    page_prefix: str = "", neighbours: Optional[dict] = None,
-                   hub: Optional[str] = None) -> dict:
+                   hub: Optional[str] = None, sc_heading=None) -> dict:
     """Collate the token streams of the available witnesses.
 
     toks: witness -> Tokens (only witnesses that exist for this text).
     dpd: optional callable key -> attestation (DpdAnnotator).
     sc_segments: optional list mapping each SC token index to its segment id.
+    sc_heading: optional (mask, gaps) from the SC HTML markup: mask[i] True when SC
+    token i is in a heading or uddāna segment; gaps the SC token positions where
+    an uncollated SC title stood (see _markup_heading).
     neighbours: optional {witness: (prev_tail_keys, next_head_keys)}, the last and
     first words of the neighbouring units in each witness (incl. the base), used
     to recognize unit-boundary slips (see _boundary_slips).
@@ -1119,8 +1122,13 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
     apparatus = [e for e in apparatus if not e.get("_slip_only")]
     for e in apparatus:
-        if _is_heading(e):
+        m = _markup_heading(e, sc_heading) if sc_heading is not None else None
+        if m:
             e["heading"] = True
+            e["heading_by"] = "markup"
+        elif _is_heading(e):
+            e["heading"] = True
+            e["heading_by"] = "title_words"
     apparatus = _merge_omission_runs(apparatus, base)
     for e in apparatus + slips:
         e.pop("_slip_only", None)
@@ -1224,6 +1232,40 @@ _HEADING_WORD_RE = re.compile(
 
 def _is_title_reading(keys) -> bool:
     return any(_HEADING_WORD_RE.search(k) for k in keys)
+
+
+def _markup_heading(e, sc_heading) -> bool:
+    """Heading or uddāna by the SuttaCentral HTML markup, projected through the
+    alignment: the entry's M span lies wholly in heading/uddāna segments
+    (endsutta, endvagga, uddāna verses, h1-h6, header), or M has nothing there
+    and the place is an uncollated SC title (gap) or lies between two heading
+    tokens. Entries whose M span is partly heading, or that have no M, fall
+    back to the title-word rule (_is_heading)."""
+    mask, gaps = sc_heading
+    loc = e.get("loc", {}).get("sc")
+    if loc is None or not mask:
+        return False
+    lo, hi = loc
+    if hi > lo:
+        return all(mask[lo:hi])
+    if not (lo in gaps or (0 < lo < len(mask) and mask[lo - 1] and mask[lo])):
+        return False
+    base_r = next(r for r in e["readings"] if r.get("base"))
+    if not base_r.get("_keys"):
+        return True
+    # the base has text here: only the readings the other witnesses insert at the
+    # title position are titles; omissions of the base text keep their category
+    flagged = False
+    for r in e["readings"]:
+        if not r.get("base") and r.get("_keys") and not set(base_r["_keys"]) <= set(r["_keys"]):
+            r["heading"] = True
+            flagged = True
+    if flagged:
+        if not [r for r in e["readings"] if not r.get("base") and not r.get("heading")
+                and not r.get("boundary_slip")]:
+            return True
+        _recategorize(e)
+    return False
 
 
 def _is_heading(e) -> bool:
@@ -1440,7 +1482,8 @@ def _merge_omission_runs(app, base):
         if out:
             p = out[-1]
             op, oe = _is_pure_omission(p, base), _is_pure_omission(e, base)
-            if op is not None and op == oe and p["pts"][1] == e["pts"][0]:
+            if (op is not None and op == oe and p["pts"][1] == e["pts"][0]
+                    and bool(p.get("heading")) == bool(e.get("heading"))):
                 p["pts"][1] = e["pts"][1]
                 p["base"] = p["base"] + " " + e["base"]
                 for r_p, r_e in zip(p["readings"], e["readings"]):
@@ -1491,6 +1534,7 @@ def _stats(app, base, witnesses, n_base, n_units, varying):
         "varying_units": varying,
         "entries": len(app),
         "heading_entries": sum(1 for e in app if e.get("heading")),
+        "heading_entries_by": dict(Counter(e["heading_by"] for e in app if e.get("heading"))),
         "heading_readings_flagged": sum(1 for e in app if not e.get("heading")
                                         for r in e["readings"] if r.get("heading")),
         "entries_by_category": {c: by_cat.get(c, 0) for c in CATEGORIES},
