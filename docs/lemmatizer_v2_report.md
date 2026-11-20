@@ -240,6 +240,268 @@ PYTHONPATH=src python3 -m pytest tests/test_lemmatizer_v2.py
 `lemmatizer_v2_report.py` caches each stage under `work/lemmatizer_v2/` and
 resumes after an interruption.
 
+## v2 -> v2.1 (code review fixes, 20 Nov 2026)
+
+Code review of the frozen v2 (20 Nov 2026; `~/pali-papers/lre/code-review-2026-11/`,
+findings L-1 to L-11 and CX-5) confirmed every v2 number and checksum and found
+systematic problems, fixed here as **v2.1** (`LEMMATIZER_VERSION = "2.1"`).
+Each fix is a rule (`V21_FIXES`), so `Lemmatizer(rules=V2_RULES)` still
+reproduces v2 (with v2's prior table) and `--v2` runs it. The fixes come from
+the review, DPD itself, and DN 14 (dev set) only; the held-out gold set was
+not opened. DPD's example and source fields were not used.
+
+**The fixes**
+
+- **B1 splits (L-1).**
+  - *A whole word beats a split.* A DPD headword spelled like the form (or a form headword spelled like it) beats DPD's deconstruction. Examples: yassa → ya (not yo + assa, ya + ima), sudaṃ, asīti "eighty", sāyaṃ "evening", hatthi, papañca.
+  - Exceptions:
+    - DPD itself lists a sandhi headword of that spelling first: kinti, tissa "ti assa", nayidaṃ, yāyaṃ, hesā, and kosi stay split.
+    - The headword is a tense or mood form (nāssa opt), a phrase compound ("comp vb"; "ind, comp"), or non-free.
+    - It is on a short `KEEP_SPLIT` list, each entry with a concordance reason: vāti (vā + iti), kodha, yodha, mañca, kañca, neso, nesā, nete, chāpi.
+  - *Choosing among several splits.* DPD's first deconstruction is no longer taken blindly:
+    - A split that DPD's sandhi rules rebuild beats one they do not: tveva = tu + eva, not iti + eva; vāpi = vā + api, not ve + api.
+    - Among splits the rules rebuild equally, a later split wins only if its weakest part's lemma has at least twice the prior mass of the first split's weakest part, and at least 200 tokens (`MIN_SPLIT_MASS` 100 × margin 2). Example: katamañca = katamaṃ + ca.
+    - A split is never switched to read a part as its a-/an- negation: pahātabbahetuka stays pahātabba + hetuka, not + ahetuka. This guard was added after a first run made that error on 4,436 tokens.
+  - *Precision check.* I judged the split changes myself (not gold).
+    - Top 40 by tokens: 38 better, 1 neutral (dukkhassā, wrong both ways), 1 worse (nasanidassanaṃ → natthi + anidassana).
+    - 30 random changed types (seed 11): 20 better, 6 neutral, 4 worse (saccaṭṭhena, sadāmattañca, panesāhaṃ, anajjavo).
+- **B2 function words (L-2, L-3).**
+  - *no* → the particle *no* (ind), with *ahaṃ* and *na* as alternatives. The reviewer's samples found the particle in 16–17 of 20 tokens canon-wide and 13–15 of 20 in the suttas.
+  - *va* → *va* (ind), with alternatives eva, iva, and vā. Rule 3 had given all 132 tokens vāti "blows".
+  - *te* is unchanged (*ta*; *tvaṃ* is an alternative). The reviewer found the 2nd person in about 8 of 20 tokens, so about 40% of *te* is wrong. This belongs in the error analysis, with *sati* (about 35% locative absolute) and *no* (now right about 80% of the time instead of 20%).
+- **B3 overrides inside split words (L-4).** satova → sata + eva; subhantveva → … + iti + eva; satiyāpi → sati.
+- **B4 components (L-5).** Letters, verbal endings, conjugational signs, roots, and suffixes are demoted inside components too ("in comps" readings and prefixes stay). Examples: cepi = ce + api (not ca), tañce, hīnañca = hīna + ca, lokahito = … + hita, yānasukhaṃ = yāna + ….
+- **B5 copula (CX-5).** Fused -asmi/-amhi/-osmi/-omhi is the copula *atthi* (pr, √as 1), as DPD gives asmi and amhi ("pr 1st sg of atthi"), not the pronoun attā. This affects 92 tokens in 32 types.
+- **B6 LOW items.**
+  - L-8: a free form whose only DPD readings are non-free uses its metrical base. cā → ca **ind** (was letter), hī → hi ind, ahū → hoti. This is 72 tokens with a new lemma and 690 with a new pos.
+  - L-7: `_stats.json` `top_lemmas` now counts tokens, not distinct forms.
+  - L-9: `export_tipitaka_raw` and `export_tipitaka_suttas_raw` now honour `use_lemmas`. True gives lemmatized text; the default is now False, raw text, with the …pe… elision marks removed unless `include_editorial=True`.
+  - L-10: the invented masculine lemmas gandhāsa, rasāsa, phoṭṭhabbāsa, and puttāsa are now X + āsā "longing" (32 tokens). This custom-lemma change applies to every rule set. nekāsī is kept as a potential DPD addition.
+  - L-11: pos and root come from DPD's first reading of the chosen lemma, and `lemma_alternatives` lists other *lemmas* only. Same-spelling homonyms (patta "bowl"/"attained"/"leaf") therefore get the right lemma string but possibly the wrong pos or root, with no alternative recorded. Pos- and root-level counts should be read with that in mind.
+- **Change-rate wording (L-6).** The v1 → v2 figure of 11.55% counts top-level lemmas only. Counting tokens whose sandhi components changed as well, v1 → v2 changed 386,182 tokens (13.56%). The v2 → v2.1 table below gives top-level, components-only, and any.
+
+**Results**
+
+- **Prior table.** Re-estimated: `data/lemmatizer/lemma_priors_v2.json`, sha256 `415a96a23d6fb723aee6fd4f10097bfeaa651a39613cba9a442c1144e49441ae`. It has 48,466 lemmas and 469,377 ambiguous tokens in 5,450 sets, and converged in 6,159 rounds. The v2 table (`cb33598b…`) is kept in git history at 1189d1186.
+- **Coverage.** Unchanged: 151,913 of 153,715 types and 2,844,747 tokens resolved.
+- **DN 14 (development data, `compare_lemmas_v2.py`, as in summary_v2.txt):**
+
+  | | v2 | v2.1 |
+  |---|---:|---:|
+  | Same lemma | 950 (75.5%) | 951 (75.6%) |
+  | Other DPD reading | 17 | 17 |
+  | Convention | 290 | 290 |
+  | Unresolved | 1 | 0 |
+
+  The one change is sudaṃ (B1). DN 14 compares single words only, and the treebank splits sandhi tokens, so most v2.1 changes (component lemmas, *no*, which does not occur there as a compared word) are invisible on it.
+- **Fresh random sample.** 60 tokens, stratified 9 DN, 9 MN, 9 SN, 9 AN, 8 KN, 8 Vinaya, and 8 Abhidhamma, with seed 20261121 (the review used 20261120). Drawn by `scripts/sample_tokens_v21.py`; the table is `docs/lemmatizer_v21_sample60_seed20261121.tsv`.
+  - Judged by lemma, including component lemmas, under DPD conventions: **59/60 in v2 and 59/60 in v2.1**. None of the 60 tokens differs between the versions, which is expected, since v2.1 changes 1.1% of tokens.
+  - The one error is #24 *assaṃ* ("vippaṭisārī assaṃ", the optative "I would be" of atthi), lemmatized as ima in both.
+- **Ambiguity.** 489,396 tokens (17.2%) carry `lemma_alternatives`.
+
+<!-- BEGIN V2.1 GENERATED by src/lemmatizer_v21_report.py; do not edit by hand -->
+
+### v2 -> v2.1 data tables
+
+Every surface type of the canon (153,715 types, 2,847,446 tokens), resolved under cumulative rule sets; each change is attributed to the first fix that made it. *Top-level* = the token's own lemma changed; *components only* = a sandhi/compound token whose sequence of component lemmas changed (or that changed between split and whole word); *any* = either.
+
+| Fix | Types (any) | Tokens top-level | Tokens components only | Tokens any |
+|---|---:|---:|---:|---:|
+| B1 whole word / best split | 1,504 | 6,832 | 8,351 | 15,183 |
+| B2 no, va | 44 | 11,385 | 60 | 11,445 |
+| B3 overrides in components | 27 | 0 | 1,943 | 1,943 |
+| B4 non-free readings demoted in components | 502 | 0 | 2,448 | 2,448 |
+| B5 copula atthi | 32 | 0 | 92 | 92 |
+| B6 metrical base (cā) | 5 | 72 | 0 | 72 |
+
+Net v2 -> v2.1: 2,071 types; 18,289 tokens change top-level lemma, 12,832 more change only in components; 31,121 tokens in all (1.09%). Tokens with lemma_alternatives in v2.1: 489,396 (17.2%).
+
+Final prior table re-estimated here matches the committed data/lemmatizer/lemma_priors_v2.json.
+
+#### B1 whole word / best split: top 30 changed types
+
+| Form | Tokens | v2-side | after |
+|---|---:|---|---|
+| yassa | 5,696 | ya+ima | ya |
+| uppādakkhaṇe | 952 | uppādī+akkhaṇa | uppāda+khaṇa |
+| sudaṃ | 859 | su+ima | sudaṃ |
+| ārammaṇādhipati | 572 | ārammaṇa+ādhipati | ārammaṇa+adhipati |
+| tveva | 362 | iti+eva | tu+eva |
+| katamañca | 314 | kata+ahaṃ | katama+ca |
+| vāpi | 258 | ve+api | vā+api |
+| dasahāyatanehi | 215 | dasaha+yatana | dasa+āyatana |
+| tīhaṅgehi | 168 | tīha+ga | ti+aṅga |
+| rūpañca | 165 | rū+pañca | rūpa+ca |
+| sāyaṃ | 119 | ta+ima | sāyaṃ |
+| chaṭṭhāyatanapaccayā | 117 | chaṭṭha+yatana+paccaya | chaṭṭha+āyatana+paccaya |
+| dvīhāyatanehi | 113 | dvīha+yatana | dvi+āyatana |
+| chaṭṭhāyatanaṃ | 106 | chaṭṭha+yatana | chaṭṭha+āyatana |
+| kenaṭṭhena | 106 | ka+ṭha | ka+aṭṭha |
+| sahetukañca | 83 | sahetu+ka | sahetuka+ca |
+| bahiddhārammaṇo | 82 | bahiddha+ārammaṇa | bahiddhā+ārammaṇa |
+| paṭhamañca | 82 | paṭhati+ahaṃ | paṭhamaṃ+ca |
+| tadāhaṃ | 69 | tada+ahaṃ | tadā+ahaṃ |
+| metādiso | 65 | ahaṃ+etādisa | ahaṃ+tādisa |
+| vipākābyākataṃ | 65 | vipāka+byākata | vipāka+abyākata |
+| dvāyatanā | 64 | dvāya+tani | dvi+āyatana |
+| katihāyatanehi | 54 | katiha+yatana | kati+āyatana |
+| naahetukañca | 53 | na+ahetu+ka | na+ahetuka+ca |
+| bahiddhārammaṇā | 48 | bahiddha+ārammaṇa | bahiddhā+ārammaṇa |
+| asīti | 44 | atthi+iti | asīti |
+| bahiddhārammaṇaṃ | 41 | bahiddha+ārammaṇa | bahiddhā+ārammaṇa |
+| vipākābyākatā | 40 | vipāka+byākata | vipāka+abyākata |
+| ahañcamhi | 39 | na+hañci+atthi | ahaṃ+ca+atthi |
+| ahetukañca | 39 | ahetu+ka | ahetuka+ca |
+
+#### B2 no, va: top 30 changed types
+
+| Form | Tokens | v2-side | after |
+|---|---:|---|---|
+| no | 11,169 | ahaṃ | no |
+| va | 132 | vāti | va |
+| vasi | 51 | vāti | vasī |
+| vare | 31 | vāti | vara |
+| saṃyuttanikāyavare | 10 | saṃyuttanikāya+vāti | saṃyuttanikāya+vara |
+| jinasāsanavare | 4 | jinasāsana+vāti | jinasāsana+vara |
+| vasitattā | 3 | vāti+tatta | vasī+atta |
+| vante | 2 | vāti | vanta |
+| aṭṭhaṅgavarenupetaṃ | 2 | aṭṭhaṅga+vāti+anupeti | aṭṭhaṅga+vara+anupeti |
+| dānavare | 2 | dāna+vāti | dāna+vara |
+| dīghanikāyavare | 2 | dīghanikāya+vāti | dīghanikāya+vara |
+| girivare | 2 | giri+vāti | giri+vara |
+| sāsanavare | 2 | sāsana+vāti | sāsana+vara |
+| vantattā | 2 | vāti+atta | vanta+ttā |
+| vasiyo | 2 | vāti+ya | vasī+ya |
+| akataññūvare | 1 | akataññū+vāti | akataññū+vara |
+| antobyamhavare | 1 | anta+byamha+vāti | anta+byamha+vara |
+| antoñāṇavare | 1 | anta+ñāṇa+vāti | anta+ñāṇa+vara |
+| aṅguttaranikāyavare | 1 | aṅguttaranikāya+vāti | aṅguttaranikāya+vara |
+| byamhavare | 1 | byamha+vāti | byamha+vara |
+| guṇavare | 1 | guṇa+vāti | guṇa+vara |
+| kulavare | 1 | kula+vāti | kula+vara |
+| kūṭāgāravare | 1 | kūṭāgāra+vāti | kūṭāgāra+vara |
+| maggavare | 1 | magga+vāti | magga+vara |
+| nipātavare | 1 | nipāta+vāti | nipāta+vara |
+| nopagacchāmi | 1 | ahaṃ+agati+hati | na+agati+hati |
+| nopalabbhati | 1 | ahaṃ+alabbha+iti | na+alabbha+iti |
+| pāsāṇakacetiyavare | 1 | pāsāṇaka+cetiya+vāti | pāsāṇaka+cetiya+vara |
+| rathavare | 1 | ratha+vāti | ratha+vara |
+| rogāvāse | 1 | roga+vāti | roga+va |
+
+#### B3 overrides in components: top 30 changed types
+
+| Form | Tokens | v2-side | after |
+|---|---:|---|---|
+| nonatthiyā | 689 | ahaṃ+na+atthī | no+na+atthī |
+| noupādā | 372 | ahaṃ+upādā | no+upādā |
+| noavigate | 164 | ahaṃ+avigata | no+avigata |
+| noāsavo | 136 | ahaṃ+āsava | no+āsava |
+| nocitto | 120 | ahaṃ+citta | no+citta |
+| noatthiyā | 107 | ahaṃ+atthī | no+atthī |
+| nocittaṃ | 89 | ahaṃ+citta | no+citta |
+| nocittasamuṭṭhāno | 87 | ahaṃ+cittasamuṭṭhāna | no+cittasamuṭṭhāna |
+| nopi | 60 | ahaṃ+api | no+api |
+| satova | 53 | santa+eva | sata+eva |
+| noti | 18 | ahaṃ+iti | no+iti |
+| nocittañca | 15 | ahaṃ+citta+ca | no+citta+ca |
+| satoti | 8 | santa+iti | sata+iti |
+| notevettha | 4 | ahaṃ+iti+eva+ettha | no+iti+eva+ettha |
+| satiyāpi | 4 | santa+api | sati+api |
+| satokārissa | 3 | santa+kārī | sata+kārī |
+| subhantveva | 3 | subha+ti+eva | subha+iti+eva |
+| nomhi | 2 | ahaṃ+atthi | no+atthi |
+| nocamesiyā | 1 | ahaṃ+ca+ahaṃ+siyā | no+ca+ahaṃ+siyā |
+| nocedañca | 1 | ahaṃ+ca+ima+ca | no+ca+ima+ca |
+| nocidhāpagataṃ | 1 | ahaṃ+ca+idha+apagata | no+ca+idha+apagata |
+| satiyāyetaṃ | 1 | santa+eta | sati+eta |
+| satokāriñāṇaniddesa | 1 | santa+kārī+añāṇa+niddesa | sata+kārī+añāṇa+niddesa |
+| satokāriñāṇaniddeso | 1 | santa+kārī+añāṇa+niddesa | sata+kārī+añāṇa+niddesa |
+| satopi | 1 | santa+api | sata+api |
+| satoyevettha | 1 | santa+eva+ettha | sata+eva+ettha |
+| tidhammo | 1 | ti+dhamma | iti+dhamma |
+
+#### B4 non-free readings demoted in components: top 30 changed types
+
+| Form | Tokens | v2-side | after |
+|---|---:|---|---|
+| cepi | 473 | ca+api | ce+api |
+| parinibbantānaṃ | 410 | parinibbi+ta | parinibbi+tāna |
+| tañce | 209 | ta+ca | ta+ce |
+| nonatthipaccayā | 51 | nu+ī+atthi+paccaya | nu+ina+atthi+paccaya |
+| anāsañcepi | 48 | anāsā+ca+api | anāsā+ce+api |
+| cedaṃ | 42 | ca+ima | ce+ima |
+| evañce | 29 | evaṃ+ca | evaṃ+ce |
+| yañce | 29 | ya+ca | ya+ce |
+| evarūpañce | 28 | evarūpa+ca | evarūpa+ce |
+| yāvatatiyañce | 26 | yāva+tatiyaṃ+ca | yāva+tatiyaṃ+ce |
+| nānāsañcepi | 24 | na+anāsā+ca+api | na+anāsā+ce+api |
+| āsañcepi | 24 | ima+ca+api | ima+ce+api |
+| chāyāva | 20 | cha+iva | chāyā+iva |
+| padaṭṭhāno | 20 | padī+aṭṭha+ī | padī+aṭṭha+ina |
+| cepāhaṃ | 15 | ca+api+ahaṃ | ce+api+ahaṃ |
+| sukhañce | 15 | sukha+ca | sukha+ce |
+| tasmiñce | 15 | ta+ca | ta+ce |
+| bahuñcepi | 14 | bahu+ca+api | bahu+ce+api |
+| dakkhiṇañcepi | 14 | dakkhiṇa+ca+api | dakkhiṇa+ce+api |
+| imañce | 14 | ima+ca | ima+ce |
+| nahīnaṃ | 14 | na+hi | na+hīna |
+| ottappitabbena | 14 | ottappi+ta+va | ottappi+ta+vena |
+| vūpasantañce | 14 | vūpasanta+ca | vūpasanta+ce |
+| uttarañcepi | 13 | uttara+ca+api | uttara+ce+api |
+| varañce | 13 | varaṃ+ca | varaṃ+ce |
+| adukkhamasukhañce | 12 | adukkhamasukha+ca | adukkhamasukha+ce |
+| dukkhañce | 12 | dukkha+ca | dukkha+ce |
+| mañcepi | 12 | ahaṃ+ca+api | ahaṃ+ce+api |
+| tathāgatenā | 12 | tathāgata+ī | tathāgata+ina |
+| ahañce | 11 | ahaṃ+ca | ahaṃ+ce |
+
+#### B5 copula atthi: top 30 changed types
+
+| Form | Tokens | v2-side | after |
+|---|---:|---|---|
+| brāhmaṇosmī | 11 | brāhmaṇa+attā | brāhmaṇa+atthi |
+| parisuddhasīlomhī | 9 | parisuddhasīla+attā | parisuddhasīla+atthi |
+| parisuddhañāṇadassanomhī | 9 | parisuddhañāṇadassana+attā | parisuddhañāṇadassana+atthi |
+| sekhosmī | 6 | sekha+attā | sekha+atthi |
+| asekhosmī | 5 | asekha+attā | asekha+atthi |
+| parisuddhadhammadesanomhī | 5 | parisuddhadhammadesana+attā | parisuddhadhammadesana+atthi |
+| parisuddhaveyyākaraṇomhī | 5 | parisuddhaveyyākaraṇa+attā | parisuddhaveyyākaraṇa+atthi |
+| parisuddhājīvomhī | 5 | parisuddhājīva+attā | parisuddhājīva+atthi |
+| ananuyuttomhī | 4 | ananuyutta+attā | ananuyutta+atthi |
+| nibbānādhimuttohamasmī | 4 | nibbānādhimutta+ahaṃ+attā | nibbānādhimutta+ahaṃ+atthi |
+| anupādānohamasmī | 3 | anupādāna+ahaṃ+attā | anupādāna+ahaṃ+atthi |
+| appaññātomhī | 3 | appaññāta+attā | appaññāta+atthi |
+| diṭṭhasutaparisaṅkitomhī | 3 | diṭṭhasutaparisaṅkita+attā | diṭṭhasutaparisaṅkita+atthi |
+| upekkhakosmī | 2 | upekkhaka+attā | upekkhaka+atthi |
+| abhivāsitasattatimamhi | 1 | abhi+vāsita+asattati+eti+attā | abhi+vāsita+asattati+eti+atthi |
+| ajjhāpannosmī | 1 | ajjhāpanna+attā | ajjhāpanna+atthi |
+| appasmi | 1 | appa+attā | appa+atthi |
+| appesakkhohamasmī | 1 | appesakkha+ahaṃ+attā | appesakkha+ahaṃ+atthi |
+| aññathādhammohamasmī | 1 | aññathādhamma+ahaṃ+attā | aññathādhamma+ahaṃ+atthi |
+| cāgabahulomhī | 1 | cāgabahula+attā | cāgabahula+atthi |
+| dubbalacīvaromhī | 1 | dubbalacīvara+attā | dubbalacīvara+atthi |
+| dubbalohamasmi | 1 | dubbala+ahaṃ+attā | dubbala+ahaṃ+atthi |
+| dukkhitosmī | 1 | dukkhita+attā | dukkhita+atthi |
+| gilānomhī | 1 | gilāna+attā | gilāna+atthi |
+| laddhapakkhomhī | 1 | laddha+pakkha+attā | laddha+pakkha+atthi |
+| māgatosmi | 1 | maga+attā | maga+atthi |
+| oruddhapaṭiruddhosmi | 1 | oruddha+paṭi+ruddha+attā | oruddha+paṭi+ruddha+atthi |
+| paripuṇṇomhī | 1 | paripuṇṇa+attā | paripuṇṇa+atthi |
+| paṭilābhakosmi | 1 | paṭi+lābhako+attā | paṭi+lābhako+atthi |
+| saṃviruḷhamhi | 1 | siyā+viruḷha+attā | siyā+viruḷha+atthi |
+
+#### B6 metrical base (cā): top 30 changed types
+
+| Form | Tokens | v2-side | after |
+|---|---:|---|---|
+| ahū | 40 | ahu | hoti |
+| kareyyā | 29 | kareyya | karoti |
+| ativattā | 1 | ativatta | ativattati |
+| khādiyā | 1 | khādī | kha+ādiyati |
+| mayamhā | 1 | maya | ahaṃ+atthi |
+
+<!-- END V2.1 GENERATED -->
+
 <!-- BEGIN GENERATED by src/lemmatizer_v2_report.py; do not edit by hand -->
 
 ## Data tables

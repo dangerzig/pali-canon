@@ -407,3 +407,98 @@ class TestEditorialExclusion:
         d = {"id": "x", "pali": "pe",
              "tokens": [{"word": "pe", "lemma": "peyyāla", "pos": "nt", "editorial": "peyyala"}]}
         assert Segment.from_dict(d).tokens[0].to_dict() == d["tokens"][0]
+
+
+# =============================================================================
+# v2.1 (code review fixes, FIX-LIST section B)
+# =============================================================================
+
+def _comp_lemmas(t):
+    return [c.get("lemma") for c in (t.components or [])]
+
+
+@requires_dpd
+@requires_priors
+class TestV21Splits:
+    def test_whole_word_beats_split(self, v2):
+        assert (v2.lookup_word("yassa").lemma, v2.lookup_word("yassa").sandhi) == ("ya", None)
+        assert v2.lookup_word("sudaṃ").lemma == "sudaṃ"
+        assert v2.lookup_word("asīti").lemma == "asīti"
+
+    def test_dpd_sandhi_headword_ranked_first_keeps_split(self, v2):
+        assert v2.lookup_word("kinti").sandhi == ["kiṃ", "iti"]
+        assert v2.lookup_word("tissa").sandhi is not None
+
+    def test_keep_split_list(self, v2):
+        from lemmatize_canon import KEEP_SPLIT
+        assert v2.lookup_word("kodha").sandhi == ["ko", "idha"]
+        assert all(len(reason) > 10 for reason in KEEP_SPLIT.values())
+
+    def test_best_split_reconstructs(self, v2):
+        assert _comp_lemmas(v2.lookup_word("tveva")) == ["tu", "eva"]
+        assert _comp_lemmas(v2.lookup_word("vāpi")) == ["vā", "api"]
+
+    def test_best_split_by_prior(self, v2):
+        assert _comp_lemmas(v2.lookup_word("katamañca")) == ["katama", "ca"]
+
+    def test_v2_rules_reproduce_v2_split(self):
+        from lemmatize_canon import V2_RULES
+        with Lemmatizer(rules=V2_RULES) as lem:
+            assert lem.lookup_word("yassa").sandhi == ["yo", "assa"]
+
+
+@requires_dpd
+@requires_priors
+class TestV21FunctionWordsAndComponents:
+    def test_no_is_particle(self, v2):
+        t = v2.lookup_word("no")
+        assert (t.lemma, t.pos) == ("no", "ind") and "ahaṃ" in t.lemma_alternatives
+
+    def test_va(self, v2):
+        t = v2.lookup_word("va")
+        assert t.lemma == "va" and t.lemma_alternatives == ["eva", "iva", "vā"]
+
+    def test_te_unchanged(self, v2):
+        t = v2.lookup_word("te")
+        assert t.lemma == "ta" and "tvaṃ" in t.lemma_alternatives
+
+    def test_overrides_in_components(self, v2):
+        assert _comp_lemmas(v2.lookup_word("satova")) == ["sata", "eva"]
+        assert "iti" in _comp_lemmas(v2.lookup_word("subhantveva"))
+
+    def test_component_non_free_demoted(self, v2):
+        assert _comp_lemmas(v2.lookup_word("cepi")) == ["ce", "api"]
+        assert _comp_lemmas(v2.lookup_word("lokahito"))[-1] == "hita"
+        assert _comp_lemmas(v2.lookup_word("yānasukhaṃ"))[0] == "yāna"
+
+    def test_copula(self, v2):
+        t = v2.lookup_word("parisuddhasīlomhī")
+        assert t.components[-1]["lemma"] == "atthi" and t.components[-1]["pos"] == "pr"
+
+    def test_metrical_cā(self, v2):
+        assert (v2.lookup_word("cā").lemma, v2.lookup_word("cā").pos) == ("ca", "ind")
+
+    def test_custom_asa_split(self, v2):
+        assert _comp_lemmas(v2.lookup_word("gandhāsā")) == ["gandha", "āsā"]
+
+
+class TestV21Exports:
+    def test_strip_editorial_text(self):
+        from pali.vocab import strip_editorial_text
+        assert "pe" not in strip_editorial_text("puthusippāyatanāni …pe… diṭṭheva").split()
+        assert strip_editorial_text("pemaṃ peyyāla") == "pemaṃ peyyāla"
+
+    def test_raw_export_lemmas_and_editorial(self, tmp_path):
+        import csv, json
+        d = tmp_path / "lemmatized" / "dn"
+        d.mkdir(parents=True)
+        seg = {"id": "dn99:1", "pali": "Dhammo …pe… hoti",
+               "tokens": [{"word": "dhammo", "lemma": "dhamma"},
+                          {"word": "pe", "lemma": "peyyāla", "editorial": "peyyala"},
+                          {"word": "hoti", "lemma": "hoti"}]}
+        (d / "dn99.json").write_text(json.dumps({"id": "dn99", "segments": [seg]}), encoding="utf-8")
+        (d / "_index.json").write_text(json.dumps({"suttas": [{"id": "dn99"}]}), encoding="utf-8")
+        from pali.vocab import Vocabulary
+        v = Vocabulary(tmp_path)
+        assert v._sutta_export_text("dn99", True) == "dhamma hoti"
+        assert "pe" not in v._sutta_export_text("dn99", False).split()
