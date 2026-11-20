@@ -959,6 +959,15 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestNextUnitTitle:
+    def test_next_title_at_unit_end_is_heading(self):
+        toks = {"pts": T("pajānātīti Eso attā", "pts"), "sc": T("pajānātīti")}
+        res = cc.collate_tokens(toks, next_title=T("Soattāsutta").keys)
+        assert all(e.get("heading") for e in res["apparatus"])
+        res2 = cc.collate_tokens(toks, next_title=T("Kammasutta").keys)
+        assert not all(e.get("heading") for e in res2["apparatus"])
+
+
 class TestLongBoundarySlip:
     def test_long_run_in_witness_previous_unit_is_a_slip(self):
         b = "nāhaṃ bhikkhave sañcetanikānaṃ kammānaṃ katānaṃ upacitānaṃ appaṭisaṃveditvā byantībhāvaṃ vadāmi sa kho so"

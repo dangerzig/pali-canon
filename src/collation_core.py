@@ -1691,7 +1691,8 @@ def _page_at(page_breaks, idx):
 
 def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
                    page_prefix: str = "", neighbours: Optional[dict] = None,
-                   hub: Optional[str] = None, sc_heading=None, dense_abbreviation: bool = False) -> dict:
+                   hub: Optional[str] = None, sc_heading=None, dense_abbreviation: bool = False,
+                   next_title=None) -> dict:
     """Collate the token streams of the available witnesses.
 
     toks: witness -> Tokens (only witnesses that exist for this text).
@@ -1827,6 +1828,10 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         elif _title_words_apply(e, sc_heading) and _is_heading(e):
             e["heading"] = True
             e["heading_by"] = "title_words"
+    if next_title:
+        for e in _next_title_run(apparatus, n, next_title):
+            e["heading"] = True
+            e["heading_by"] = "markup"
     apparatus = _merge_omission_runs(apparatus, base)
     duplicate_readings = sum(_merge_duplicate_readings(e, len(witnesses)) for e in apparatus)
     for e in apparatus + slips:
@@ -2230,6 +2235,37 @@ def _markup_heading(e, sc_heading) -> bool:
             return True
         _recategorize(e)
     return False
+
+
+NEXT_TITLE_SIM = 0.8
+
+
+def _next_title_run(app, n, next_title) -> list:
+    """The base prints the next unit's title at the end of this one (SN 22.151
+    Ee 'Eso attā' = M's next title 'Soattāsutta'): the entries running to the
+    unit's end, at most four base words that M lacks, whose words are similar
+    (>= 0.8) to M's next title without its 'sutta' / 'vagga' ending. Returns
+    those entries (or [])."""
+    t = ortho_key(re.sub(r"(?:suttaṃ|suttanto|sutta|vaggo|vagga)$", "", "".join(next_title)))
+    if not t:
+        return []
+    run, pos, words = [], n, []
+    for e in reversed(app):
+        if e["pts"][1] != pos:
+            break
+        base_r = next(r for r in e["readings"] if r.get("base"))
+        if not e.get("heading") and any(r.get("_keys") for r in e["readings"]
+                                        if "sc" in r["wits"] and not r.get("base")):
+            break
+        words = list(base_r.get("_keys") or ()) + words
+        if len(words) > TITLE_MAX_WORDS:
+            break
+        run.append(e)
+        pos = e["pts"][0]
+        b = ortho_key("".join(words))
+        if b and (b == t or similarity(b, t) >= NEXT_TITLE_SIM):
+            return run
+    return []
 
 
 TITLE_MAX_WORDS = 4
