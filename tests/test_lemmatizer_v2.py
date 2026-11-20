@@ -1,0 +1,409 @@
+"""Tests for lemmatizer v2 (choosing among DPD readings).
+
+Covers:
+- Rule 1: DPD form headwords resolve to the lemma they are a form of
+  (bhikkhave -> bhikkhu, bhagavato -> bhagavant, arahaṃ -> arahant).
+- Rule 2: readings that cannot be free-standing words ("in comps"; letter,
+  prefix, root, ...) are demoted for free-standing tokens but not for
+  compound/sandhi components.
+- Rule 3: EM estimation of lemma priors (anchoring, determinism, order
+  independence, tie-breaking by DPD order) and the committed prior table.
+- The override list (every entry is a real DPD headword, with a reason).
+- lemma_alternatives on tokens and through the Token model.
+- Lemmatizer(rules=frozenset()) still reproduces v1.
+"""
+
+from types import SimpleNamespace
+
+import pytest
+
+from lemmatize_canon import (
+    Lemmatizer, Reading, DPD_DB, PRIORS_FILE, READING_OVERRIDES, V2_RULES,
+    PRIOR_MARGIN, estimate_lemma_priors, is_non_free, load_lemma_priors,
+    parse_form_target, prior_key, priors_checksum,
+)
+from pali.models import Segment, Token
+
+requires_dpd = pytest.mark.skipif(not DPD_DB.exists(), reason="DPD database not present")
+requires_priors = pytest.mark.skipif(not PRIORS_FILE.exists(), reason="prior table not built")
+
+
+@pytest.fixture(scope="module")
+def v2():
+    lem = Lemmatizer()
+    yield lem
+    lem.close()
+
+
+@pytest.fixture(scope="module")
+def v1():
+    lem = Lemmatizer(rules=frozenset())
+    yield lem
+    lem.close()
+
+
+# =============================================================================
+# Rule 1 parsing (pure)
+# =============================================================================
+
+class TestParseFormTarget:
+    def test_case_form(self):
+        assert parse_form_target("masc, voc pl of bhikkhu", "!bhikkh", "u masc")[0] == "bhikkhu"
+
+    def test_first_of_wins_over_irreg_form_of(self):
+        got = parse_form_target("aor 1st sg of anucaṅkami, irreg form of anucaṅkamiṃ",
+                                "!anucaṅkam", "i aor issaṃ")
+        assert got[0] == "anucaṅkami"
+
+    def test_trailing_comma_stripped(self):
+        assert parse_form_target("masc, nom sg of arahant, irreg", "!*", "arahant masc") == ["arahant"]
+
+    def test_negated_form_names_the_a_compound(self):
+        got = parse_form_target("prp, masc & nt nom sg of na jānanta", "!ajān", "anta prp")
+        assert got[0] == "ajānanta"
+        assert "aṭṭhāna" in parse_form_target("nt, abl sg of na ṭhāna", "!aṭṭhān", "a nt")
+        assert parse_form_target("opt 1st pl of na assa", "!an", "assa opt")[0] == "anassa"
+
+    def test_in_comps_from(self):
+        assert parse_form_target("masc, in comps, mano group, from ayas", "!ay", "as masc")[0] == "ayas"
+
+    def test_pattern_fallback_when_grammar_names_nothing(self):
+        assert parse_form_target("card, x pl", "!*", "dvi card") == ["dvi"]
+        assert parse_form_target("pr", "!vedh", "ati pr") == ["vedhati"]
+        assert parse_form_target("card, instr, from pañca", "!pañc", "a1 card")[-1] == "pañca"
+
+    def test_pattern_is_second_candidate(self):
+        # imperatives cite the non-headword 3sg imperative; the stem + pattern
+        # spelling (gacchati) is the fallback
+        assert parse_form_target("imp 2nd sg of gacchatu", "!gacch", "ati pr") == ["gacchatu", "gacchati"]
+
+    def test_not_a_form(self):
+        assert parse_form_target("adj, from taṇhā", "taṇh", "a adj") == ["taṇhā"]
+        assert parse_form_target("ind", "-", "") == []
+
+
+class TestIsNonFree:
+    def test_in_comps(self):
+        assert is_non_free("adj", "adj, in comps, from paññā")
+        assert is_non_free("ind", "ind, in comps, abbrev of iti")
+
+    def test_non_word_pos(self):
+        for pos in ("letter", "prefix", "suffix", "root", "cs", "ve"):
+            assert is_non_free(pos, "")
+
+    def test_free_words(self):
+        assert not is_non_free("fem", "fem, abstr, from pajānāti")
+        assert not is_non_free("ind", "ind")
+        assert not is_non_free("adj", "adj, comp")
+
+
+# =============================================================================
+# Rule 3 estimation (pure)
+# =============================================================================
+
+class TestEstimateLemmaPriors:
+    OBS = {
+        ("a|x",): 10,               # anchors a
+        ("b|x",): 2,                # anchors b
+        ("a|x", "b|x"): 6,          # ambiguous between a and b
+        ("b|x", "c|x"): 4,          # c never seen alone
+    }
+
+    def test_anchored_lemma_wins_ambiguous_mass(self):
+        p, _ = estimate_lemma_priors(self.OBS)
+        assert p["a|x"] > p["b|x"]
+        assert p["b|x"] > p["c|x"]
+        assert abs(sum(p.values()) - sum(self.OBS.values())) < 0.01
+
+    def test_deterministic_and_order_independent(self):
+        p1, r1 = estimate_lemma_priors(self.OBS)
+        shuffled = {tuple(reversed(k)): v for k, v in reversed(list(self.OBS.items()))}
+        p2, r2 = estimate_lemma_priors(shuffled)
+        assert p1 == p2 and r1 == r2
+        assert priors_checksum(p1) == priors_checksum(p2)
+
+    def test_duplicate_sets_merge(self):
+        p1, _ = estimate_lemma_priors({("a|x", "b|x"): 4, ("a|x",): 1})
+        p2, _ = estimate_lemma_priors({("b|x", "a|x"): 2, ("a|x", "b|x"): 2, ("a|x",): 1})
+        assert p1 == p2
+
+    def test_converges(self):
+        _, rounds = estimate_lemma_priors(self.OBS)
+        assert rounds < 20000
+
+    def test_symmetric_set_stays_tied(self):
+        p, _ = estimate_lemma_priors({("a|x", "b|x"): 8})
+        assert p["a|x"] == p["b|x"]
+
+
+def _chooser(priors, rules=V2_RULES):
+    return SimpleNamespace(rules=rules, priors=priors)
+
+
+class TestChooseReading:
+    R = [Reading("araha", "adj", None, 0), Reading("arahant", "masc", None, 2),
+         Reading("va", "letter", None, 1, demoted=True)]
+
+    def test_prior_key(self):
+        assert prior_key("dhamma", "masc") == prior_key("dhamma", "adj") == "dhamma"
+        assert prior_key("atthi", "pr") == "atthi|v" != prior_key("atthi", "masc")
+
+    def test_prior_argmax(self):
+        best, pool, rule = Lemmatizer._choose_reading(_chooser({"arahant": 50, "araha": 5}), self.R)
+        assert best.lemma == "arahant" and rule == "priors"
+        assert all(not r.demoted for r in pool)
+
+    def test_margin_keeps_dpd_order_on_near_ties(self):
+        near = PRIOR_MARGIN * 5 - 0.1
+        best, _, rule = Lemmatizer._choose_reading(_chooser({"arahant": near, "araha": 5}), self.R)
+        assert best.lemma == "araha" and rule == "priors_kept"
+
+    def test_citation_weight(self):
+        rs = [Reading("sayanta", "prp", None, 0), Reading("sayaṃ", "ind", None, 1, citation=True)]
+        # 100 x 3 = 300 >= 2 x 120
+        best, _, _ = Lemmatizer._choose_reading(_chooser({"sayanta": 120, "sayaṃ": 100}), rs)
+        assert best.lemma == "sayaṃ"
+
+    def test_present_verb_citation_stands(self):
+        rs = [Reading("bhavati", "pr", None, 0, citation=True), Reading("bhavant", "masc", None, 2)]
+        best, _, rule = Lemmatizer._choose_reading(_chooser({"bhavati|v": 10, "bhavant": 10000}), rs)
+        assert best.lemma == "bhavati" and rule == "priors_kept"
+
+    def test_tie_goes_to_dpd_order(self):
+        best, _, _ = Lemmatizer._choose_reading(_chooser({"arahant": 5, "araha": 5}), self.R)
+        assert best.lemma == "araha"
+        best, _, _ = Lemmatizer._choose_reading(_chooser({}), self.R)
+        assert best.lemma == "araha"
+
+    def test_unseen_readings_tie_at_zero(self):
+        best, _, _ = Lemmatizer._choose_reading(_chooser({"other": 9}), self.R)
+        assert best.lemma == "araha"
+
+    def test_same_lemma_two_pos_pool_their_mass(self):
+        rs = [Reading("kappa", "adj", None, 0), Reading("kappeti", "pr", None, 1),
+              Reading("kappa", "masc", None, 2)]
+        best, _, _ = Lemmatizer._choose_reading(_chooser({"kappa": 1000, "kappeti|v": 600}), rs)
+        assert (best.lemma, best.pos) == ("kappa", "adj")
+
+    def test_demoted_used_only_when_nothing_else(self):
+        only = [Reading("va", "letter", None, 0, demoted=True)]
+        best, pool, _ = Lemmatizer._choose_reading(_chooser({}), only)
+        assert best.lemma == "va" and pool == only
+
+    def test_demoted_never_beats_free_reading_even_with_mass(self):
+        best, _, _ = Lemmatizer._choose_reading(_chooser({"va": 1e6}), self.R)
+        assert best.lemma != "va"
+
+    def test_without_priors_rule_uses_dpd_order(self):
+        best, _, rule = Lemmatizer._choose_reading(
+            _chooser({"arahant": 50}, rules=frozenset({"forms", "free"})), self.R)
+        assert best.lemma == "araha" and rule == "dpd_order"
+
+
+# =============================================================================
+# DPD-backed behaviour
+# =============================================================================
+
+@requires_dpd
+@requires_priors
+class TestFormHeadwords:
+    def test_bhikkhave(self, v2):
+        t = v2.lookup_word("bhikkhave")
+        assert (t.lemma, t.pos) == ("bhikkhu", "masc")
+
+    def test_bhagavato(self, v2):
+        t = v2.lookup_word("bhagavato")
+        assert t.lemma == "bhagavant"
+
+    def test_arahaṃ(self, v2):
+        assert v2.lookup_word("arahaṃ").lemma == "arahant"
+
+    def test_negated_form(self, v2):
+        hid = v2.conn.execute("select id from dpd_headwords where lemma_1='ajānaṃ'").fetchone()[0]
+        assert [r["lemma_1"] for r in v2._resolve_form(hid)] == ["ajānanta"]
+
+    def test_imperative_falls_back_to_present(self, v2):
+        hid = v2.conn.execute("select id from dpd_headwords where lemma_1='gaccha 1'").fetchone()[0]
+        assert {r["pos"] for r in v2._resolve_form(hid)} == {"pr"}
+
+    def test_v1_unchanged(self, v1):
+        assert v1.lookup_word("bhikkhave").lemma == "bhikkhave"
+        assert v1.lookup_word("vā").pos == "letter"
+        assert v1.lookup_word("ti").lemma == "ti"
+        assert v1.lookup_word("bhikkhave").lemma_alternatives is None
+
+
+@requires_dpd
+@requires_priors
+class TestFreeStanding:
+    def test_paññā_not_in_comps_adj(self, v2):
+        assert (v2.lookup_word("paññā").lemma, v2.lookup_word("paññā").pos) == ("paññā", "fem")
+
+    def test_saññā(self, v2):
+        assert v2.lookup_word("saññā").lemma == "saññā"
+
+    def test_vā_not_letter(self, v2):
+        t = v2.lookup_word("vā")
+        assert (t.lemma, t.pos) == ("vā", "ind")
+
+    def test_components_keep_in_comps_readings(self, v2):
+        # a comps-only reading is not demoted inside a compound/sandhi split
+        readings = v2._readings(v2_ids(v2, "paññā"), free_standing=False)
+        assert not any(r.demoted for r in readings)
+        assert "pañña|adj" in {r.key for r in readings}
+        readings = v2._readings(v2_ids(v2, "paññā"), free_standing=True)
+        assert {r.key for r in readings if r.demoted} == {"pañña|adj"}
+
+    def test_citation_preferences(self, v2):
+        assert (v2.lookup_word("sayaṃ").lemma, v2.lookup_word("sayaṃ").pos) == ("sayaṃ", "ind")
+        assert v2.lookup_word("taṇhā").lemma == "taṇhā"
+        assert v2.lookup_word("dhammā").lemma == "dhamma"
+        assert v2.lookup_word("dhammā").pos == "masc"
+        assert v2.lookup_word("khandhā").lemma == "khandha"      # plural headword
+        assert v2.lookup_word("bhavati").lemma == "bhavati"      # pr citation
+        assert v2.lookup_word("bhikkhū").lemma == "bhikkhu"      # not aor bhikkhi
+
+    def test_quotative_logic_untouched(self, v2):
+        # Bug A / Bug B / -nti behaviour still holds under v2
+        assert v2.lookup_word("jānāti").lemma == "jānāti"
+        assert v2.lookup_word("santi").sandhi is None
+        assert v2.lookup_word("evanti").sandhi == ["evaṃ", "iti"]
+
+
+def v2_ids(lem, word):
+    import json
+    row = lem._lookup_dpd(word)
+    return json.loads(row["headwords"])
+
+
+@requires_dpd
+class TestOverrides:
+    def test_every_override_is_a_dpd_headword_with_reason(self, v2):
+        for word, (lemma, pos, reason) in READING_OVERRIDES.items():
+            rows = [v2._headword_row(i) for i in v2._headwords_for_lemma(lemma)]
+            assert any(r["pos"] == pos for r in rows), (word, lemma, pos)
+            assert len(reason) > 20
+
+    def test_free_ti_is_iti(self, v2):
+        t = v2.lookup_word("ti")
+        assert (t.lemma, t.pos) == ("iti", "ind")
+        assert v2.decisions["ti"] == "override"
+
+    def test_pe_is_peyyala(self, v2):
+        assert v2.lookup_word("pe").lemma == "peyyāla"
+
+    def test_pe_is_flagged_editorial(self, v2):
+        t = v2.lookup_word("pe")
+        assert t.editorial == "peyyala" and t.to_dict()["editorial"] == "peyyala"
+        assert v2.lookup_word("dhammo").editorial is None
+
+    def test_particle_split_ti_is_iti(self, v2):
+        from lemmatize_canon import SANDHI_PARTICLES
+        assert SANDHI_PARTICLES["ti"]["lemma"] == "iti"
+        assert SANDHI_PARTICLES["tī"]["lemma"] == "iti"
+
+    def test_sato_is_sata_with_santa_alternative(self, v2):
+        t = v2.lookup_word("sato")
+        assert (t.lemma, t.pos) == ("sata", "pp")
+        assert "santa" in (t.lemma_alternatives or [])
+
+    def test_chandas_merged_into_chanda(self, v2):
+        for w in ("chando", "chandaṃ"):
+            assert v2.lookup_word(w).lemma == "chanda"
+        ids = v2_ids(v2, "chando")
+        assert "chandas" not in {r.lemma for r in v2._readings(ids, True, "chando")}
+
+    def test_ti_override_has_no_spurious_alternatives(self, v2):
+        assert v2.lookup_word("ti").lemma_alternatives is None
+
+    def test_sati_family_and_ve(self, v2):
+        for w in ("sati", "satiṃ", "satiyā"):
+            assert v2.lookup_word(w).lemma == "sati"
+        assert v2.lookup_word("ve").lemma == "ve"
+
+    def test_overrides_rule_can_be_switched_off(self):
+        with Lemmatizer(rules=frozenset({"forms", "free"})) as lem:
+            assert lem.lookup_word("ti").lemma == "ti"
+
+
+@requires_dpd
+@requires_priors
+class TestAlternatives:
+    def test_ambiguous_token_lists_alternatives(self, v2):
+        t = v2.lookup_word("arahaṃ")
+        assert t.lemma_alternatives and "araha" in t.lemma_alternatives
+        assert "lemma_alternatives" in t.to_dict()
+
+    def test_unambiguous_token_has_none(self, v2):
+        t = v2.lookup_word("bhikkhave")
+        assert t.lemma_alternatives is None
+        assert "lemma_alternatives" not in t.to_dict()
+
+
+class TestTokenModel:
+    def test_roundtrip(self):
+        d = {"id": "x:1", "pali": "arahaṃ",
+             "tokens": [{"word": "arahaṃ", "lemma": "arahant", "pos": "masc",
+                         "lemma_alternatives": ["araha"]}]}
+        seg = Segment.from_dict(d)
+        assert seg.tokens[0].lemma_alternatives == ["araha"]
+        assert seg.tokens[0].to_dict() == d["tokens"][0]
+
+    def test_absent_field(self):
+        t = Token(word="ca", lemma="ca", pos="ind")
+        assert "lemma_alternatives" not in t.to_dict()
+
+
+@requires_priors
+class TestCommittedPriorTable:
+    def test_checksum_verifies(self):
+        priors = load_lemma_priors()
+        assert priors and priors_checksum(priors)
+
+    def test_bad_checksum_rejected(self, tmp_path):
+        import json
+        data = json.loads(PRIORS_FILE.read_text(encoding="utf-8"))
+        data["priors"][next(iter(data["priors"]))] += 1
+        bad = tmp_path / "p.json"
+        bad.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        with pytest.raises(ValueError):
+            load_lemma_priors(bad)
+
+    def test_key_format(self):
+        priors = load_lemma_priors()
+        assert "arahant" in priors and "atthi|v" in priors
+
+    def test_table_matches_corpus_run_metadata(self):
+        import json
+        data = json.loads(PRIORS_FILE.read_text(encoding="utf-8"))
+        assert data["em_rounds"] < 20000          # converged, not capped
+        assert data["corpus_tokens"] > 2_800_000
+
+
+class TestEditorialExclusion:
+    def _data_dir(self, tmp_path):
+        import json
+        d = tmp_path / "lemmatized" / "dn"
+        d.mkdir(parents=True)
+        seg = {"id": "dn99:1", "pali": "x",
+               "tokens": [{"word": "dhammo", "lemma": "dhamma", "pos": "masc"},
+                          {"word": "pe", "lemma": "peyyāla", "pos": "nt", "editorial": "peyyala"}]}
+        (d / "dn99.json").write_text(json.dumps({"id": "dn99", "segments": [seg]}), encoding="utf-8")
+        return tmp_path
+
+    def test_counts_skip_editorial_by_default(self, tmp_path):
+        from pali.vocab import Vocabulary
+        v = Vocabulary(self._data_dir(tmp_path))
+        stats = v.get_vocabulary(nikaya="dn")
+        assert "peyyāla" not in stats.lemma_counts and stats.total_tokens == 1
+
+    def test_counts_can_include_editorial(self, tmp_path):
+        from pali.vocab import Vocabulary
+        v = Vocabulary(self._data_dir(tmp_path), include_editorial=True)
+        stats = v.get_vocabulary(nikaya="dn")
+        assert stats.lemma_counts.get("peyyāla") == 1 and stats.total_tokens == 2
+
+    def test_token_model_roundtrip(self):
+        d = {"id": "x", "pali": "pe",
+             "tokens": [{"word": "pe", "lemma": "peyyāla", "pos": "nt", "editorial": "peyyala"}]}
+        assert Segment.from_dict(d).tokens[0].to_dict() == d["tokens"][0]
