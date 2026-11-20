@@ -24,6 +24,7 @@ def T(text, w="sc"):
 def _no_dpd_lexicon(monkeypatch):
     """Logic tests use the ending list, not the DPD lexicon, unless they ask."""
     monkeypatch.setattr(cc, "HEADWORDS", None)
+    monkeypatch.setattr(cc, "SPLITS", None)
 
 
 def collate(**texts):
@@ -709,13 +710,30 @@ class TestMorphologyStrict:
             assert "particle" in f
 
 
+class TestSameLettersNeverParticle:
+    @pytest.mark.parametrize("b,r", [
+        (("saṃkhārā", "ti"), ("saṅkhārāti",)),
+        (("sabbam", "atthīti"), ("sabbamatthiti",)),
+        (("paraṃ", "maraṇā", "ti"), ("parammaraṇāti",)),
+        (("saṃkhatan", "ti"), ("saṅkhatanti",)),
+        (("paṇam", "atimāpeti"), ("pāṇamatimāpeti",)),
+        (("saccikaṭṭhaparamaṭṭhenāti",), ("saccikaṭṭhaparamatthenā", "ti")),
+    ])
+    def test_joined_letters_equal_is_not_addition_or_omission(self, b, r):
+        assert cc.ortho_key("".join(b)) == cc.ortho_key("".join(r))
+        assert cc.classify_reading(b, r)[0] not in ("addition", "omission")
+
+    def test_verb_endings_are_not_particles(self):
+        assert cc.classify_reading(("deseti",), ("desesi",))[0] not in ("addition", "omission")
+
+
 class TestMorphology7b:
     @pytest.mark.parametrize("b,r,cat", [
         (("udāyi",), ("udāyī",), "orthographic"),                 # final vowel length
         (("paṇḍakasaññī",), ("paṇḍakasaññi",), "orthographic"),
         (("saddhammaṃ",), ("saddhammanti",), "addition"),         # fused ti, ṃ -> n
         (("buddhānasāsananti",), ("buddhānasāsanaṃ",), "omission"),
-        (("sakkosi",), ("sakkoti",), "addition"),                 # sakko'ti: ti with elision
+        (("sakkosi",), ("sakkoti",), "morphological"),            # no syllable elision (2.8): an ending
         (("taṃ",), ("taññeva",), "addition"),
         (("bhīto",), ("bhītova",), "addition"),
         (("ām", "ayya"), ("āma", "ayya"), "word_division"),       # elided vowel
@@ -737,6 +755,10 @@ class TestMorphology7b:
         assert cc.classify_reading(("paṭicca",), ("paṭicci",))[0] == "lexical"     # paṭicci: not a DPD form
         assert cc.classify_reading(("tathāgato",), ("tathāgatā",))[0] == "morphological"
         assert cc.classify_reading(("samāpajjissasi",), ("samāpajjasi",))[0] == "morphological"
+        monkeypatch.setattr(cc, "SPLITS", cn.dpd_splits)
+        assert cc.classify_reading(("mayaṃ",), ("mayampi",))[0] == "addition"        # DPD: mayaṃ + api
+        assert cc.classify_reading(("gacchanti",), ("gacchaṃ",))[0] != "omission"   # verb ending, not ti
+        assert cc.classify_reading(("deseti",), ("desesi",))[0] == "morphological"
 
 
 class TestDisplacedFormula:
