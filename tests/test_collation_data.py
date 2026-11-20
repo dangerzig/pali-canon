@@ -128,3 +128,22 @@ def test_pts_base_tokens_are_words(collations):
             if implausible(e["base"].split()):
                 bad += 1
     assert bad < 0.001 * entries, (bad, entries)
+
+
+def test_pts_text_not_lost_in_cleaning(collations):
+    """Regression (2.2.2): an over-broad cleaning rule deleted whole SN suttas.
+    Every concordance unit keeps at least 80% of the PTS tokens the concordance
+    counted for it (cleaning removes only apparatus, not text)."""
+    conc_dir = ROOT / "concordance"
+    if not conc_dir.exists():
+        pytest.skip("no concordance")
+    short = []
+    for coll in ("dn", "mn", "sn", "an"):
+        units = json.loads((conc_dir / f"{coll}.json").read_text())["units"]
+        for f in (COLL / coll).glob("*_collation.json"):
+            d = json.loads(f.read_text(encoding="utf-8"))
+            rec = units.get(d.get("unit"), {}).get("gretil") or {}
+            n = rec.get("tokens")
+            if n and n >= 50 and d["stats"]["base_tokens"] < 0.8 * n:
+                short.append((d["id"], d["stats"]["base_tokens"], n))
+    assert not short, short[:10]

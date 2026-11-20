@@ -395,6 +395,10 @@ class TestCollatorGlue:
             ("hetupaccayā? (ix) Siyā (ix, a) Avyākataṃ (g) kusalo", ["hetupaccayā", "siyā", "avyākataṃ", "kusalo"]),
             ("I.- SAṂGAHO Dhātuk_I.1 Rūpakkhandho", ["saṃgaho", "rūpakkhandho"]),
             ("sabbe te ab.-mūlena ekamūlā", ["sabbe", "te", "pe", "mūlena", "ekamūlā"]),
+            # Pāli words containing 'to', 'as' after a diacritic are not English
+            ("pāto ca Tāvatiṃsesu pātur ahosi || evam eva Jetavane antarahito devesu Tāvatiṃsesu",
+             ["pāto", "ca", "tāvatiṃsesu", "pātur", "ahosi", "evam", "eva", "jetavane", "antarahito",
+              "devesu", "tāvatiṃsesu"]),
             ("Subhan t' eva hoti so. Atha. na ca. ahan. Tena", ["subhan", "t", "eva", "hoti", "so", "atha", "na", "ca", "ahan", "tena"]),
         ]
         for raw, keys in cases:
