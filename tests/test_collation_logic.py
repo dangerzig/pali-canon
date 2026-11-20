@@ -643,6 +643,7 @@ class TestApadanaSplit:
 
     def test_jataka_title_is_heading(self):
         assert cc._is_title_reading(["jarūdapānajātakaṃ"])
+        assert cc._is_title_reading(["therikāpadānaṃ"])
 
 
 class TestJoinedWitnessWords:
