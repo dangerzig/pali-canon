@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.4.2"
+ALGORITHM_VERSION = "2.4.3"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1216,7 +1216,7 @@ def _peyyala_runs(app, base="pts"):
 _HEADING_WORD_RE = re.compile(
     r"(?:vaggo|vaggā|vaggaṃ|vaggassa|vagge|suttaṃ|suttāni|suttanto|sutta|uddānaṃ|uddānagāthā|"
     r"niṭṭhito|niṭṭhitā|niṭṭhitaṃ|samatto|samattā|samattaṃ|paṇṇāsako|paṇṇāsakaṃ|"
-    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo|"
+    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo|jātakaṃ|apadānaṃ|"
     # colophon ordinals: paṭhamaṃ .. dasamaṃ, ekādasamaṃ .., vīsatimaṃ, tiṃsatimaṃ
     r"paṭhamaṃ|dutiyaṃ|tatiyaṃ|catutthaṃ|pañcamaṃ|chaṭṭhaṃ|sattamaṃ|aṭṭhamaṃ|navamaṃ|"
     r"dasamaṃ|[a-zāīūṭḍṇṅñṃḷ]+dasamaṃ|vīsatimaṃ|tiṃsatimaṃ)$")

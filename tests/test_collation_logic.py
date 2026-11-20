@@ -610,6 +610,33 @@ class TestUnitAnchoring:
         assert all(h[a0] == w[b0] for a0, a1, b0, b1 in L)
 
 
+class TestCeChainedLabels:
+    def test_chained_speaker_labels_removed(self):
+        import collate_nikaya as cn
+        out = cn.clean_bjt_text("okkameyyā'ti. Sa.Paṭiññā: āmantā. Pa.Anu: nanu taṃ Anu.Ṭha: hañci")
+        assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
+
+
+class TestCeEnglishNotes:
+    def test_notes_and_filler_removed(self):
+        import collate_nikaya as cn
+        out = cn.clean_bjt_text("asaṅgahitaṃ. [Page 24 of BJT is Missing] kakakakakaka aaaaaa 116. Cakkhu "
+                                "vattabbe [Two and half pages missing 2.] iddhibalena dhammā[a. PTS Page 258] attheva")
+        assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
+
+
+class TestApadanaSplit:
+    def test_split_at_theri_heading(self):
+        import collate_nikaya as cn
+        text = "thera eka dve Apadānapāḷi Therīapadānapāḷi Sumedhāvaggo theri"
+        assert cn.split_apadana(text, "tha-ap").split()[-1] == "Apadānapāḷi"
+        assert cn.split_apadana(text, "thi-ap").startswith("Therīapadānapāḷi")
+        assert cn.split_apadana("x Therī apadāna pāḷi y", "thi-ap").endswith("y")
+
+    def test_jataka_title_is_heading(self):
+        assert cc._is_title_reading(["jarūdapānajātakaṃ"])
+
+
 class TestJoinedWitnessWords:
     def test_hub_merge_survives_composition(self):
         toks = {"pts": T("satta bojjhaṃgā ariyo kileso ceva kilesasampayutto ca anottappaṃ", "pts"),
