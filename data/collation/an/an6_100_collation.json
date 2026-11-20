@@ -1,6 +1,6 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.8.1",
+ "algorithm_version": "2.9.3",
  "sc_segments_realigned": false,
  "id": "an6_100",
  "collection": "an",
@@ -23,7 +23,7 @@
   "pts": 9,
   "sc": 16,
   "vri": 16,
-  "bjt": 35,
+  "bjt": 36,
   "thai": 13
  },
  "pts_page_breaks": 1,
@@ -51,14 +51,14 @@
    "unanchored_base_tokens": 0
   },
   "bjt": {
-   "tokens": 35,
-   "identical_rate": 0.3333,
+   "tokens": 36,
+   "identical_rate": 0.4444,
    "pairs": 8,
-   "identical": 3,
+   "identical": 4,
    "merges": 0,
-   "low_similarity_pairs": 5,
+   "low_similarity_pairs": 4,
    "base_unpaired": 1,
-   "witness_unpaired": 27,
+   "witness_unpaired": 28,
    "unanchored_base_tokens": 0
   },
   "thai": {
@@ -77,9 +77,9 @@
  "suspect_witnesses": {},
  "stats": {
   "base_tokens": 9,
-  "units": 9,
-  "varying_units": 7,
-  "entries": 7,
+  "units": 8,
+  "varying_units": 5,
+  "entries": 4,
   "heading_entries": 0,
   "heading_entries_by": {},
   "heading_readings_flagged": 0,
@@ -90,34 +90,33 @@
    "lexical": 1,
    "omission": 0,
    "addition": 0,
-   "peyyala": 5
+   "peyyala": 2
   },
   "readings_by_witness": {
    "sc": {
-    "peyyala": 3,
-    "agrees_with_base": 3,
-    "morphological": 1
+    "agrees_with_base": 2,
+    "morphological": 1,
+    "peyyala": 1
    },
    "vri": {
-    "peyyala": 3,
-    "agrees_with_base": 3,
-    "morphological": 1
+    "agrees_with_base": 2,
+    "morphological": 1,
+    "peyyala": 1
    },
    "bjt": {
-    "agrees_with_base": 3,
     "lexical": 1,
-    "peyyala": 3
+    "agrees_with_base": 2,
+    "peyyala": 1
    },
    "thai": {
-    "peyyala": 1,
-    "agrees_with_base": 5,
+    "agrees_with_base": 3,
     "morphological": 1
    }
   },
   "singular_readings": {
    "bjt": {
     "lexical": 1,
-    "peyyala": 3
+    "peyyala": 1
    }
   },
   "tokens_by_witness": {
@@ -129,16 +128,79 @@
   "weak_pairings": {
    "bjt": 1
   },
-  "boundary_slips_suppressed": 0,
+  "base_gap_entries": 0,
+  "boundary_slips_suppressed": 1,
   "staggered_units_merged": 0,
+  "duplicate_readings_merged": 0,
   "peyyala_contiguous_readings": 0,
   "truncations_without_marker_reclassified": 0,
   "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
   "split_word_units_merged": 0,
   "line_units_merged": 1,
   "boundary_slip_readings_flagged": 0
  },
- "boundary_slips": [],
+ "boundary_slips": [
+  {
+   "pts": [
+    0,
+    0
+   ],
+   "base": "",
+   "category": null,
+   "categories": [],
+   "readings": [
+    {
+     "text": "",
+     "wits": [
+      "pts",
+      "bjt"
+     ],
+     "base": true
+    },
+    {
+     "text": "So vata bhikkhave bhikkhu",
+     "wits": [
+      "sc",
+      "vri",
+      "thai"
+     ],
+     "category": "peyyala",
+     "dpd": [
+      "form",
+      "form",
+      "form",
+      "form"
+     ],
+     "features": [
+      "addition",
+      "expansion"
+     ],
+     "boundary_slip": true
+    }
+   ],
+   "loc": {
+    "sc": [
+     0,
+     4
+    ],
+    "vri": [
+     0,
+     4
+    ],
+    "bjt": [
+     0,
+     0
+    ],
+    "thai": [
+     0,
+     4
+    ]
+   },
+   "page": "A iii 442",
+   "sc_seg": "an6.100:1.1"
+  }
+ ],
  "unit": "an6.100",
  "concordance_scores": {
   "pts": [
@@ -159,12 +221,9 @@
   ]
  },
  "apparatus": [
-{"pts":[0,0],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","bjt"],"base":true},{"text":"So vata bhikkhave bhikkhu","wits":["sc","vri","thai"],"category":"peyyala","dpd":["form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[0,4],"vri":[0,4],"bjt":[0,0],"thai":[0,4]},"page":"A iii 442","sc_seg":"an6.100:1.1","n":1},
-{"pts":[0,5],"base":"kañci dhammaṃ attato samanupassanto …pe…","category":"lexical","categories":["lexical"],"readings":[{"text":"kañci dhammaṃ attato samanupassanto …pe…","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form","form","form","form","form"]},{"text":"So vata bhikkhave bhikkhu","wits":["bjt"],"category":"lexical","features":["lexical","peyyala"],"sim":0.129,"weak_pairing":true,"singular":true,"dpd":["form","form","form","form"]}],"loc":{"sc":[4,9],"vri":[4,9],"bjt":[0,4],"thai":[4,9]},"page":"A iii 442","sc_seg":"an6.100:1.1","n":2},
-{"pts":[5,6],"base":"sabbadhammaṃ","category":"morphological","categories":["morphological"],"readings":[{"text":"sabbadhammaṃ","wits":["pts","bjt"],"base":true,"dpd":["form"]},{"text":"sabbadhamme","wits":["sc","vri","thai"],"category":"morphological","dpd":["form"]}],"loc":{"sc":[9,10],"vri":[9,10],"bjt":[4,5],"thai":[9,10]},"page":"A iii 442","sc_seg":"an6.100:1.2","n":3},
-{"pts":[8,8],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"anulomikāya khantiyā samannāgato bhavissatī ti ṭhānametaṃ vijjati Anulomikāya khantiyā samannāgato sammattaniyāmaṃ okkamissatīti ṭhānametaṃ vijjati Sammattaniyāmaṃ okkamamāno sotāpattiphalaṃ vā sakadāgāmiphalaṃ vā anāgāmiphalaṃ vā arahattaṃ vā sacchikarissatīti","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","variant","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[12,12],"vri":[12,12],"bjt":[7,32],"thai":[12,12]},"page":"A iii 442","sc_seg":"an6.100:1.2","n":4},
-{"pts":[8,9],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"ṭhānametaṃ","wits":["bjt"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"]}],"loc":{"sc":[12,13],"vri":[12,13],"bjt":[32,33],"thai":[12,13]},"page":"A iii 442","sc_seg":"an6.100:1.2","n":5},
-{"pts":[9,9],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","bjt","thai"],"base":true},{"text":"ṭhānametaṃ","wits":["sc","vri"],"category":"peyyala","dpd":["form"],"features":["addition","expansion"]}],"loc":{"sc":[13,14],"vri":[13,14],"bjt":[33,33],"thai":[13,13]},"page":"A iii 442","sc_seg":"an6.100:1.3","n":6},
-{"pts":[9,9],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","thai"],"base":true},{"text":"vijjati Pañcamaṃ","wits":["sc","vri"],"category":"peyyala","dpd":["form","form"],"features":["addition","expansion"]},{"text":"vijjatīti Sāvatthinidānaṃ","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form"],"features":["addition","expansion"]}],"loc":{"sc":[14,16],"vri":[14,16],"bjt":[33,35],"thai":[13,13]},"page":"A iii 442","sc_seg":"an6.100:1.3","n":7}
+{"pts":[0,5],"base":"kañci dhammaṃ attato samanupassanto …pe…","category":"lexical","categories":["lexical"],"readings":[{"text":"kañci dhammaṃ attato samanupassanto …pe…","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form","form","form","form","form"]},{"text":"So vata bhikkhave bhikkhu","wits":["bjt"],"category":"lexical","features":["lexical","peyyala"],"sim":0.129,"weak_pairing":true,"singular":true,"dpd":["form","form","form","form"]}],"loc":{"sc":[4,9],"vri":[4,9],"bjt":[0,4],"thai":[4,9]},"page":"A iii 442","sc_seg":"an6.100:1.1","n":1},
+{"pts":[5,6],"base":"sabbadhammaṃ","category":"morphological","categories":["morphological"],"readings":[{"text":"sabbadhammaṃ","wits":["pts","bjt"],"base":true,"dpd":["form"]},{"text":"sabbadhamme","wits":["sc","vri","thai"],"category":"morphological","dpd":["form"]}],"loc":{"sc":[9,10],"vri":[9,10],"bjt":[4,5],"thai":[9,10]},"page":"A iii 442","sc_seg":"an6.100:1.2","n":2},
+{"pts":[8,8],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"anulomikāya khantiyā samannāgato bhavissatī ti ṭhānametaṃ vijjati Anulomikāya khantiyā samannāgato sammattaniyāmaṃ okkamissatīti ṭhānametaṃ vijjati Sammattaniyāmaṃ okkamamāno sotāpattiphalaṃ vā sakadāgāmiphalaṃ vā anāgāmiphalaṃ vā arahattaṃ vā sacchikarissatīti ṭhānametaṃ vijjatīti Sāvatthi","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","variant","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[12,12],"vri":[12,12],"bjt":[7,35],"thai":[12,12]},"page":"A iii 442","sc_seg":"an6.100:1.2","n":3},
+{"pts":[9,9],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","bjt","thai"],"base":true},{"text":"ṭhānametaṃ vijjati Pañcamaṃ","wits":["sc","vri"],"category":"peyyala","dpd":["form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[13,16],"vri":[13,16],"bjt":[36,36],"thai":[13,13]},"page":"A iii 442","sc_seg":"an6.100:1.3","n":4}
  ]
 }

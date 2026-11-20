@@ -1,6 +1,6 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.8.1",
+ "algorithm_version": "2.9.3",
  "sc_segments_realigned": false,
  "id": "sn1_4",
  "collection": "sn",
@@ -22,7 +22,7 @@
  "word_counts": {
   "pts": 42,
   "sc": 39,
-  "vri": 39,
+  "vri": 40,
   "bjt": 41,
   "thai": 40
  },
@@ -40,14 +40,14 @@
    "unanchored_base_tokens": 0
   },
   "vri": {
-   "tokens": 39,
+   "tokens": 40,
    "identical_rate": 0.8333,
    "pairs": 36,
    "identical": 35,
    "merges": 2,
    "low_similarity_pairs": 0,
    "base_unpaired": 2,
-   "witness_unpaired": 1,
+   "witness_unpaired": 2,
    "unanchored_base_tokens": 0
   },
   "bjt": {
@@ -77,12 +77,12 @@
  "suspect_witnesses": {},
  "stats": {
   "base_tokens": 42,
-  "units": 41,
-  "varying_units": 6,
-  "entries": 6,
-  "heading_entries": 2,
+  "units": 42,
+  "varying_units": 7,
+  "entries": 7,
+  "heading_entries": 3,
   "heading_entries_by": {
-   "markup": 2
+   "markup": 3
   },
   "heading_readings_flagged": 0,
   "entries_by_category": {
@@ -101,7 +101,7 @@
     "orthographic": 1
    },
    "vri": {
-    "addition": 1,
+    "peyyala": 1,
     "word_division": 2,
     "orthographic": 1
    },
@@ -111,19 +111,22 @@
     "orthographic": 1
    },
    "thai": {
-    "addition": 1,
+    "agrees_with_base": 1,
     "word_division": 2,
     "orthographic": 1
    }
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 4
+    "base_reading": 3
    },
-   "bjt": {
+   "sc": {
     "addition": 1
    },
-   "thai": {
+   "vri": {
+    "peyyala": 1
+   },
+   "bjt": {
     "addition": 1
    }
   },
@@ -131,22 +134,21 @@
    "sc": {
     "added_tokens": 1
    },
-   "vri": {
-    "added_tokens": 1
-   },
+   "vri": {},
    "bjt": {
     "added_tokens": 1
    },
-   "thai": {
-    "added_tokens": 1
-   }
+   "thai": {}
   },
   "weak_pairings": {},
+  "base_gap_entries": 0,
   "boundary_slips_suppressed": 0,
   "staggered_units_merged": 0,
-  "peyyala_contiguous_readings": 0,
+  "duplicate_readings_merged": 0,
+  "peyyala_contiguous_readings": 2,
   "truncations_without_marker_reclassified": 0,
   "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
   "split_word_units_merged": 1,
   "line_units_merged": 0,
   "boundary_slip_readings_flagged": 0
@@ -172,11 +174,12 @@
   ]
  },
  "apparatus": [
-{"pts":[0,0],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts"],"base":true,"singular":true},{"text":"Sāvatthinidānaṃ","wits":["sc","vri"],"category":"addition","dpd":["form"]},{"text":"Sāvatthiyaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form"]},{"text":"accentisuttaṃ","wits":["thai"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[0,1],"vri":[0,1],"bjt":[0,1],"thai":[0,1]},"page":"S i 3","sc_seg":"sn1.4:1.1","n":1},
-{"pts":[0,2],"base":"Ekam antaṃ","category":"word_division","categories":["word_division"],"readings":[{"text":"Ekam antaṃ","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"Ekamantaṃ","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[1,2],"vri":[1,2],"bjt":[1,2],"thai":[1,2]},"page":"S i 3","sc_seg":"sn1.4:1.2","n":2},
-{"pts":[9,10],"base":"gātham","category":"orthographic","categories":["orthographic"],"readings":[{"text":"gātham","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"gāthaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[9,10],"vri":[9,10],"bjt":[9,10],"thai":[9,10]},"page":"S i 3","sc_seg":"sn1.4:1.2","n":3},
-{"pts":[38,40],"base":"santipekkho ti","category":"word_division","categories":["word_division"],"readings":[{"text":"santipekkho ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"santipekkho”ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[38,39],"vri":[38,39],"bjt":[38,39],"thai":[38,39]},"page":"S i 3","sc_seg":"sn1.4:3.4","n":4},
-{"pts":[40,42],"base":"Kati chinde","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Kati chinde","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"","wits":["sc","vri"],"category":"omission"},{"text":"Katichinda","wits":["bjt"],"category":"lexical","features":["lexical","word_division"],"sim":0.9,"singular":true,"dpd":["form"]},{"text":"pañcamaṃ","wits":["thai"],"category":"lexical","features":["lexical","word_division"],"sim":0.3,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[39,39],"vri":[39,39],"bjt":[39,40],"thai":[39,40]},"page":"S i 3","sc_seg":"sn1.4:3.4","heading":true,"heading_by":"markup","n":5},
-{"pts":[42,42],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"suttaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[39,39],"vri":[39,39],"bjt":[40,41],"thai":[40,40]},"page":"S i 3","sc_seg":"sn1.4:3.4","heading":true,"heading_by":"markup","n":6}
+{"pts":[0,0],"base":"","category":"addition","categories":["addition","peyyala"],"readings":[{"text":"","wits":["pts","thai"],"base":true},{"text":"Sāvatthinidānaṃ","wits":["sc"],"category":"addition","singular":true,"dpd":["form"]},{"text":"Sāvatthi","wits":["vri"],"category":"peyyala","singular":true,"dpd":["form"],"features":["addition","expansion"]},{"text":"Sāvatthiyaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[0,1],"vri":[0,1],"bjt":[0,1],"thai":[0,0]},"page":"S i 3","sc_seg":"sn1.4:1.1","n":1},
+{"pts":[0,0],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","bjt"],"base":true},{"text":"…pe…","wits":["vri"],"category":"peyyala","singular":true,"dpd":["form"]},{"text":"accentisuttaṃ","wits":["thai"],"category":"peyyala","singular":true,"dpd":["form"],"features":["addition","expansion"]}],"loc":{"sc":[0,0],"vri":[1,2],"bjt":[0,0],"thai":[0,1]},"page":"S i 3","sc_seg":"sn1.4:1.1","heading":true,"heading_by":"markup","n":2},
+{"pts":[0,2],"base":"Ekam antaṃ","category":"word_division","categories":["word_division"],"readings":[{"text":"Ekam antaṃ","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"Ekamantaṃ","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[1,2],"vri":[2,3],"bjt":[1,2],"thai":[1,2]},"page":"S i 3","sc_seg":"sn1.4:1.2","n":3},
+{"pts":[9,10],"base":"gātham","category":"orthographic","categories":["orthographic"],"readings":[{"text":"gātham","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"gāthaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[9,10],"vri":[10,11],"bjt":[9,10],"thai":[9,10]},"page":"S i 3","sc_seg":"sn1.4:1.2","n":4},
+{"pts":[38,40],"base":"santipekkho ti","category":"word_division","categories":["word_division"],"readings":[{"text":"santipekkho ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"santipekkho”ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[38,39],"vri":[39,40],"bjt":[38,39],"thai":[38,39]},"page":"S i 3","sc_seg":"sn1.4:3.4","n":5},
+{"pts":[40,42],"base":"Kati chinde","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Kati chinde","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"","wits":["sc","vri"],"category":"omission"},{"text":"Katichinda","wits":["bjt"],"category":"lexical","features":["lexical","word_division"],"sim":0.9,"singular":true,"dpd":["form"]},{"text":"pañcamaṃ","wits":["thai"],"category":"lexical","features":["lexical","word_division"],"sim":0.3,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[39,39],"vri":[40,40],"bjt":[39,40],"thai":[39,40]},"page":"S i 3","sc_seg":"sn1.4:3.4","heading":true,"heading_by":"markup","n":6},
+{"pts":[42,42],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"suttaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[39,39],"vri":[40,40],"bjt":[40,41],"thai":[40,40]},"page":"S i 3","sc_seg":"sn1.4:3.4","heading":true,"heading_by":"markup","n":7}
  ]
 }

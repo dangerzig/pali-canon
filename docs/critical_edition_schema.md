@@ -60,7 +60,7 @@ listed does not exist for it and is never counted as agreeing or differing.
 | `page` | string | PTS page of the base span, e.g. `D i 3` (only where the GRETIL text carries page breaks) |
 | `sc_seg` | string | SuttaCentral segment id at the M reading, e.g. `dn1:1.6.3` |
 | `heading` | bool | entry in a title, heading, vagga or uddāna name (PTS title in capitals, or a reading with a title word such as …vaggo, …suttaṃ, …suttāni, uddānaṃ, niṭṭhito, samatto); left out of category totals |
-| `base_gap` | bool | entry of zero base width at a point where the base edition does not print the text the other witnesses have: the zero-width entries there, each with text in at least three non-base witnesses, add up to 500 words or more (the later Paṭṭhāna divisions, passages Ee abridges). Ee stays the base and the category is unchanged; filter on this flag to leave such stretches out |
+| `base_gap` | bool | entry of zero base width at a point where the base edition does not print the text the other witnesses have: the zero-width entries there, each with text in at least three non-base witnesses, add up to 500 words or more (the later Paṭṭhāna divisions, passages Ee abridges). Ee stays the base and the category is unchanged; filter on this flag to leave such stretches out. Algorithm 2.9.3: 66,470 entries (Paṭṭhāna 64,597; Yamaka 889; Cullavagga 466; MN 308; Mahāvagga 106; Vibhaṅga 104), 880 of them in headline-scope books |
 
 Reading object:
 
