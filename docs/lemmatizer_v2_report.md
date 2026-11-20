@@ -240,6 +240,151 @@ PYTHONPATH=src python3 -m pytest tests/test_lemmatizer_v2.py
 `lemmatizer_v2_report.py` caches each stage under `work/lemmatizer_v2/` and
 resumes after an interruption.
 
+## v2.1 -> v2.2 (ROUND9 residual errors)
+
+Fixes for the residual errors listed in `~/pali-papers/lre/code-review-2026-11/ROUND9.md` (Lemmatizer items 1 to 6), as **v2.2** (`LEMMATIZER_VERSION = "2.2"`, default `V22_RULES`; `--v21` reproduces v2.1). Every rule is general and documented in `src/lemmatize_canon.py`.
+- The evidence is the review, DPD (lookup analyses and headwords), DN 14 (dev set), and concordances of the forms concerned.
+- The held-out gold set was not opened, and DPD's example and source fields were not used.
+
+**Context rules (new: lemmatization is no longer purely type-level).** After type-level lemmatization, `Lemmatizer._apply_context_rules` looks at neighbouring tokens, using DPD's lookup `grammar` analyses.
+
+1. **sati as the locative absolute** (item 1).
+   - *Rule:* a free sati right after a word whose final part DPD analyses as a locative, skipping up to three enclitics (kho, nu, pana, hi, ca, pi, …), becomes santa (prp, the participle of atthi). This follows DPD's sati 2.1, "prp, masc loc sg of santa".
+   - Examples: imasmiṃ sati, avijjāya sati, jātiyā kho sati.
+   - *Exception:* after samaye, the temporal locative of the Abhidhamma formula "tasmiṃ samaye sati hoti".
+   - The type-level lemma stays sati, and sati remains an alternative.
+   - **602 tokens.** Precision on 50 random affected tokens (seed 20261125, `docs/lemmatizer_v22_precision_sati_seed20261125.tsv`): **48/50**.
+   - The misses are two genuine "mindfulness" readings: "tasmiṃ vatthusmiṃ sati sūpaṭṭhitā hoti" and "tadanudhammatāya ca sati saṇḍahati".
+   - An earlier version without the enclitic skip scored 49/50 on 546 tokens (seed 20261123) but missed DN 14's "jātiyā kho sati".
+2. **te as "you"** (item 2).
+   - *Rule:* a free te becomes tvaṃ (with ta as an alternative) only if one of these holds:
+     - (a) the segment contains a singular vocative (every DPD analysis vocative, one singular), or
+     - (b) one of the next two words is a 2nd sg finite verb.
+   - *And* nothing marks te as the plural pronoun:
+     - no word within one before or three after (vocatives aside) has a nom/acc plural analysis;
+     - there is no 3rd plural verb in the segment, including inside sandhi tokens;
+     - there is no relative ye/yā/yāni before it (the correlative "ye … te").
+   - Everything else stays ta, with tvaṃ as an alternative.
+   - **950 tokens** of 13,540. Precision on 50 random affected tokens (seed 20261124): **49/50**.
+   - The miss is "te na ceva aññamaññaṃ saññāpetha", where te is the plural "they/those" with a 2nd plural verb.
+   - Recall is deliberately limited: the review's sample suggests about 5,000 te tokens are 2nd person, so about 4,000 remain ta. They are marked with tvaṃ as an alternative.
+   - **me** needs no rule: every DPD reading of me other than ahaṃ is a letter, a verbal ending, or mā, so me is always ahaṃ.
+
+**Type-level fixes**
+
+3. **assaṃ → atthi** (item 3, override).
+   - assaṃ is DPD's assa 3.1, "opt of atthi" (lookup "opt 1st sg"): "I would be".
+   - A concordance check found that reading in 19 of 20 random tokens; the other was assa "horse".
+   - ima and assa stay as alternatives. Overrides also apply in components, so cassaṃ, ahampāssaṃ, and panassaṃ follow.
+   - **250 tokens.** A few compounds where -assaṃ is not the verb (soḷasaṃsaṃ, punarāvajissaṃ) were wrong before and are still wrong.
+4. **Worse split choices** (item 4). Two general causes in the v2.1 rule, both fixed (rule `splits2`):
+   - (a) *Greedy comparison.* Each candidate was compared with the current best rather than with DPD's first split, so an early weak switch blocked a better later one. saccaṭṭhena went to sati + aṭṭha because that came before sacca + aṭṭha. Now every candidate is compared with DPD's first, and among qualifying candidates the one sharing most parts with it wins, then the higher mass, then DPD order. (Using DPD order as the second key was tried: it fixed aggīva, 13 tokens, but broke ahañcamhi, 39.)
+   - (b) *Negation not rebuilt.* The sandhi rules did not rebuild na + X as anX, so DPD's correct first split of anajjavo (na + ajjava) "failed" and was replaced (anu + ajjava). This now counts as a reconstruction for vowel-initial X. The consonant forms (aX, aXX) were tried and dropped: they made na + pañca rebuild appañca and na + gīvā rebuild aggīva.
+   - Result: saccaṭṭhena and anajjavo are fixed. sadāmattañca and panesāhaṃ are unchanged; they are margin cases (the readings differ in a context-dependent pronoun or noun) that no general rule settles.
+   - **815 tokens** change. Judged by me:
+     - top 25 changed types by tokens: 18 better, 6 neutral, 1 worse (aggīva: aggi + iva → aggi + eva);
+     - 20 random changed types (seed 13): 14 better, 3 neutral, 3 worse (satārahā, ekamantamhi, nirodhaṭṭhaṃ).
+     - Most gains are negated words: anabhinibbatta, anāsevana, anadhimutta, and anuppādin had become anu + ….
+5. **KEEP_SPLIT** (item 5). Each entry now gives its DPD evidence, as a comment in the code; the list affects **414 tokens**:
+
+   | Entries | Evidence | Tokens |
+   |---|---|---:|
+   | vāti | DPD lists a sandhi headword of the same spelling (vāti 2.1 "or + quote"); 18 of 20 concordance tokens are the split | 214 |
+   | kodha | DPD sandhi headword kodha 2.1 "who here"; all 13 tokens are the split | 13 |
+   | yodha | DPD sandhi headword yodha 2.1 "whoever here"; all of 8 sampled are the split | 32 |
+   | mañca | DPD deconstructs maṃ + ca and lists the pronoun first | 16 |
+   | kañca | DPD deconstructs kaṃ + ca and lists the pronoun first | 1 |
+   | neso, nesā, nete | DPD's own grammar is "nom sg/pl of neta", and neta is "from na eta" | 87 / 35 / 14 |
+   | chāpi | the DPD headword has no meaning recorded | 2 |
+
+   No general rule reproduces the list: "DPD lists a sandhi headword of that spelling" would also undo yassa, sudaṃ, asīti, and hatthi, which DPD lists the same way.
+6. **Data fix found while counting.** The custom sandhi entry for nosi had `parts: [no, asi]`, which YAML reads as `[false, "asi"]`. Since v1 the corpus released the part as `false` (7 tokens). It is now quoted, and a test checks that every custom part is a string.
+
+**Results** (item 6)
+- **Prior table.** Re-estimated (the assaṃ override anchors its reading): sha256 `d6195282037575221fcb7929d71e2ced51f8ac49e0bd671583ab1a9a075c4141`, 469,223 ambiguous tokens. Re-estimating with the final code reproduces it.
+- **Coverage.** Unchanged.
+- **Change counts** v2.1 → v2.2, token by token: see the generated table below (2,725 tokens in all, 0.10%).
+- **DN 14 (development data, `compare_lemmas_v2.py`).** v2.1 and v2.2 both have 951/1,258 matching (75.6%), 17 other-DPD-reading, and 290 convention.
+  - The 20 DN 14 locative absolutes ("jātiyā kho sati") moved from sati to santa. The treebank lemmatizes participles to the verb (atthi), so they stay in the convention class (santa vs atthi), where sati vs atthi stood before. The fix is right by DPD's analysis but invisible in this score.
+  - DN 14 has no te tokens that the te rule changed, and no assaṃ.
+- **Fresh random sample.** 60 tokens, stratified as before, seed 20261122 (`docs/lemmatizer_v22_sample60_seed20261122.tsv`): **60/60 in both v2.1 and v2.2**; no sampled token differs. The v2.2 changes touch 0.1% of tokens, so a 60-token sample cannot measure them; the 50-token precision checks above do.
+
+<!-- BEGIN V2.2 GENERATED by src/lemmatizer_v22_report.py; do not edit by hand -->
+
+### v2.1 -> v2.2 change counts (token by token)
+
+All 2,847,446 tokens of v2.1 (commit 8162992da) compared with v2.2.
+
+| Fix | Tokens changed |
+|---|---:|
+| context_sati | 602 |
+| context_te | 950 |
+| assaṃ | 250 |
+| splits2 | 815 |
+| other | 108 |
+| **all** | **2,725** (0.10%) |
+
+#### assaṃ: top 25 changed types
+
+| Form | Tokens | v2.1 | v2.2 |
+|---|---:|---|---|
+| assaṃ | 154 | ima | atthi |
+| cassaṃ | 20 | ca+ima | ca+atthi |
+| ahampāssaṃ | 16 | ahaṃ+api+ima | ahaṃ+api+atthi |
+| panassaṃ | 12 | pana+ima | pana+atthi |
+| vatassāhaṃ | 9 | vata+ima+ahaṃ | vata+atthi+ahaṃ |
+| pamādassaṃ | 8 | pamāda+ima | pamāda+atthi |
+| assampi | 6 | ima+api | atthi+api |
+| punarāvajissaṃ | 6 | puna+rāva+jī+ima | puna+rāva+jī+atthi |
+| soḷasaṃsaṃ | 5 | soḷasa+ima | soḷasa+atthi |
+| assanti | 3 | ima+iti | atthi+iti |
+| assamāruyha | 2 | ima+āruyha | atthi+āruyha |
+| pīṇaṃsaṃ | 2 | pīṇa+ima | pīṇa+atthi |
+| vatassaṃ | 2 | vata+ima | vata+atthi |
+| assamaddasa | 1 | ima+addasa | atthi+addasa |
+| pakittissaṃ | 1 | api+akitti+ima | api+akitti+atthi |
+| assaṃva | 1 | ima+eva | atthi+eva |
+| tatthassaṃ | 1 | tattha+ima | tattha+atthi |
+| udakamāhissaṃ | 1 | udaka+atthi+ima | udaka+atthi+atthi |
+
+#### splits2: top 25 changed types
+
+| Form | Tokens | v2.1 | v2.2 |
+|---|---:|---|---|
+| chaṭṭhāyatanapaccayā | 117 | chaṭṭha+āyatana+paccaya | chaṭṭha+āyatana+paccaya |
+| chaṭṭhāyatanaṃ | 106 | chaṭṭha+āyatana | chaṭṭha+āyatana |
+| dvādasāyatanāni | 33 | dvādasa+āyatana | dvādasa+āyatana |
+| pacchājātāsevana | 20 | pacchājāta+vana | pacchājāta+āsevana |
+| anupaṭṭhānakusalo | 19 | anupa+ṭhānakusala | na+upaṭṭhānakusala |
+| saṅkhārahetukaṃ | 17 | saṅkhāra+ahetuka | saṅkhā+ahetuka |
+| ekamattānaṃ | 15 | eka+atta | eka+atta |
+| chaṭṭhāyatanasampayutto | 13 | chaṭṭha+āyatana+sampayutta | chaṭṭha+āyatana+sampayutta |
+| aggīva | 13 | aggi+iva | aggi+eva |
+| anabhinibbattaṃ | 12 | anu+abhinibbatta | na+abhinibbatta |
+| mamassā | 10 | ahaṃ+ima | ahaṃ+ima |
+| santānanda | 10 | santa+ānanda | santa+ānanda |
+| vimuttaṭṭhena | 10 | vimutti+aṭṭha | vimutta+aṭṭha |
+| udakāsanavagga | 10 | udaka+āsana+vagga | udaka+āsana+vagga |
+| asārajjanā | 9 | atthi+arajjana | asāra+jana |
+| anāsevanā | 9 | anu+asevanā | na+āsevana |
+| saccaṭṭhena | 9 | sati+aṭṭha | sacca+aṭṭha |
+| guṇamaññāya | 9 | guṇa+añña | guṇa+añña |
+| aniccaṭṭhena | 8 | anicca+aṭṭha | anicca+aṭṭha |
+| anabhisambujjhati | 8 | anu+abhisambujjhati | na+abhisambujjhati |
+| anadhimutto | 7 | anu+adhimutta | na+adhimutta |
+| nosi | 7 | na+atthi | na+atthi |
+| soḷasāsiṃsu | 7 | soḷasa+āsi | soḷasa+āsi |
+| anuppādino | 6 | anuppāda+ina | na+uppādī |
+| anavakāriṃ | 6 | anu+avakāri | na+avakāri |
+
+#### other: top 25 changed types
+
+| Form | Tokens | v2.1 | v2.2 |
+|---|---:|---|---|
+| atthī | 108 | atthi | atthī |
+
+<!-- END V2.2 GENERATED -->
+
 ## v2 -> v2.1 (code review fixes, 20 Nov 2026)
 
 Code review of the frozen v2 (20 Nov 2026; `~/pali-papers/lre/code-review-2026-11/`,

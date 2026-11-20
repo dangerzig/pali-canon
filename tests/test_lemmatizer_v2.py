@@ -502,3 +502,68 @@ class TestV21Exports:
         v = Vocabulary(tmp_path)
         assert v._sutta_export_text("dn99", True) == "dhamma hoti"
         assert "pe" not in v._sutta_export_text("dn99", False).split()
+
+
+# =============================================================================
+# v2.2 (ROUND9 residual errors)
+# =============================================================================
+
+def _seg_lemmas(lem, text, word):
+    seg = lem.lemmatize_segment({"id": "t:1", "pali": text})
+    return [(t.get("lemma"), t.get("lemma_alternatives")) for t in seg["tokens"] if t["word"] == word]
+
+
+@requires_dpd
+@requires_priors
+class TestV22Context:
+    def test_sati_locative_absolute(self, v2):
+        assert _seg_lemmas(v2, "imasmiṃ sati idaṃ hoti", "sati")[0][0] == "santa"
+        assert _seg_lemmas(v2, "phasse sati vedanā hoti", "sati")[0][0] == "santa"
+        assert _seg_lemmas(v2, "jātiyā kho sati jarāmaraṇaṃ hoti", "sati")[0][0] == "santa"
+
+    def test_sati_noun_kept(self, v2):
+        assert _seg_lemmas(v2, "katamā tasmiṃ samaye sati hoti", "sati")[0][0] == "sati"
+        assert _seg_lemmas(v2, "sati upaṭṭhitā hoti", "sati")[0][0] == "sati"
+        # the type-level lemma is unchanged
+        assert v2.lookup_word("sati").lemma == "sati"
+
+    def test_te_second_person(self, v2):
+        lemma, alts = _seg_lemmas(v2, "namo te purisuttama", "te")[0]
+        assert lemma == "tvaṃ" and "ta" in alts
+        assert _seg_lemmas(v2, "upamaṃ te karissāmi brāhmaṇa", "te")[0][0] == "tvaṃ"
+
+    def test_te_plural_kept(self, v2):
+        assert _seg_lemmas(v2, "ye te ānanda dhammā", "te")[0][0] == "ta"
+        assert _seg_lemmas(v2, "te bhikkhū evamāhaṃsu", "te")[0][0] == "ta"
+        assert _seg_lemmas(v2, "na te samathamajjhagū", "te")[0][0] == "ta"
+
+    def test_context_rule_switch(self):
+        from lemmatize_canon import V21_RULES
+        with Lemmatizer(rules=V21_RULES) as lem:
+            assert _seg_lemmas(lem, "imasmiṃ sati idaṃ hoti", "sati")[0][0] == "sati"
+
+
+@requires_dpd
+@requires_priors
+class TestV22Words:
+    def test_assam_is_atthi(self, v2):
+        t = v2.lookup_word("assaṃ")
+        assert t.lemma == "atthi" and "ima" in t.lemma_alternatives
+
+    def test_split_compares_with_first(self, v2):
+        assert v2.lookup_word("saccaṭṭhena").sandhi == ["sacca", "aṭṭhena"]
+
+    def test_negation_reconstructs(self, v2):
+        assert v2.lookup_word("anajjavo").sandhi == ["na", "ajjavo"]
+
+    def test_keep_split_entries_documented(self):
+        from lemmatize_canon import KEEP_SPLIT
+        assert all("DPD" in reason for reason in KEEP_SPLIT.values())
+
+
+def test_custom_lemma_yaml_has_only_strings():
+    """YAML turns bare no/yes/on/off into booleans (nosi once had part False)."""
+    from pali import custom_lemmas
+    for word, (parts, comps) in custom_lemmas.SANDHI_DECOMPOSITIONS.items():
+        assert all(isinstance(p, str) for p in parts), word
+        assert all(isinstance(c.get("lemma"), str) for c in comps), word

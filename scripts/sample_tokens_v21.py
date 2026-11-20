@@ -6,7 +6,8 @@ Strata as in the code review's check 2: 9 DN, 9 MN, 9 SN, 9 AN, 8 KN,
 8 Vinaya, 8 Abhidhamma tokens (60). Tokens are drawn uniformly within each
 collection. The seed is fixed per run and printed.
 
-Usage: python3 scripts/sample_tokens_v21.py SEED > sample.tsv
+Usage: python3 scripts/sample_tokens_v21.py SEED [BASE_COMMIT] > sample.tsv
+(BASE_COMMIT defaults to 1189d1186, frozen v2; use 8162992da for v2.1.)
 """
 import json
 import random
@@ -43,9 +44,10 @@ def describe(t):
 
 def main():
     seed = int(sys.argv[1])
+    base = sys.argv[2] if len(sys.argv) > 2 else V2_COMMIT
     rng = random.Random(seed)
-    print(f"# seed {seed}")
-    print("n\tcollection\tsegment\tcontext\tform\tv2\tv2.1")
+    print(f"# seed {seed}; base {base}")
+    print("n\tcollection\tsegment\tcontext\tform\tbase\tworking tree")
     n = 0
     for coll, k in STRATA:
         files = sorted(f for f in (LEM / coll).glob("*.json") if not f.name.startswith("_"))
@@ -59,7 +61,7 @@ def main():
         for f, si, ti in sorted(rng.sample(index, k), key=lambda x: (str(x[0]), x[1], x[2])):
             seg = cache[f][si]
             rel = f.relative_to(ROOT)
-            old = json.loads(subprocess.run(["git", "-C", str(ROOT), "show", f"{V2_COMMIT}:{rel}"],
+            old = json.loads(subprocess.run(["git", "-C", str(ROOT), "show", f"{base}:{rel}"],
                                             check=True, capture_output=True).stdout)
             old_seg = list(segments(old))[si]
             assert old_seg["id"] == seg["id"]
