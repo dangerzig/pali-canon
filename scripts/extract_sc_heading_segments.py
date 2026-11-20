@@ -62,6 +62,13 @@ def heading_segments(template: dict) -> list:
     return out
 
 
+def bilara_commit(path: Path):
+    """The bilara-data commit the files were read from (None if not a git clone)."""
+    import subprocess
+    r = subprocess.run(["git", "-C", str(path), "rev-parse", "HEAD"], capture_output=True, text=True)
+    return r.stdout.strip() or None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--html-dir", type=Path, default=DEFAULT_HTML)
@@ -72,7 +79,8 @@ def main(argv=None):
     for f in files:
         segs.extend(heading_segments(json.loads(f.read_text(encoding="utf-8"))))
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    a.out.write_text(json.dumps({"source": "bilara-data html/pli/ms", "files": len(files),
+    a.out.write_text(json.dumps({"source": "bilara-data html/pli/ms",
+                                 "bilara_commit": bilara_commit(a.html_dir), "files": len(files),
                                  "segments": sorted(set(segs))}, ensure_ascii=False), encoding="utf-8")
     print(f"{len(set(segs))} heading segments from {len(files)} templates -> {a.out}")
 

@@ -68,7 +68,7 @@ Reading object:
 | `wits` | string[] | witnesses with this reading (identical after encoding folds) |
 | `base` | bool | present (true) on the reading shared with Ee |
 | `category` | string | category of this reading relative to the base reading (absent on the base reading) |
-| `features` | string[] | detail: spelling folds (`nasal`, `vowel_length`, `gemination`, `l_retroflex`), `word_division`, `sandhi`, or the categories of the word pairs inside a multi-word reading |
+| `features` | string[] | detail: spelling folds (`nasal`, `vowel_length`, `gemination`, `l_retroflex`, `retroflex_dental`, `vy_by`), `word_division`, `sandhi`, or the categories of the word pairs inside a multi-word reading |
 | `singular` | bool | attested by one witness only, with at least three witnesses present |
 | `dpd` | (string\|null)[] | per token: `form` (inflected form of a DPD headword), `sandhi` (known to DPD only as a sandhi compound), `variant` (listed by DPD only as a variant or spelling), `null` (not in DPD). DPD v0.4 `dpd.db`, table `lookup` |
 | `sim` | float | for `lexical` readings: character similarity to the base (0 to 1) |
@@ -87,12 +87,14 @@ inside a word):
 | `omission` | R empty, B not. Consecutive omissions by the same witnesses, with all other witnesses agreeing with Ee, are one entry |
 | `peyyala` | either side contains the abbreviation marker (`…pe…`, `-pe-`, `.pe.`, `…la…`, `…pa…`, `[pe`, PTS `. . .`), or an addition/omission consists only of it, or an omission/addition lies in a run of adjacent entries containing the marker (feature `expansion`: one witness writes out what another abbreviates) |
 | `word_division` | the same letters divided differently: R and B concatenate to the same string, or to the same string up to the spelling folds below and vowel coalescence at a junction (*yev' assa* / *yevassa*; *evam āha* / *evamāha*; *yena āyasmā* / *yenāyasmā*) |
-| `orthographic` | same division, every word equal after the spelling folds: nasal (ṃ ṅ ñ ṇ n m before a consonant or word-finally; ṃ/m before a vowel), vowel length except word-final, geminate consonants, ḷ/l |
+| `orthographic` | same division, every word equal after the spelling folds: nasal (ṃ ṅ ñ ṇ n m before a consonant or word-finally; ṃ/m before a vowel), vowel length except word-final, geminate consonants, ḷ/l, retroflex/dental (ṭ ḍ ṇ / t d n), vy/by |
 | `morphological` | same stem, different ending: after the folds the readings share a prefix of at least 3 letters and at least half the shorter word, and each differs in at most its last 4 letters (*tumhe* / *tumhehi*; *bhikkhu* / *bhikkhū*) |
 | `lexical` | any other difference |
 
-Word-final vowel length is morphological, not orthographic. Retroflex/dental,
-b/p, and v/b alternations are lexical under these rules. The categories
+Word-final vowel length is morphological, not orthographic. Retroflex/dental
+(*paṭhavī*/*pathavī*) and vy/by (*vyākaroti*/*byākaroti*) are orthographic
+(features `retroflex_dental`, `vy_by`); other b/p and v/b alternations are
+lexical under these rules. The categories
 describe the kind of difference; they do not judge which reading is correct.
 
 ## Stats (`stats`)
