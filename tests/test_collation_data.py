@@ -55,8 +55,10 @@ def test_dn1_figure_entries():
     assert v["category"] == "orthographic" and v.get("page") == "D i 3"
     # Saṃghassa vs saṅghassa is recorded (no silent fold)
     assert any(e["category"] == "orthographic" for e in by_base["Saṃghassa"])
-    # yev' assa / yevassa: word division
-    assert any("word_division" in e["categories"] for e in by_base["yev' assa"])
+    # yev' assa / yevassa: word division (since 2.6 one unit with the preceding
+    # tumhaṃ, so Se tumhaññevassa is one reading, not a lexical reading plus an omission)
+    assert any("word_division" in e["categories"]
+               for k, es in by_base.items() if "yev' assa" in k for e in es)
     # Se's added bhikkhave (tatra ce tumhe bhikkhave assatha) is in the apparatus
     adds = [e for e in d["apparatus"] if e["category"] == "addition"
             and any(r["text"] == "bhikkhave" and r["wits"] == ["thai"] for r in e["readings"])]

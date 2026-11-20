@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.6.0"
+ALGORITHM_VERSION = "2.6.1"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1523,7 +1523,8 @@ def _primary(cats):
     return "peyyala" if cats else None
 
 
-PEYYALA_WINDOW = 8   # entries at most this many base words apart belong to one run
+PEYYALA_WINDOW = 8          # a marker this many base words from the entry
+PEYYALA_WIDE_WINDOW = 30    # for written-out or omitted passages of 4+ words
 
 
 def _base_mark_adjacent(e, marks, base, reach=2):
@@ -1554,16 +1555,18 @@ def _peyyala_runs(app, base="pts"):
     longest = max((m[1] - m[0] for m in marks), default=0)
     runs = []
     for e in app:
-        lo = bisect.bisect_left(starts, e["pts"][0] - PEYYALA_WINDOW - longest)
-        ab = set()
+        lo = bisect.bisect_left(starts, e["pts"][0] - PEYYALA_WIDE_WINDOW - longest)
+        ab, wide = set(), set()
         for m0, m1, ws in marks[lo:]:
-            if m0 - e["pts"][1] > PEYYALA_WINDOW:
+            if m0 - e["pts"][1] > PEYYALA_WIDE_WINDOW:
                 break
-            if e["pts"][0] - m1 <= PEYYALA_WINDOW:
-                ab |= ws
-        runs.append(([e], ab))
-    for run, abbrev in runs:
-        if not abbrev:
+            if e["pts"][0] - m1 <= PEYYALA_WIDE_WINDOW:
+                wide |= ws
+                if m0 - e["pts"][1] <= PEYYALA_WINDOW and e["pts"][0] - m1 <= PEYYALA_WINDOW:
+                    ab |= ws
+        runs.append(([e], ab, wide))
+    for run, abbrev, wide in runs:
+        if not wide:
             continue
         for e in run:
             new_readings, changed = [], False
@@ -1576,14 +1579,18 @@ def _peyyala_runs(app, base="pts"):
                     jr = "".join(r["_keys"])
                     hit = list(r["wits"]) if jb and len(jr) - len(jb) >= 4 and (jr.endswith(jb) or jr.startswith(jb)) else []
                 elif cat == "omission":
-                    hit = [w for w in r["wits"] if w in abbrev]
+                    nb = len(next(x for x in e["readings"] if x.get("base"))["_keys"])
+                    hit = [w for w in r["wits"] if w in (wide if nb >= 4 else abbrev)]
                 elif cat == "addition":
                     # written out here while another witness (the base or not)
                     # abbreviates nearby
                     # (a single added word next to another edition's abbreviation
-                    # is still an addition; a written-out passage is not)
-                    others = abbrev - set(r["wits"])
-                    hit = list(r["wits"]) if (base in others or (others and len(r["_keys"]) >= 4)) else []
+                    # is still an addition; a written-out passage is not). A
+                    # written-out passage of 4+ words may lie up to
+                    # PEYYALA_WIDE_WINDOW words from the marker it expands.
+                    long = len(r["_keys"]) >= 4
+                    others = (wide if long else abbrev) - set(r["wits"])
+                    hit = list(r["wits"]) if (base in others or (others and long)) else []
                 else:
                     hit = []
                 rest = [w for w in r["wits"] if w not in hit]
