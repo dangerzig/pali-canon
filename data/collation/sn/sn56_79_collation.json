@@ -1,6 +1,6 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.9.3",
+ "algorithm_version": "2.9.5",
  "sc_segments_realigned": false,
  "id": "sn56_79",
  "collection": "sn",
@@ -80,11 +80,11 @@
   "units": 22,
   "varying_units": 6,
   "entries": 5,
-  "heading_entries": 4,
+  "heading_entries": 1,
   "heading_entries_by": {
-   "markup": 4
+   "markup": 1
   },
-  "heading_readings_flagged": 0,
+  "heading_readings_flagged": 1,
   "entries_by_category": {
    "orthographic": 0,
    "word_division": 0,
@@ -92,25 +92,37 @@
    "lexical": 0,
    "omission": 0,
    "addition": 1,
-   "peyyala": 0
+   "peyyala": 3
   },
   "readings_by_witness": {
    "sc": {
-    "addition": 1
+    "addition": 1,
+    "agrees_with_base": 2
    },
    "vri": {
-    "addition": 1
+    "addition": 1,
+    "agrees_with_base": 1,
+    "peyyala": 1
    },
    "bjt": {
-    "addition": 1
+    "addition": 1,
+    "peyyala": 2,
+    "agrees_with_base": 1
    },
    "thai": {
-    "addition": 1
+    "addition": 1,
+    "agrees_with_base": 2
    }
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 1
+    "base_reading": 2
+   },
+   "vri": {
+    "peyyala": 1
+   },
+   "bjt": {
+    "peyyala": 2
    }
   },
   "tokens_by_witness": {
@@ -127,7 +139,9 @@
     "added_tokens": 1
    }
   },
-  "weak_pairings": {},
+  "weak_pairings": {
+   "bjt": 1
+  },
   "base_gap_entries": 0,
   "boundary_slips_suppressed": 1,
   "staggered_units_merged": 0,
@@ -138,7 +152,8 @@
   "displaced_addition_repairs": 0,
   "split_word_units_merged": 0,
   "line_units_merged": 0,
-  "boundary_slip_readings_flagged": 0
+  "boundary_slip_readings_flagged": 0,
+  "boundary_slip_witnesses_in_merged_readings": 0
  },
  "boundary_slips": [
   {
@@ -221,9 +236,9 @@
  },
  "apparatus": [
 {"pts":[11,12],"base":"ete","category":"addition","categories":["addition"],"readings":[{"text":"ete","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"eteva","wits":["sc","vri","bjt","thai"],"category":"addition","features":["addition","particle"],"dpd":["form"]}],"loc":{"sc":[11,12],"vri":[11,12],"bjt":[11,12],"thai":[11,12]},"page":"S v 470","sc_seg":"sn56.79:1.1","n":1},
-{"pts":[18,18],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"yogo","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form"],"features":["addition","expansion"]}],"loc":{"sc":[18,18],"vri":[18,18],"bjt":[18,19],"thai":[18,18]},"page":"S v 470","sc_seg":"sn56.79:1.2","heading":true,"heading_by":"markup","n":2},
-{"pts":[18,19],"base":"Gandhavilepanam","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"Gandhavilepanam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala","features":["omission","expansion"]},{"text":"karaṇīyoti","wits":["bjt"],"category":"lexical","sim":0.2,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[18,18],"vri":[18,18],"bjt":[19,20],"thai":[18,18]},"page":"S v 470","sc_seg":"sn56.79:1.2","heading":true,"heading_by":"markup","n":3},
-{"pts":[19,20],"base":"Evam","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"Evam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Navamaṃ","wits":["sc","vri"],"category":"lexical","sim":0.429,"weak_pairing":true,"dpd":["form"]},{"text":"","wits":["bjt","thai"],"category":"peyyala","features":["omission","expansion"]}],"loc":{"sc":[18,19],"vri":[18,19],"bjt":[20,20],"thai":[18,18]},"page":"S v 470","sc_seg":"sn56.79:1.2","heading":true,"heading_by":"markup","n":4},
-{"pts":[20,20],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","bjt","thai"],"base":true},{"text":"…pe…","wits":["vri"],"category":"peyyala","singular":true,"dpd":["form"]}],"loc":{"sc":[19,19],"vri":[19,20],"bjt":[20,20],"thai":[18,18]},"page":"S v 470","sc_seg":"sn56.79:1.2","heading":true,"heading_by":"markup","n":5}
+{"pts":[18,18],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"yogo","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form"],"features":["addition","expansion"]}],"loc":{"sc":[18,18],"vri":[18,18],"bjt":[18,19],"thai":[18,18]},"page":"S v 470","sc_seg":"sn56.79:1.2","n":2},
+{"pts":[18,19],"base":"Gandhavilepanam","category":"peyyala","categories":["peyyala"],"readings":[{"text":"Gandhavilepanam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala","features":["omission","expansion"],"heading":true},{"text":"karaṇīyoti","wits":["bjt"],"category":"peyyala","sim":0.2,"weak_pairing":true,"singular":true,"dpd":["form"],"features":["expansion"]}],"loc":{"sc":[18,18],"vri":[18,18],"bjt":[19,20],"thai":[18,18]},"page":"S v 470","sc_seg":"sn56.79:1.2","n":3},
+{"pts":[19,20],"base":"Evam","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"Evam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Navamaṃ","wits":["sc","vri"],"category":"lexical","sim":0.429,"weak_pairing":true,"dpd":["form"],"heading":true},{"text":"","wits":["bjt","thai"],"category":"peyyala","features":["omission","expansion"],"heading":true}],"loc":{"sc":[18,19],"vri":[18,19],"bjt":[20,20],"thai":[18,18]},"page":"S v 470","sc_seg":"sn56.79:1.2","heading":true,"heading_by":"markup","n":4},
+{"pts":[20,20],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","bjt","thai"],"base":true},{"text":"…pe…","wits":["vri"],"category":"peyyala","singular":true,"dpd":["form"]}],"loc":{"sc":[19,19],"vri":[19,20],"bjt":[20,20],"thai":[18,18]},"page":"S v 470","sc_seg":"sn56.79:1.2","n":5}
  ]
 }
