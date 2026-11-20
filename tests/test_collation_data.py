@@ -91,7 +91,7 @@ def test_stats_file_reproducible(collations, tmp_path):
 
 SHORT_OK = {"ca", "na", "vā", "pi", "hi", "te", "me", "so", "no", "ti", "ce", "sā", "yo", "tu",
             "ve", "mā", "ko", "a", "u", "e", "va", "vo", "ye", "yā", "tā", "ma", "ha", "ta", "nu",
-            "su", "re", "he", "pe", "cā", "sa", "si", "vā", "kho", "taṃ", "yaṃ", "maṃ", "naṃ", "kaṃ"}
+            "su", "re", "he", "pe", "cā", "sa", "si", "vā", "pī", "kho", "taṃ", "yaṃ", "maṃ", "naṃ", "kaṃ"}
 
 
 ROMAN = r"(?=[IVXLC])X{0,3}(?:IX|IV|V?I{0,3})|(?=[ivxlc]{2})x{0,3}(?:ix|iv|v?i{0,3})"

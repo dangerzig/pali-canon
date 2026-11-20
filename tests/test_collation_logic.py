@@ -390,6 +390,11 @@ class TestCollatorGlue:
             ("V 1 M 1 Avg 2 Āh 2 Na-Ās 9 Na-hetupaccayā", ["pe", "nahetupaccayā"]),
             ("(The text of this Sutta is identical with that of Sutta No. 35.) Evam", ["evam"]),
             ("muñjamhā tv eva, Kathañ c Ānanda", ["muñjamhā", "tv", "eva", "kathañ", "c", "ānanda"]),
+            ("paccayo. 5. The cases where samanantarapaccayo obtains are the same as in 4. Yesaṃ",
+             ["paccayo", "yesaṃ"]),
+            ("hetupaccayā? (ix) Siyā (ix, a) Avyākataṃ (g) kusalo", ["hetupaccayā", "siyā", "avyākataṃ", "kusalo"]),
+            ("I.- SAṂGAHO Dhātuk_I.1 Rūpakkhandho", ["saṃgaho", "rūpakkhandho"]),
+            ("sabbe te ab.-mūlena ekamūlā", ["sabbe", "te", "pe", "mūlena", "ekamūlā"]),
             ("Subhan t' eva hoti so. Atha. na ca. ahan. Tena", ["subhan", "t", "eva", "hoti", "so", "atha", "na", "ca", "ahan", "tena"]),
         ]
         for raw, keys in cases:
