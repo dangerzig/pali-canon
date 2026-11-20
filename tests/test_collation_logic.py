@@ -1201,6 +1201,18 @@ class TestEvidentTruncationSandhi:
         assert cc._evident_truncation(("idh",), ("idhāvuso",))
 
 
+class TestSandhiDivision:
+    def test_assimilation_and_elided_n(self):
+        # R3-4: one word-division unit, not an omission plus a lexical reading
+        k = lambda t: tuple(cc.tokenize_witness(t, "pts").keys)
+        assert cc.sandhi_equal(k("taṃ yev' ettha"), k("taññevettha"))
+        assert cc.sandhi_equal(k("n' eva attavyābādhāya pi"), k("nevattabyābādhāyapi"))
+        assert not cc.sandhi_equal(k("Saṃkhatā ca dhātu"), k("saṅkhatādhātu"))
+        toks = {"pts": T("evaṃ taṃ yev' ettha hoti", "pts"), "sc": T("evaṃ taññevettha hoti")}
+        app = cc.collate_tokens(toks)["apparatus"]
+        assert [(e["base"], e["category"]) for e in app] == [("taṃ yev' ettha", "word_division")]
+
+
 class TestNotASlip:
     def test_ordinals_and_abbreviated_close(self):
         # R3-8: colophon ordinals and an abbreviated close are not slips
