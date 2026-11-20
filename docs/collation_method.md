@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.6.0)
+# Five-witness collation: method (algorithm 2.7.2)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -310,3 +310,28 @@ without them (`all`, `reliable`).
   bilara-data commit and checksums in `data/sources/manifest.json` and in
   `_stats.json` (`provenance`). `scripts/install_collation.py` installs a run
   without touching the curated `_apparatus_status.json`.
+
+## 11. Changes in 2.7 (after the second blind evaluation)
+
+- Morphological is "same stem, different ending" taken literally: an
+  ending from a fixed list of nominal and verbal endings is removed from each
+  word and the stems must agree (doubled letters folded). Enclitic particles,
+  stem-internal spellings, and misspellings are classed apart (§5).
+- Abbreviation seen from each witness's own text: an omission is peyyāla
+  when the witness has its marker within 3 words; an addition when the base
+  marks within 3 words, when another witness has only its marker in the same
+  entry (where the base has nothing), or when a passage of 4+ words (also
+  split over several entries at one base gap) has a marker within 30 base
+  words; and an omission or addition touching an entry in which the same
+  witness's reading is peyyāla. PTS 'tipe' is 'ti …pe…'.
+- Witness titles and labels: title-only lines of the BJT and VRI texts
+  (…sikkhāpadaṃ, …suttaṃ, …vaggo, …kathā, …ādi, …niṭṭhitaṃ) are removed, as
+  M's own titles are; so are Ce speaker labels in parentheses, Kathāvatthu
+  section labels, and stray single letters.
+- At a title position where M has nothing, base text of two or more words
+  (or one long word) that M lacks is heading material: the PTS prints the
+  vagga uddānas of a whole nipāta after its last sutta.
+- Drift: a run of base words a witness leaves unpaired is also re-aligned
+  against the place where the witness has those words verbatim (within 600
+  words). A word-by-word pairing of a different line (two or more
+  substitutions of dissimilar words, the whole not similar) is one reading.
