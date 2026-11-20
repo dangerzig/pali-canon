@@ -3,6 +3,7 @@
  "schema_version": 2,
  "collection": "an",
  "base": "pts",
+ "apparatus_status": "final",
  "witnesses": [
   "pts",
   "sc",
@@ -46,13 +47,18 @@
   "units": 58,
   "varying_units": 19,
   "entries": 19,
+  "heading_entries": 1,
+  "heading_entries_by": {
+   "markup": 1
+  },
+  "heading_readings_flagged": 0,
   "entries_by_category": {
    "orthographic": 5,
    "word_division": 6,
    "morphological": 5,
    "lexical": 0,
    "omission": 0,
-   "addition": 1,
+   "addition": 0,
    "peyyala": 2
   },
   "readings_by_witness": {
@@ -61,19 +67,17 @@
     "morphological": 3,
     "word_division": 4,
     "orthographic": 5,
-    "peyyala": 1,
-    "addition": 1
+    "peyyala": 1
    },
    "vri": {
     "agrees_with_base": 5,
     "morphological": 3,
     "word_division": 4,
     "orthographic": 5,
-    "peyyala": 1,
-    "addition": 1
+    "peyyala": 1
    },
    "bjt": {
-    "agrees_with_base": 2,
+    "agrees_with_base": 1,
     "morphological": 3,
     "word_division": 7,
     "orthographic": 5,
@@ -81,7 +85,7 @@
    },
    "thai": {
     "morphological": 1,
-    "agrees_with_base": 11,
+    "agrees_with_base": 10,
     "word_division": 6,
     "peyyala": 1
    }
@@ -101,12 +105,8 @@
    }
   },
   "tokens_by_witness": {
-   "sc": {
-    "added_tokens": 1
-   },
-   "vri": {
-    "added_tokens": 1
-   },
+   "sc": {},
+   "vri": {},
    "bjt": {},
    "thai": {}
   },
@@ -137,10 +137,10 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T00:51:49.452997+00:00",
+  "generated_at": "2026-11-20T05:56:45.655001+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/an/an3_18_collation.json",
-  "collation_algorithm_version": "2.2.3",
+  "collation_algorithm_version": "2.5.1",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
@@ -162,6 +162,6 @@
 {"pts":[56,57],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala"},{"text":"jigucchitabbaṃ","wits":["bjt"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"]}],"loc":{"sc":[52,52],"vri":[52,52],"bjt":[55,56],"thai":[53,53]},"page":"A i 101","sc_seg":"an3.18:1.6","n":16},
 {"pts":[58,59],"base":"aṭṭiyitabbaṃ","category":"orthographic","categories":["orthographic"],"readings":[{"text":"aṭṭiyitabbaṃ","wits":["pts","thai"],"base":true,"dpd":[null]},{"text":"aṭṭīyitabbaṃ","wits":["sc","vri","bjt"],"category":"orthographic","features":["vowel_length"],"dpd":["form"]}],"loc":{"sc":[53,54],"vri":[53,54],"bjt":[57,58],"thai":[54,55]},"page":"A i 101","sc_seg":"an3.18:1.6","n":17},
 {"pts":[60,62],"base":"jigucchitabban ti","category":"morphological","categories":["morphological","word_division"],"readings":[{"text":"jigucchitabban ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"jigucchitabban”ti","wits":["sc","vri","thai"],"category":"word_division","dpd":["form"]},{"text":"jigucchitabbaṃ","wits":["bjt"],"category":"morphological","features":["morphological","word_division"],"singular":true,"dpd":["form"]}],"loc":{"sc":[55,56],"vri":[55,56],"bjt":[59,60],"thai":[56,57]},"page":"A i 101","sc_seg":"an3.18:1.6","n":18},
-{"pts":[62,62],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","bjt","thai"],"base":true},{"text":"Aṭṭhamaṃ","wits":["sc","vri"],"category":"addition","dpd":["form"]}],"loc":{"sc":[56,57],"vri":[56,57],"bjt":[60,60],"thai":[57,57]},"page":"A i 101","sc_seg":"an3.18:1.7","n":19}
+{"pts":[62,62],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","bjt","thai"],"base":true},{"text":"Aṭṭhamaṃ","wits":["sc","vri"],"category":"peyyala","dpd":["form"],"features":["addition","expansion"]}],"loc":{"sc":[56,57],"vri":[56,57],"bjt":[60,60],"thai":[57,57]},"page":"A i 101","sc_seg":"an3.18:1.7","heading":true,"heading_by":"markup","n":19}
  ]
 }

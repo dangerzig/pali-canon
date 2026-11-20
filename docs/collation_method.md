@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.2.3)
+# Five-witness collation: method (algorithm 2.5.1)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -185,6 +185,23 @@ full run this suppressed 562 entries and flagged 344 further readings (entries
 suppressed / readings flagged: DN 0 / 1, MN 0 / 0, SN 126 / 195, AN 436 / 148;
 the book-length units of KN, Vinaya, and Abhidhamma have no neighbours).
 
+**Abhidhamma (methods note).** The SuttaCentral Abhidhamma and Vinaya book files list
+their text units in lexical id order (vb10 before vb1; kv1.10 before kv1.1); M is put
+in book order (natural id order, and for the Suttavibhaṅga the order of the VRI
+text) before collation. In the Abhidhamma the other editions, which write out what
+the PTS edition abbreviates, are aligned with M and composed with the PTS–M
+alignment, so that Be, Ce, and Se stay consistent with one another. In the PTS
+Yamaka and Paṭṭhāna, abbreviated words (*kāma.*, *vici.*, *somanassind*) and count
+tables are abbreviation markers; a word cut short in any witness (*atthi* for
+*atthipaccayena*) is an abbreviation, not a variant. Long repetitive stretches are
+anchored on word sequences found in order. Even so, a review of 30 random
+Abhidhamma entries found 10 correct, 11 partly wrong, and 9 wrong, concentrated in
+the Paṭṭhāna and Yamaka; the Abhidhamma apparatus is therefore marked provisional
+and left out of the headline statistics (`headline` scope).
+
+**Headings.** Entries in titles, headings, vagga and uddāna names are flagged and
+not counted as variants.
+
 ## 6. What is recorded for each entry
 
 Ee token span and page, the SuttaCentral segment of M's reading, each
@@ -209,7 +226,7 @@ without them (`all`, `reliable`).
 - The base is Ee; readings are classified relative to Ee, and the statistics
   are Ee-relative. A reading shared by M, Be, Ce, and Se against Ee is one
   entry with one non-base reading.
-- Word-division merges are limited to two or three words against one.
+- Word-division merges are limited to five words against one.
   Sandhi that changes consonants beyond nasal assimilation (*iti evaṃ* /
   *iccevaṃ*; *tumhaṃ yev' assa* / *tumhaññevassa*) is aligned word by word and
   appears as a lexical reading plus an omission.
@@ -217,3 +234,35 @@ without them (`all`, `reliable`).
   vowels (*dakkhinti*/*dakkhanti*) are lexical.
 - The aligner cannot repair a wrong file mapping; it reports it
   (`identical_rate`, `unanchored_base_tokens`).
+- Where one witness gives a repeated block once and the others twice
+  (Ce SN 35.246), the two placements of the shorter text cost the same, and
+  the aligner may place the omission at either copy. Both are correct
+  collations of the same text; the apparatus records one of them.
+- Apparatus quality is set per collection or per book in
+  `data/collation/_apparatus_status.json`. After the 2.4.x review the
+  Abhidhamma is provisional except the Kathāvatthu and Dhātukathā. The PTS
+  Paṭṭhāna has no text for most of the later divisions, so Paṭṭhāna entries
+  there have an arbitrary base position; the Yamaka base is placed inside
+  dense …pe… abbreviations; and the Ce Vibhaṅga and Puggalapaññatti are
+  misaligned over some stretches.
+
+## 9. Headings and uddāna by markup; drift repair (2.5)
+
+- Headings and uddāna come from the SuttaCentral HTML templates
+  (`scripts/extract_sc_heading_segments.py` → `data/sc-markup/heading_segments.json`):
+  `<header>`, `<h1>`–`<h6>`, end-of-text paragraphs (endsutta, endvagga,
+  endsection, endkanda, endbook, end, namo), uddāna-intro and uddāna verse
+  blocks. An entry is a heading when its M span lies wholly in such segments,
+  or when M has nothing at a place where an uncollated SC title stood or
+  between two heading words; where the base has text at a title position only
+  the inserted readings are flagged. Other entries fall back to the title-word
+  list. Entries record `heading_by` (`markup` or `title_words`). Variants inside
+  uddāna verses are thereby left out of the counts with the titles.
+- Drift repair: each witness is also aligned with M piecewise between M's
+  paragraphs, composed with base↔M; the two alignments are cut at the
+  identical pairs both make and the better one is kept piece by piece
+  (`merge_best`). `alignment.<w>.reanchored_units` and
+  `stats.low_identity_units` record where it helped.
+- `agrees_with_base` counts witnesses that agree with Ee only inside entries
+  that vary and are not headings, so it falls when headings are recognized or
+  when a witness is re-aligned so that a unit stops varying.

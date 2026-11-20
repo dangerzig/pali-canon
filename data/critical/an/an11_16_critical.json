@@ -3,6 +3,7 @@
  "schema_version": 2,
  "collection": "an",
  "base": "pts",
+ "apparatus_status": "final",
  "witnesses": [
   "pts",
   "sc",
@@ -46,20 +47,26 @@
   "units": 893,
   "varying_units": 231,
   "entries": 161,
+  "heading_entries": 5,
+  "heading_entries_by": {
+   "title_words": 4,
+   "markup": 1
+  },
+  "heading_readings_flagged": 0,
   "entries_by_category": {
    "orthographic": 23,
    "word_division": 66,
    "morphological": 18,
    "lexical": 15,
    "omission": 4,
-   "addition": 11,
+   "addition": 6,
    "peyyala": 24
   },
   "readings_by_witness": {
    "sc": {
-    "agrees_with_base": 54,
+    "agrees_with_base": 50,
     "word_division": 64,
-    "addition": 3,
+    "addition": 2,
     "omission": 2,
     "orthographic": 18,
     "lexical": 2,
@@ -67,9 +74,9 @@
     "peyyala": 10
    },
    "vri": {
-    "agrees_with_base": 54,
+    "agrees_with_base": 50,
     "word_division": 64,
-    "addition": 3,
+    "addition": 2,
     "omission": 2,
     "orthographic": 18,
     "lexical": 2,
@@ -81,14 +88,14 @@
     "orthographic": 25,
     "agrees_with_base": 26,
     "morphological": 10,
-    "addition": 10,
+    "addition": 5,
     "lexical": 12,
     "peyyala": 15
    },
    "thai": {
     "lexical": 6,
     "orthographic": 22,
-    "agrees_with_base": 62,
+    "agrees_with_base": 57,
     "word_division": 61,
     "omission": 3,
     "morphological": 2,
@@ -104,8 +111,8 @@
     "orthographic": 6,
     "morphological": 8,
     "lexical": 10,
-    "addition": 9,
-    "peyyala": 15
+    "peyyala": 15,
+    "addition": 4
    },
    "thai": {
     "lexical": 4,
@@ -118,15 +125,15 @@
   },
   "tokens_by_witness": {
    "sc": {
-    "added_tokens": 6,
+    "added_tokens": 5,
     "omitted_base_tokens": 2
    },
    "vri": {
-    "added_tokens": 6,
+    "added_tokens": 5,
     "omitted_base_tokens": 2
    },
    "bjt": {
-    "added_tokens": 30
+    "added_tokens": 11
    },
    "thai": {
     "omitted_base_tokens": 3
@@ -159,10 +166,10 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T00:51:49.452997+00:00",
+  "generated_at": "2026-11-20T05:56:45.655001+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/an/an11_16_collation.json",
-  "collation_algorithm_version": "2.2.3",
+  "collation_algorithm_version": "2.5.1",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
@@ -199,10 +206,10 @@
 {"pts":[285,286],"base":"anupāpuṇāti","category":"morphological","categories":["morphological"],"readings":[{"text":"anupāpuṇāti","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"anupāpuṇātī''ti","wits":["bjt"],"category":"morphological","singular":true,"dpd":["form"]}],"loc":{"sc":[271,272],"vri":[271,272],"bjt":[275,276],"thai":[267,268]},"page":"A v 343","sc_seg":"an11.16:4.8","n":31},
 {"pts":[287,289],"base":"ca paraṃ","category":"word_division","categories":["word_division"],"readings":[{"text":"ca paraṃ","wits":["pts","bjt"],"base":true,"dpd":["form","form"]},{"text":"caparaṃ","wits":["sc","vri","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[273,274],"vri":[273,274],"bjt":[277,279],"thai":[269,270]},"page":"A v 344","sc_seg":"an11.16:5.1","n":32},
 {"pts":[300,301],"base":"pītisukhaṃ","category":"word_division","categories":["word_division"],"readings":[{"text":"pītisukhaṃ","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"pīti sukhaṃ","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form","form"]}],"loc":{"sc":[285,286],"vri":[285,286],"bjt":[290,292],"thai":[281,282]},"page":"A v 344","sc_seg":"an11.16:5.1","n":33},
-{"pts":[301,301],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"dutiyaṃ jhānaṃ upasampajja viharati So iti paṭisaṃcikkhati idampi kho","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form",null,"form","form"]}],"loc":{"sc":[286,286],"vri":[286,286],"bjt":[292,301],"thai":[282,282]},"page":"A v 344","sc_seg":"an11.16:5.1","n":34},
+{"pts":[301,301],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"dutiyaṃ jhānaṃ upasampajja viharati So iti paṭisaṃcikkhati idampi kho","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form",null,"form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[286,286],"vri":[286,286],"bjt":[292,301],"thai":[282,282]},"page":"A v 344","sc_seg":"an11.16:5.1","heading":true,"heading_by":"title_words","n":34},
 {"pts":[303,303],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"abhisaṅkhataṃ abhisañcetayitaṃ yaṃ kho pana kiñci abhisaṅkhataṃ abhisañcetayitaṃ tadaniccaṃ nirodhadhammanti pajānāti so tattha ṭhito āsavānaṃ khayaṃ pāpunāti No","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form"],"features":["addition","expansion"]}],"loc":{"sc":[288,288],"vri":[288,288],"bjt":[303,321],"thai":[284,284]},"page":"A v 344","sc_seg":"an11.16:5.1","n":35},
 {"pts":[303,304],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts","sc","vri"],"base":true,"dpd":["form"]},{"text":"ce","wits":["bjt"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"peyyala","singular":true}],"loc":{"sc":[288,289],"vri":[288,289],"bjt":[321,322],"thai":[284,284]},"page":"A v 344","sc_seg":"an11.16:5.1","n":36},
-{"pts":[304,304],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"āsavānaṃ khayaṃ pāpunāti Teneva dhammarāgena tāya dhammanandiyā pañcannaṃ orambhāgiyānaṃ saññojanānaṃ parikkhayā opapātiko hoti tattha parinibbāyī anāvattidhammo tasmā lokā Puna ca paraṃ gahapati bhikkhu vitakkavicārānaṃ vūpasamā ajjhattaṃ sampasādanaṃ cetaso ekodibhāvaṃ avitakkaṃ avicāraṃ samādhijaṃ pīti sukhaṃ tatiyaṃ jhānaṃ upasampajja viharati So iti paṭisaṃcikkhati idampi kho","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form",null,"form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form"],"features":["addition","expansion"]}],"loc":{"sc":[289,289],"vri":[289,289],"bjt":[322,365],"thai":[284,284]},"page":"A v 344","sc_seg":"an11.16:5.2","n":37},
+{"pts":[304,304],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"āsavānaṃ khayaṃ pāpunāti Teneva dhammarāgena tāya dhammanandiyā pañcannaṃ orambhāgiyānaṃ saññojanānaṃ parikkhayā opapātiko hoti tattha parinibbāyī anāvattidhammo tasmā lokā Puna ca paraṃ gahapati bhikkhu vitakkavicārānaṃ vūpasamā ajjhattaṃ sampasādanaṃ cetaso ekodibhāvaṃ avitakkaṃ avicāraṃ samādhijaṃ pīti sukhaṃ tatiyaṃ jhānaṃ upasampajja viharati So iti paṭisaṃcikkhati idampi kho","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form",null,"form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[289,289],"vri":[289,289],"bjt":[322,365],"thai":[284,284]},"page":"A v 344","sc_seg":"an11.16:5.2","heading":true,"heading_by":"title_words","n":37},
 {"pts":[306,306],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"abhisaṅkhataṃ abhisañcetayitaṃ yaṃ kho pana kiñci abhisaṅkhataṃ abhisañcetayitaṃ tadaniccaṃ nirodhadhammanti pajānāti so tattha ṭhito āsavānaṃ khayaṃ pāpunāti No","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form"],"features":["addition","expansion"]}],"loc":{"sc":[291,291],"vri":[291,291],"bjt":[367,385],"thai":[286,286]},"page":"A v 344","sc_seg":"an11.16:5.2","n":38},
 {"pts":[306,307],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts","sc","vri"],"base":true,"dpd":["form"]},{"text":"ce","wits":["bjt"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"peyyala","singular":true}],"loc":{"sc":[291,292],"vri":[291,292],"bjt":[385,386],"thai":[286,286]},"page":"A v 344","sc_seg":"an11.16:5.2","n":39},
 {"pts":[307,307],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"āsavānaṃ khayaṃ pāpunāti Teneva dhammarāgena tāya dhammanandiyā pañcannaṃ orambhāgiyānaṃ saññojanānaṃ parikkhayā opapātiko hoti tattha parinibbāyī anāvattidhammo tasmā lokā Puna ca paraṃ gahapati bhikkhu vitakkavicārānaṃ vūpasamā ajjhattaṃ sampasādanaṃ cetaso ekodibhāvaṃ avitakkaṃ avicāraṃ samādhijaṃ pīti sukhaṃ","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form",null,"form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[292,292],"vri":[292,292],"bjt":[386,420],"thai":[286,286]},"page":"A v 344","sc_seg":"an11.16:5.3","n":40},
@@ -240,16 +247,16 @@
 {"pts":[480,499],"base":"arahatā sammāsambuddhena ekadhammo sammad-akkhāto yattha bhikkhuno appamattassa ātāpino pahitattassa viharato avimuttaṃ vā cittaṃ vimuccati aparikkhīṇā vā āsavā parikkhayaṃ gacchanti","category":"peyyala","categories":["peyyala"],"readings":[{"text":"arahatā sammāsambuddhena ekadhammo sammad-akkhāto yattha bhikkhuno appamattassa ātāpino pahitattassa viharato avimuttaṃ vā cittaṃ vimuccati aparikkhīṇā vā āsavā parikkhayaṃ gacchanti","wits":["pts","bjt","thai"],"base":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"]},{"text":"","wits":["sc","vri"],"category":"peyyala","features":["omission","expansion"]}],"loc":{"sc":[458,458],"vri":[458,458],"bjt":[593,612],"thai":[446,465]},"page":"A v 344","sc_seg":"an11.16:6.7","n":72},
 {"pts":[503,504],"base":"anupāpuṇāti","category":"morphological","categories":["morphological"],"readings":[{"text":"anupāpuṇāti","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"anupāpuṇātī''ti","wits":["bjt"],"category":"morphological","singular":true,"dpd":["form"]}],"loc":{"sc":[462,463],"vri":[462,463],"bjt":[616,617],"thai":[469,470]},"page":"A v 345","sc_seg":"an11.16:6.7","n":73},
 {"pts":[505,507],"base":"ca paraṃ","category":"word_division","categories":["word_division"],"readings":[{"text":"ca paraṃ","wits":["pts","bjt","thai"],"base":true,"dpd":["form","form"]},{"text":"caparaṃ","wits":["sc","vri"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[464,465],"vri":[464,465],"bjt":[618,620],"thai":[471,473]},"page":"A v 345","sc_seg":"an11.16:7.1","n":74},
-{"pts":[511,511],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"ekaṃ disaṃ pharitvā viharati Tathā dutiyaṃ disaṃ pharitvā viharati Tathā tatiyaṃ disaṃ pharitvā viharati Tathā catutthaṃ disaṃ pharitvā viharati Iti uddhamadho tiriyaṃ sabbadhi sabbattatāya sabbāvantaṃ lokaṃ karuṇāsahagatena cetasā vipulena mahaggatena appamāṇena averena abyāpajjhena pharitvā viharati So iti paṭisañcikkhati Ayampi kho karuṇā ceto vimutti abhisaṅkhatā abhisañcetayitā Yaṃ kho pana kiñci abhisaṅkhataṃ abhisañcetayitaṃ tadaniccaṃ nirodhadhammanti pajānāti So tattha ṭhito āsavānaṃ khayaṃ pāpuṇāti no","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[469,469],"vri":[469,469],"bjt":[624,685],"thai":[477,477]},"page":"A v 345","sc_seg":"an11.16:7.1","n":75},
+{"pts":[511,511],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"ekaṃ disaṃ pharitvā viharati Tathā dutiyaṃ disaṃ pharitvā viharati Tathā tatiyaṃ disaṃ pharitvā viharati Tathā catutthaṃ disaṃ pharitvā viharati Iti uddhamadho tiriyaṃ sabbadhi sabbattatāya sabbāvantaṃ lokaṃ karuṇāsahagatena cetasā vipulena mahaggatena appamāṇena averena abyāpajjhena pharitvā viharati So iti paṭisañcikkhati Ayampi kho karuṇā ceto vimutti abhisaṅkhatā abhisañcetayitā Yaṃ kho pana kiñci abhisaṅkhataṃ abhisañcetayitaṃ tadaniccaṃ nirodhadhammanti pajānāti So tattha ṭhito āsavānaṃ khayaṃ pāpuṇāti no","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[469,469],"vri":[469,469],"bjt":[624,685],"thai":[477,477]},"page":"A v 345","sc_seg":"an11.16:7.1","heading":true,"heading_by":"title_words","n":75},
 {"pts":[511,512],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts","sc","vri"],"base":true,"dpd":["form"]},{"text":"ce","wits":["bjt"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"peyyala","singular":true}],"loc":{"sc":[469,470],"vri":[469,470],"bjt":[685,686],"thai":[477,477]},"page":"A v 345","sc_seg":"an11.16:7.1","n":76},
-{"pts":[512,512],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"āsavānaṃ khayaṃ pāpuṇāti teneva dhammarāgena tāya dhammanandiyā pañcannaṃ orambhāgiyānaṃ saññojanānaṃ parikkhayā opapātiko hoti tattha parinibbāyī anāvattidhammo tasmā lokā Puna ca paraṃ gahapati bhikkhu muditāsahagatena cetasā ekaṃ disaṃ pharitvā viharati Tathā dutiyaṃ disaṃ pharitvā viharati Tathā tatiyaṃ disaṃ pharitvā viharati Tathā catutthaṃ disaṃ pharitvā viharati Iti uddhamadho tiriyaṃ sabbadhi sabbattatāya sabbāvantaṃ lokaṃ","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[470,470],"vri":[470,470],"bjt":[686,737],"thai":[477,477]},"page":"A v 345","sc_seg":"an11.16:7.2","n":77},
+{"pts":[512,512],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"āsavānaṃ khayaṃ pāpuṇāti teneva dhammarāgena tāya dhammanandiyā pañcannaṃ orambhāgiyānaṃ saññojanānaṃ parikkhayā opapātiko hoti tattha parinibbāyī anāvattidhammo tasmā lokā Puna ca paraṃ gahapati bhikkhu muditāsahagatena cetasā ekaṃ disaṃ pharitvā viharati Tathā dutiyaṃ disaṃ pharitvā viharati Tathā tatiyaṃ disaṃ pharitvā viharati Tathā catutthaṃ disaṃ pharitvā viharati Iti uddhamadho tiriyaṃ sabbadhi sabbattatāya sabbāvantaṃ lokaṃ","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[470,470],"vri":[470,470],"bjt":[686,737],"thai":[477,477]},"page":"A v 345","sc_seg":"an11.16:7.2","heading":true,"heading_by":"title_words","n":77},
 {"pts":[514,514],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"vipulena mahaggatena appamāṇena averena abyāpajjhena pharitvā viharati So iti paṭisañcikkhati Ayampi kho muditā ceto vimutti abhisaṅkhatā abhisañcetayitā Yaṃ kho pana kiñci abhisaṅkhataṃ abhisañcetayitaṃ tadaniccaṃ nirodhadhammanti pajānāti So tattha ṭhito āsavānaṃ khayaṃ pāpuṇāti no","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[472,472],"vri":[472,472],"bjt":[739,772],"thai":[479,479]},"page":"A v 345","sc_seg":"an11.16:7.2","n":78},
 {"pts":[514,515],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts","sc","vri"],"base":true,"dpd":["form"]},{"text":"ce","wits":["bjt"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"peyyala","singular":true}],"loc":{"sc":[472,473],"vri":[472,473],"bjt":[772,773],"thai":[479,479]},"page":"A v 345","sc_seg":"an11.16:7.2","n":79},
 {"pts":[515,515],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"āsavānaṃ khayaṃ pāpuṇāti teneva dhammarāgena tāya dhammanandiyā pañcannaṃ orambhāgiyānaṃ saññojanānaṃ parikkhayā opapātiko hoti tattha parinibbāyī anāvattidhammo tasmā lokā Puna ca paraṃ gahapati bhikkhu","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[473,473],"vri":[473,473],"bjt":[773,796],"thai":[479,479]},"page":"A v 345","sc_seg":"an11.16:7.3","n":80},
 {"pts":[515,516],"base":"upekhāsahagatena","category":"orthographic","categories":["orthographic"],"readings":[{"text":"upekhāsahagatena","wits":["pts"],"base":true,"singular":true,"dpd":["sandhi"]},{"text":"upekkhāsahagatena","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["gemination"],"dpd":["form"]}],"loc":{"sc":[473,474],"vri":[473,474],"bjt":[796,797],"thai":[479,480]},"page":"A v 345","sc_seg":"an11.16:7.3","n":81},
-{"pts":[523,523],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"disaṃ pharitvā viharati","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form"]}],"loc":{"sc":[481,481],"vri":[481,481],"bjt":[804,807],"thai":[487,487]},"page":"A v 345","sc_seg":"an11.16:7.3","n":82},
-{"pts":[525,525],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"disaṃ pharitvā viharati","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form"]}],"loc":{"sc":[483,483],"vri":[483,483],"bjt":[809,812],"thai":[489,489]},"page":"A v 345","sc_seg":"an11.16:7.3","n":83},
-{"pts":[527,527],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"disaṃ pharitvā viharati","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form"]}],"loc":{"sc":[485,485],"vri":[485,485],"bjt":[814,817],"thai":[491,491]},"page":"A v 345","sc_seg":"an11.16:7.4","n":84},
+{"pts":[523,523],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"disaṃ pharitvā viharati","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[481,481],"vri":[481,481],"bjt":[804,807],"thai":[487,487]},"page":"A v 345","sc_seg":"an11.16:7.3","n":82},
+{"pts":[525,525],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"disaṃ pharitvā viharati","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[483,483],"vri":[483,483],"bjt":[809,812],"thai":[489,489]},"page":"A v 345","sc_seg":"an11.16:7.3","n":83},
+{"pts":[527,527],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"disaṃ pharitvā viharati","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[485,485],"vri":[485,485],"bjt":[814,817],"thai":[491,491]},"page":"A v 345","sc_seg":"an11.16:7.4","n":84},
 {"pts":[528,530],"base":"uddham adho","category":"word_division","categories":["word_division"],"readings":[{"text":"uddham adho","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"uddhamadho","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[486,487],"vri":[486,487],"bjt":[818,819],"thai":[492,493]},"page":"A v 345","sc_seg":"an11.16:7.4","n":85},
 {"pts":[532,533],"base":"sabbatthatāya","category":"lexical","categories":["lexical"],"readings":[{"text":"sabbatthatāya","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"sabbattatāya","wits":["sc","vri","bjt","thai"],"category":"lexical","sim":0.909,"dpd":["form"]}],"loc":{"sc":[489,490],"vri":[489,490],"bjt":[821,822],"thai":[495,496]},"page":"A v 345","sc_seg":"an11.16:7.4","n":86},
 {"pts":[535,536],"base":"upekhāsahagatena","category":"orthographic","categories":["orthographic"],"readings":[{"text":"upekhāsahagatena","wits":["pts"],"base":true,"singular":true,"dpd":["sandhi"]},{"text":"upekkhāsahagatena","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["gemination"],"dpd":["form"]}],"loc":{"sc":[492,493],"vri":[492,493],"bjt":[824,825],"thai":[498,499]},"page":"A v 345","sc_seg":"an11.16:7.4","n":87},
@@ -326,6 +333,6 @@
 {"pts":[931,932],"base":"ca","category":"omission","categories":["omission"],"readings":[{"text":"ca","wits":["pts","bjt","thai"],"base":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"omission"}],"loc":{"sc":[802,802],"vri":[802,802],"bjt":[1243,1244],"thai":[860,861]},"page":"A v 347","sc_seg":"an11.16:11.3","n":158},
 {"pts":[935,937],"base":"kārāpesī ti","category":"word_division","categories":["word_division"],"readings":[{"text":"kārāpesī ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"kārāpesīti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[805,806],"vri":[805,806],"bjt":[1247,1248],"thai":[864,865]},"page":"A v 347","sc_seg":"an11.16:11.3","n":159},
 {"pts":[937,937],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Gopālaka","wits":["bjt"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[806,806],"vri":[806,806],"bjt":[1248,1249],"thai":[865,865]},"page":"A v 347","sc_seg":"an11.16:11.4","n":160},
-{"pts":[937,937],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","thai"],"base":true},{"text":"Chaṭṭhaṃ","wits":["sc","vri"],"category":"addition","dpd":["form"]},{"text":"suttaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[806,807],"vri":[806,807],"bjt":[1249,1250],"thai":[865,865]},"page":"A v 347","sc_seg":"an11.16:11.4","n":161}
+{"pts":[937,937],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","thai"],"base":true},{"text":"Chaṭṭhaṃ","wits":["sc","vri"],"category":"addition","dpd":["form"]},{"text":"suttaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[806,807],"vri":[806,807],"bjt":[1249,1250],"thai":[865,865]},"page":"A v 347","sc_seg":"an11.16:11.4","heading":true,"heading_by":"markup","n":161}
  ]
 }
