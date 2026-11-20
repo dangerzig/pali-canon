@@ -1,6 +1,6 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.1.2",
+ "algorithm_version": "2.2.3",
  "id": "an5_13",
  "collection": "an",
  "base": "pts",
@@ -19,7 +19,7 @@
   "thai": "Se"
  },
  "word_counts": {
-  "pts": 18,
+  "pts": 17,
   "sc": 16,
   "vri": 16,
   "bjt": 15,
@@ -29,60 +29,60 @@
  "alignment": {
   "sc": {
    "tokens": 16,
-   "identical_rate": 0.6667,
+   "identical_rate": 0.7059,
    "pairs": 15,
    "identical": 12,
    "merges": 1,
    "low_similarity_pairs": 1,
-   "base_unpaired": 1,
+   "base_unpaired": 0,
    "witness_unpaired": 0,
    "unanchored_base_tokens": 0
   },
   "vri": {
    "tokens": 16,
-   "identical_rate": 0.6667,
+   "identical_rate": 0.7059,
    "pairs": 15,
    "identical": 12,
    "merges": 1,
    "low_similarity_pairs": 1,
-   "base_unpaired": 1,
+   "base_unpaired": 0,
    "witness_unpaired": 0,
    "unanchored_base_tokens": 0
   },
   "bjt": {
    "tokens": 15,
-   "identical_rate": 0.6667,
+   "identical_rate": 0.7059,
    "pairs": 14,
    "identical": 12,
    "merges": 1,
    "low_similarity_pairs": 1,
-   "base_unpaired": 1,
+   "base_unpaired": 0,
    "witness_unpaired": 0,
    "unanchored_base_tokens": 0
   },
   "thai": {
    "tokens": 15,
-   "identical_rate": 0.7222,
+   "identical_rate": 0.7647,
    "pairs": 14,
    "identical": 13,
    "merges": 1,
    "low_similarity_pairs": 0,
-   "base_unpaired": 2,
+   "base_unpaired": 1,
    "witness_unpaired": 0,
    "unanchored_base_tokens": 0
   }
  },
  "stats": {
-  "base_tokens": 18,
-  "units": 16,
-  "varying_units": 5,
-  "entries": 4,
+  "base_tokens": 17,
+  "units": 15,
+  "varying_units": 4,
+  "entries": 3,
   "entries_by_category": {
    "orthographic": 1,
    "word_division": 1,
    "morphological": 0,
    "lexical": 1,
-   "omission": 1,
+   "omission": 0,
    "addition": 0,
    "peyyala": 0
   },
@@ -90,30 +90,27 @@
    "sc": {
     "orthographic": 1,
     "word_division": 1,
-    "omission": 1,
     "lexical": 1
    },
    "vri": {
     "orthographic": 1,
     "word_division": 1,
-    "omission": 1,
     "lexical": 1
    },
    "bjt": {
     "agrees_with_base": 1,
     "word_division": 1,
-    "omission": 1,
     "lexical": 1
    },
    "thai": {
     "agrees_with_base": 1,
     "word_division": 1,
-    "omission": 2
+    "omission": 1
    }
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 3
+    "base_reading": 2
    },
    "bjt": {
     "word_division": 1,
@@ -124,17 +121,11 @@
    }
   },
   "tokens_by_witness": {
-   "sc": {
-    "omitted_base_tokens": 1
-   },
-   "vri": {
-    "omitted_base_tokens": 1
-   },
-   "bjt": {
-    "omitted_base_tokens": 1
-   },
+   "sc": {},
+   "vri": {},
+   "bjt": {},
    "thai": {
-    "omitted_base_tokens": 2
+    "omitted_base_tokens": 1
    }
   },
   "weak_pairings": {
@@ -226,7 +217,6 @@
  "apparatus": [
 {"pts":[6,7],"base":"viriyabalaṃ","category":"orthographic","categories":["orthographic"],"readings":[{"text":"viriyabalaṃ","wits":["pts","bjt","thai"],"base":true,"dpd":["form"]},{"text":"vīriyabalaṃ","wits":["sc","vri"],"category":"orthographic","features":["vowel_length"],"dpd":["form"]}],"loc":{"sc":[6,7],"vri":[6,7],"bjt":[6,7],"thai":[6,7]},"page":"A iii 1","sc_seg":"an5.13:1.3","n":1},
 {"pts":[13,16],"base":"pañca balānī ti","category":"word_division","categories":["word_division"],"readings":[{"text":"pañca balānī ti","wits":["pts"],"base":true,"singular":true,"dpd":["form",null,"form"]},{"text":"pañca balānī”ti","wits":["sc","vri","thai"],"category":"word_division","dpd":["form","form"]},{"text":"pañcabalānīti","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[13,15],"vri":[13,15],"bjt":[13,14],"thai":[13,15]},"page":"A iii 1","sc_seg":"an5.13:1.4","n":2},
-{"pts":[16,17],"base":"XIV","category":"omission","categories":["omission"],"readings":[{"text":"XIV","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","vri","bjt","thai"],"category":"omission"}],"loc":{"sc":[15,15],"vri":[15,15],"bjt":[14,14],"thai":[15,15]},"page":"A iii 1","sc_seg":"an5.13:1.5","n":3},
-{"pts":[17,18],"base":"Pañc'","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Pañc'","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Tatiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.143,"weak_pairing":true,"dpd":["form"]},{"text":"Balavitthatasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.062,"weak_pairing":true,"singular":true,"dpd":["sandhi"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[15,16],"vri":[15,16],"bjt":[14,15],"thai":[15,15]},"page":"A iii 1","sc_seg":"an5.13:1.5","n":4}
+{"pts":[16,17],"base":"Pañc'","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Pañc'","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Tatiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.143,"weak_pairing":true,"dpd":["form"]},{"text":"Balavitthatasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.062,"weak_pairing":true,"singular":true,"dpd":["sandhi"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[15,16],"vri":[15,16],"bjt":[14,15],"thai":[15,15]},"page":"A iii 1","sc_seg":"an5.13:1.5","n":3}
  ]
 }

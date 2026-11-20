@@ -1,6 +1,6 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.1.2",
+ "algorithm_version": "2.2.3",
  "id": "sn46_72",
  "collection": "sn",
  "base": "pts",
@@ -68,9 +68,9 @@
    "word_division": 0,
    "morphological": 0,
    "lexical": 1,
-   "omission": 0,
+   "omission": 1,
    "addition": 0,
-   "peyyala": 2
+   "peyyala": 1
   },
   "readings_by_witness": {
    "sc": {
@@ -83,7 +83,7 @@
    },
    "thai": {
     "agrees_with_base": 1,
-    "peyyala": 2
+    "omission": 2
    }
   },
   "singular_readings": {
@@ -91,13 +91,15 @@
     "base_reading": 2
    },
    "thai": {
-    "peyyala": 1
+    "omission": 1
    }
   },
   "tokens_by_witness": {
    "sc": {},
    "vri": {},
-   "thai": {}
+   "thai": {
+    "omitted_base_tokens": 2
+   }
   },
   "weak_pairings": {
    "sc": 1,
@@ -124,7 +126,7 @@
  },
  "apparatus": [
 {"pts":[3,3],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","thai"],"base":true},{"text":"…pe…","wits":["sc","vri"],"category":"peyyala","dpd":["form"]}],"loc":{"sc":[3,4],"vri":[3,4],"thai":[3,3]},"page":"S v 133","sc_seg":"sn46.72:1.1","n":1},
-{"pts":[3,4],"base":"Anatta","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"Anatta","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"chaṭṭhaṃ","wits":["sc","vri"],"category":"lexical","sim":0.429,"weak_pairing":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"peyyala","singular":true,"features":["omission","expansion"]}],"loc":{"sc":[4,5],"vri":[4,5],"thai":[3,3]},"page":"S v 133","sc_seg":"sn46.72:1.2","n":2},
-{"pts":[4,5],"base":"I-VI","category":"peyyala","categories":["peyyala"],"readings":[{"text":"I-VI","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala","features":["omission","expansion"]}],"loc":{"sc":[5,5],"vri":[5,5],"thai":[3,3]},"page":"S v 133","sc_seg":"sn46.72:1.2","n":3}
+{"pts":[3,4],"base":"Anatta","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Anatta","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"chaṭṭhaṃ","wits":["sc","vri"],"category":"lexical","sim":0.429,"weak_pairing":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[4,5],"vri":[4,5],"thai":[3,3]},"page":"S v 133","sc_seg":"sn46.72:1.2","n":2},
+{"pts":[4,5],"base":"VI","category":"omission","categories":["omission","peyyala"],"readings":[{"text":"VI","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"peyyala","features":["omission","expansion"]},{"text":"","wits":["thai"],"category":"omission"}],"loc":{"sc":[5,5],"vri":[5,5],"thai":[3,3]},"page":"S v 133","sc_seg":"sn46.72:1.2","n":3}
  ]
 }
