@@ -1015,6 +1015,70 @@ def merge_staggered(units: list, toks: dict, base: str,
     return out, merges
 
 
+SPLIT_MIN_SIM = 0.7
+SPLIT_MIN_GAIN = 0.15
+
+
+def merge_split_words(units: list, toks: dict, base: str,
+                      min_sim: float = SPLIT_MIN_SIM, min_gain: float = SPLIT_MIN_GAIN):
+    """Merge two adjacent units when, for some witness, one of them is a bare
+    addition or omission and the other a differing pairing, and the two
+    together match the base much better than the pairing alone: a compound
+    divided differently or a sandhi (mn81 Ee kāḷāyapabhivattāni / Ce kalāya
+    paṭibhastāni; Ee hetu-dhammehi / hetūhi dhammehi; Ee n' atth' ayyo /
+    natthāyyā). The merged reading is then classified as one (word division,
+    or lexical with the word_division feature) instead of an addition or
+    omission plus a weak pairing. Returns (units, number of merges)."""
+    wits = [w for w in (units[0].spans if units else {}) if w != base]
+
+    def j(w, sp):
+        return ortho_key("".join(toks[w].keys[sp[0]:sp[1]]))
+
+    out, i, merges = [], 0, 0
+    while i < len(units):
+        u = units[i]
+        if i + 1 < len(units):
+            v = units[i + 1]
+            hit = False
+            for w in wits:
+                for bare, pair in ((u, v), (v, u)):
+                    b_b, w_b = bare.spans[base], bare.spans[w]
+                    is_add = b_b[1] == b_b[0] and w_b[1] > w_b[0]
+                    is_om = b_b[1] > b_b[0] and w_b[1] == w_b[0]
+                    if not (is_add or is_om):
+                        continue
+                    bp, wp = j(base, pair.spans[base]), j(w, pair.spans[w])
+                    if not bp or not wp or bp == wp:
+                        continue
+                    whole = _window_span(units, i, i + 1, w)
+                    if whole is None:
+                        continue
+                    bw = ortho_key(j(base, u.spans[base]) + j(base, v.spans[base]))
+                    ww = j(w, whole)
+                    if similarity(bw, ww) >= min_sim and similarity(bw, ww) - similarity(bp, wp) >= min_gain:
+                        hit = True
+                        break
+                if hit:
+                    break
+            if hit:
+                spans = {base: (u.spans[base][0], v.spans[base][1])}
+                ok = True
+                for w in wits:
+                    sp = _window_span(units, i, i + 1, w)
+                    if sp is None:
+                        ok = False
+                        break
+                    spans[w] = sp
+                if ok:
+                    out.append(Unit((u.base[0], v.base[1]), spans))
+                    merges += 1
+                    i += 2
+                    continue
+        out.append(u)
+        i += 1
+    return out, merges
+
+
 # ---------------------------------------------------------------------------
 # Classification
 # ---------------------------------------------------------------------------
@@ -1321,6 +1385,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         if para_starts and "sc" in links else []
     units = build_units(base, toks, links)
     units, staggered = merge_staggered(units, toks, base)
+    units, split_words = merge_split_words(units, toks, base)
 
     apparatus = []
     n_units = len(units)
@@ -1353,6 +1418,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
     stats["boundary_slips_suppressed"] = len(slips)
     stats["staggered_units_merged"] = staggered
+    stats["split_word_units_merged"] = split_words
     stats["boundary_slip_readings_flagged"] = sum(
         1 for e in apparatus for r in e["readings"] if r.get("boundary_slip"))
     if low_units:
