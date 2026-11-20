@@ -617,6 +617,19 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestStaggeredAdditions:
+    def test_same_added_text_placed_apart_is_merged(self):
+        toks = {"pts": T("ca", "pts"), "sc": T("ca yaṃ taṃ ariyā"),
+                "vri": T("ca yaṃ taṃ ariyā"), "bjt": T("ca yantaṃ ariyā")}
+        U = cc.Unit
+        units = [U((0, 1), {"pts": (0, 1), "sc": (0, 1), "vri": (0, 1), "bjt": (0, 1)}),
+                 U((1, 1), {"pts": (1, 1), "sc": (1, 2), "vri": (1, 1), "bjt": (1, 1)}),
+                 U((1, 1), {"pts": (1, 1), "sc": (2, 4), "vri": (1, 4), "bjt": (1, 3)})]
+        out, n = cc.merge_staggered(units, toks, "pts")
+        assert n == 1 and len(out) == 2
+        assert out[1].spans == {"pts": (1, 1), "sc": (1, 4), "vri": (1, 4), "bjt": (1, 3)}
+
+
 class TestSuspectWitnesses:
     def test_absolute_and_relative_screen(self):
         al = {"sc": {"identical_rate": 0.6}, "vri": {"identical_rate": 0.62},

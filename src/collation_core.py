@@ -944,6 +944,77 @@ def build_units(base: str, toks: dict, links: dict) -> list:
     return units
 
 
+def _window_span(units, i, j, w):
+    """A witness's span over units i..j: its non-empty spans must follow each
+    other (empty spans carry no position); None if they do not."""
+    spans = [units[k].spans[w] for k in range(i, j + 1)]
+    full = [sp for sp in spans if sp[1] > sp[0]]
+    if not full:
+        return (spans[0][0], spans[0][0])
+    for a, b in zip(full, full[1:]):
+        if b[0] != a[1]:
+            return None
+    return (full[0][0], full[-1][1])
+
+
+STAGGER_MAX_UNITS = 6
+STAGGER_MAX_BASE = 6
+
+
+def merge_staggered(units: list, toks: dict, base: str,
+                    max_units: int = STAGGER_MAX_UNITS, max_base: int = STAGGER_MAX_BASE):
+    """Merge runs of adjacent units in which two witnesses have the same text
+    over the run but differ unit by unit: the same added (or omitted) words were
+    placed at different points for different witnesses (vinaya-02: Ce and Se
+    write out the same clause, Ce's copy one unit earlier). After the merge the
+    witnesses with identical text share one reading. Runs span at most
+    max_units units and max_base base words, and must be contiguous in every
+    witness. Returns (units, number of merges)."""
+    wits = list(units[0].spans) if units else []
+
+    def key(w, lo, hi):
+        return ortho_key("".join(toks[w].keys[lo:hi]))
+
+    def varies(u):
+        return len({tuple(toks[w].keys[lo:hi]) for w, (lo, hi) in u.spans.items()}) > 1
+
+    out, i, merges = [], 0, 0
+    while i < len(units):
+        u = units[i]
+        best = None
+        if varies(u):
+            for j in range(i + 1, min(i + max_units, len(units))):
+                v = units[j]
+                if v.base[1] - u.base[0] > max_base:
+                    break
+                if any(_window_span(units, i, j, w) is None for w in wits):
+                    break
+                if not varies(v):
+                    continue
+                whole = {w: key(w, *_window_span(units, i, j, w)) for w in wits}
+                for x in range(len(wits)):
+                    for y in range(x + 1, len(wits)):
+                        a, b = wits[x], wits[y]
+                        if whole[a] == whole[b] and any(
+                                key(a, *units[k].spans[a]) != key(b, *units[k].spans[b])
+                                for k in range(i, j + 1)):
+                            best = j
+                            break
+                    if best is not None:
+                        break
+                if best is not None:
+                    break
+        if best is None:
+            out.append(u)
+            i += 1
+            continue
+        v = units[best]
+        out.append(Unit((u.base[0], v.base[1]), {w: _window_span(units, i, best, w) for w in wits}))
+        merges += 1
+        i = best + 1
+    return out, merges
+
+
 # ---------------------------------------------------------------------------
 # Classification
 # ---------------------------------------------------------------------------
@@ -1249,6 +1320,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     low_units = _low_identity_units(toks, base, links, links_pre, sc_segments) \
         if para_starts and "sc" in links else []
     units = build_units(base, toks, links)
+    units, staggered = merge_staggered(units, toks, base)
 
     apparatus = []
     n_units = len(units)
@@ -1280,6 +1352,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         e["n"] = i
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
     stats["boundary_slips_suppressed"] = len(slips)
+    stats["staggered_units_merged"] = staggered
     stats["boundary_slip_readings_flagged"] = sum(
         1 for e in apparatus for r in e["readings"] if r.get("boundary_slip"))
     if low_units:
