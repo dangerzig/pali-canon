@@ -404,6 +404,13 @@ class TestCollatorGlue:
         for raw, keys in cases:
             assert cc.tokenize_witness(cn.clean_gretil_text(raw), "pts").keys == keys, raw
 
+    def test_witness_editorial_labels(self):
+        import collate_nikaya as cn
+        assert cc.tokenize_witness(cn.clean_vri_text("1 . (Ka) ye keci (Kha) ye vā"), "vri").keys == ["ye", "keci", "ye", "vā"]
+        assert cc.tokenize_witness(cn.clean_bjt_text("vattabbe?\n\nSa. Paṭikkhepo: nahevaṃ\n\nPa. Pu: puggalo"), "bjt").keys == ["vattabbe", "nahevaṃ", "puggalo"]
+        assert cc.tokenize_witness(cn.clean_sc_segments([{"id": "ps1.1:1.1", "pali": "<b>Kiṃ sīlan</b>ti cetanā"}]), "sc").keys == ["kiṃ", "sīlanti", "cetanā"]
+        assert cc.tokenize_witness(cn.clean_gretil_text("ARIYAVAGGO CXLV. Sāvatthi CCI kho"), "pts").keys == ["ariyavaggo", "sāvatthi", "kho"]
+
     def test_sc_headings_excluded(self):
         import collate_nikaya as cn
         assert cn.is_sc_heading("dn1:0.2") and cn.is_sc_heading("dn1:1.0") and cn.is_sc_heading("dn1:1.11.0")
@@ -538,6 +545,44 @@ class TestPeyyalaPerReading:
         res = collate(pts="eko dve tayo cattāro", thai="eko pe cattāro", bjt="eko dve bhikkhave tayo cattāro")
         cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if r["wits"] == ["bjt"]}
         assert "addition" in cats
+
+
+class TestPeyyalaWindowAndHeadings:
+    def test_written_out_near_but_not_adjacent_to_pe(self):
+        # sn35.101-like: Ce writes out; Ee abbreviates three words later
+        res = collate(pts="taṃ vo pahīnaṃ hitāya sukhāya bhavissati pe mano na",
+                      bjt="taṃ vo pahīnaṃ kāyo na tumhākaṃ taṃ pajahatha hitāya sukhāya bhavissati sotaṃ mano na")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if not r.get("base")}
+        assert "addition" not in cats
+
+    def test_heading_flagged_and_not_counted(self):
+        res = collate(pts="dhammo Vasavatti atha", sc="dhammo Vasavattisuttāni atha")
+        e = res["apparatus"][0]
+        assert e.get("heading") is True
+        assert sum(res["stats"]["entries_by_category"].values()) == 0
+        assert res["stats"]["heading_entries"] == 1
+
+    def test_caps_title_is_heading(self):
+        res = collate(pts="cāti OGHAVAGGO atha", sc="cāti ogharāsi atha")
+        assert res["apparatus"][0].get("heading") is True
+
+
+class TestHubComposition:
+    def test_compose_covers_all_tokens(self):
+        base = "eko pe cha".split()
+        hub = "eko dve tayo cattāro pañca cha".split()
+        wit = "eko dve tayo bhikkhave cattāro pañca cha".split()
+        l = cc.compose_links(cc.align_pair(base, hub), cc.align_pair(hub, wit), 3, 6, 7)
+        _check_cover(l, 3, 7)
+
+    def test_hub_keeps_witnesses_consistent(self):
+        toks = {"pts": T("eko pe cha", "pts"), "sc": T("eko dve tayo cattāro cha"),
+                "vri": T("eko dve tayo cattāro cha"), "bjt": T("eko dve tayo catāro cha")}
+        res = cc.collate_tokens(toks, hub="sc")
+        # Be agrees with M everywhere: never in a reading of its own
+        assert all(r["wits"] != ["vri"] for e in res["apparatus"] for r in e["readings"])
+        assert any(r["wits"] == ["bjt"] and r["text"] == "catāro" or "catāro" in r["text"]
+                   for e in res["apparatus"] for r in e["readings"])
 
 
 class TestPeyyalaRuns:

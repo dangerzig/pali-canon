@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.2.3"
+ALGORITHM_VERSION = "2.3.0"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -430,6 +430,38 @@ def _unique_anchors(a, a0, a1, b, b0, b1):
     return []
 
 
+FORWARD_WINDOW = 3000
+
+
+def _forward_anchors(a, a0, a1, b, b0, b1):
+    """Monotone anchors for repetitive text: scanning the base, a word k-gram is an
+    anchor at its first occurrence in the witness within FORWARD_WINDOW words after
+    the current witness position (k = 8, else 5). Sequential repetition (the same
+    formula many times in order) is then matched copy by copy."""
+    from bisect import bisect_left as _bl
+    for k in (8, 5):
+        if a1 - a0 < k or b1 - b0 < k:
+            continue
+        idx = {}
+        for j in range(b0, b1 - k + 1):
+            idx.setdefault(tuple(b[j:j + k]), []).append(j)
+        out, cur, i = [], b0, a0
+        while i <= a1 - k:
+            poss = idx.get(tuple(a[i:i + k]))
+            if poss:
+                q = _bl(poss, cur)
+                if q < len(poss) and poss[q] <= cur + FORWARD_WINDOW:
+                    p = poss[q]
+                    out.append((i, p, k))
+                    cur = p + k
+                    i += k
+                    continue
+            i += 1
+        if out:
+            return out
+    return []
+
+
 @lru_cache(maxsize=1 << 18)
 def _merge_ok(split: tuple, joined: str) -> bool:
     # quick rejects: same first letter; joined length within the sandhi slack
@@ -536,8 +568,21 @@ def align_pair(a: list, b: list, stats: Optional[PairStats] = None) -> list:
         if n * m <= NW_MAX_CELLS:
             _nw(a, a0, a1, b, b0, b1, out)
             continue
-        # Large block with no unique exact anchor (repetitive formulas or
-        # non-corresponding text): chunk proportionally along the diagonal.
+        # Large block with no globally unique anchor (repetitive formulas, as in
+        # the Yamaka and Paṭṭhāna): anchor greedily on word 8-grams (then 5-grams)
+        # found in the witness at or shortly after the current position.
+        fwd = _forward_anchors(a, a0, a1, b, b0, b1)
+        if fwd:
+            tasks, pa, pb = [], a0, b0
+            for i, j, k in fwd:
+                tasks.append(("blk", pa, i, pb, j))
+                for d in range(k):
+                    tasks.append(("lnk", (i + d, i + d + 1, j + d, j + d + 1)))
+                pa, pb = i + k, j + k
+            tasks.append(("blk", pa, a1, pb, b1))
+            stack.extend(reversed(tasks))
+            continue
+        # Non-corresponding text: chunk proportionally along the diagonal.
         if stats is not None:
             stats.unanchored_tokens += n
         steps = max(1, (max(n, m) + CHUNK - 1) // CHUNK)
@@ -556,6 +601,43 @@ def align_pair(a: list, b: list, stats: Optional[PairStats] = None) -> list:
                     out.append((ca1, ca1, j, j + 1))
             else:
                 _nw(a, ca0, ca1, b, cb0, cb1, out)
+    return out
+
+
+def compose_links(l_bh: list, l_hw: list, nb: int, nh: int, nw: int) -> list:
+    """Base-witness links through a hub witness: base<->hub composed with hub<->witness.
+
+    Used where the base differs structurally from the other witnesses (the PTS
+    Abhidhamma abbreviates what M, Be, Ce, and Se write out): the non-base
+    witnesses are aligned with the hub (M), which shares their structure, so they
+    stay mutually consistent; only base<->hub carries the hard alignment. Returns a
+    monotone link list covering every base and witness token once."""
+    lo = [-1] * nh
+    hi = [-1] * nh
+    for h0, h1, w0, w1 in l_hw:
+        if h1 > h0 and w1 > w0:
+            for h in range(h0, h1):
+                lo[h], hi[h] = w0, w1
+    out, wc = [], 0
+    for a0, a1, h0, h1 in l_bh:
+        js = [(lo[h], hi[h]) for h in range(h0, h1) if lo[h] >= 0]
+        if js:
+            j0, j1 = min(x for x, _ in js), max(y for _, y in js)
+            j0 = max(j0, wc)
+            for j in range(wc, j0):          # witness words before: additions at gap a0
+                out.append((a0, a0, j, j + 1))
+            if a1 > a0:
+                if j1 > j0:
+                    out.append((a0, a1, j0, j1))
+                else:
+                    out.extend((i, i + 1, j0, j0) for i in range(a0, a1))
+            else:
+                out.extend((a0, a0, j, j + 1) for j in range(j0, j1))
+            wc = max(wc, j1)
+        else:
+            out.extend((i, i + 1, wc, wc) for i in range(a0, a1))
+    for j in range(wc, nw):
+        out.append((nb, nb, j, j + 1))
     return out
 
 
@@ -872,7 +954,8 @@ def _page_at(page_breaks, idx):
 
 
 def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
-                   page_prefix: str = "", neighbours: Optional[dict] = None) -> dict:
+                   page_prefix: str = "", neighbours: Optional[dict] = None,
+                   hub: Optional[str] = None) -> dict:
     """Collate the token streams of the available witnesses.
 
     toks: witness -> Tokens (only witnesses that exist for this text).
@@ -889,9 +972,19 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     others = [w for w in witnesses if w != base]
     n = len(toks[base])
     links, diag = {}, {}
+    use_hub = hub is not None and hub in toks and hub != base
+    if use_hub:
+        hub_ps = PairStats()
+        l_bh = align_pair(toks[base].keys, toks[hub].keys, hub_ps)
     for w in others:
         ps = PairStats()
-        links[w] = align_pair(toks[base].keys, toks[w].keys, ps)
+        if use_hub and w == hub:
+            links[w], ps = l_bh, hub_ps
+        elif use_hub:
+            l_hw = align_pair(toks[hub].keys, toks[w].keys, ps)
+            links[w] = compose_links(l_bh, l_hw, n, len(toks[hub]), len(toks[w]))
+        else:
+            links[w] = align_pair(toks[base].keys, toks[w].keys, ps)
         identical = pairs = merges = low = 0
         for a0, a1, b0, b1 in links[w]:
             if a1 - a0 == 1 and b1 - b0 == 1:
@@ -929,6 +1022,9 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     _peyyala_runs(apparatus, base)
     slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
     apparatus = [e for e in apparatus if not e.get("_slip_only")]
+    for e in apparatus:
+        if _is_heading(e):
+            e["heading"] = True
     apparatus = _merge_omission_runs(apparatus, base)
     for e in apparatus + slips:
         e.pop("_slip_only", None)
@@ -960,19 +1056,22 @@ def _primary(cats):
     return "peyyala" if cats else None
 
 
+PEYYALA_WINDOW = 8   # entries at most this many base words apart belong to one run
+
+
 def _peyyala_runs(app, base="pts"):
     """Abbreviation against written-out text is not an omission or addition.
 
-    Entries that are contiguous in the base (no agreeing unit between them)
-    form a run. The abbreviating witnesses of a run are those with the
-    abbreviation marker in any of its readings. An omission by a witness that
-    abbreviates in the run, and an addition by any witness where the base
-    abbreviates in the run, are the two sides of one abbreviation: they are
+    Entries at most PEYYALA_WINDOW base words apart form a run. The
+    abbreviating witnesses of a run are those with the abbreviation marker in
+    any of its readings. An omission by a witness that abbreviates in the run,
+    and an addition by a witness while some other witness abbreviates in the
+    run, are the two sides of one abbreviation: they are
     recategorized as peyyala (feature 'expansion'). Other readings keep their
     category, so an abbreviation never hides a real difference."""
     runs, cur = [], []
     for e in app:
-        if cur and e["pts"][0] <= cur[-1]["pts"][1]:
+        if cur and e["pts"][0] - cur[-1]["pts"][1] <= PEYYALA_WINDOW:
             cur.append(e)
         else:
             if cur:
@@ -992,7 +1091,12 @@ def _peyyala_runs(app, base="pts"):
                 if cat == "omission":
                     hit = [w for w in r["wits"] if w in abbrev]
                 elif cat == "addition":
-                    hit = list(r["wits"]) if base in abbrev else []
+                    # written out here while another witness (the base or not)
+                    # abbreviates nearby
+                    # (a single added word next to another edition's abbreviation
+                    # is still an addition; a written-out passage is not)
+                    others = abbrev - set(r["wits"])
+                    hit = list(r["wits"]) if (base in others or (others and len(r["_keys"]) >= 4)) else []
                 else:
                     hit = []
                 rest = [w for w in r["wits"] if w not in hit]
@@ -1005,6 +1109,25 @@ def _peyyala_runs(app, base="pts"):
             if changed:
                 e["readings"] = new_readings
                 _recategorize(e)
+
+
+_HEADING_WORD_RE = re.compile(
+    r"(?:vaggo|vaggā|vaggaṃ|vaggassa|suttaṃ|suttāni|suttanto|uddānaṃ|uddānagāthā|"
+    r"niṭṭhito|niṭṭhitā|niṭṭhitaṃ|samatto|samattā|samattaṃ|paṇṇāsako|paṇṇāsakaṃ|"
+    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo)$")
+
+
+def _is_heading(e) -> bool:
+    """Entry in a title, heading, vagga or uddāna name: the PTS base is printed in
+    capitals (PTS titles), or a reading contains a title word (…vaggo, …suttaṃ,
+    …suttāni, uddānaṃ, niṭṭhito, samatto, …paṇṇāsako, nipāto, bhāṇavāro)."""
+    words = [w for w in re.findall(r"[^\W\d_]+", e["base"])]
+    if words and all(len(w) >= 3 and w.isupper() for w in words):
+        return True
+    for r in e["readings"]:
+        if any(_HEADING_WORD_RE.search(k) for k in r.get("_keys", ())):
+            return True
+    return False
 
 
 BOUNDARY_WINDOW = 3
@@ -1211,12 +1334,14 @@ def _merge_omission_runs(app, base):
 
 def _stats(app, base, witnesses, n_base, n_units, varying):
     others = [w for w in witnesses if w != base]
-    by_cat = Counter(e["category"] for e in app)
+    by_cat = Counter(e["category"] for e in app if not e.get("heading"))
     by_w = {w: Counter() for w in others}
     sing = {w: Counter() for w in witnesses}
     tok = {w: Counter() for w in others}
     weak = Counter()
     for e in app:
+        if e.get("heading"):
+            continue
         for r in e["readings"]:
             if r.get("boundary_slip"):
                 continue
@@ -1241,6 +1366,7 @@ def _stats(app, base, witnesses, n_base, n_units, varying):
         "units": n_units,
         "varying_units": varying,
         "entries": len(app),
+        "heading_entries": sum(1 for e in app if e.get("heading")),
         "entries_by_category": {c: by_cat.get(c, 0) for c in CATEGORIES},
         "readings_by_witness": {w: dict(by_w[w]) for w in others},
         "singular_readings": {w: dict(sing[w]) for w in witnesses if sing[w]},
