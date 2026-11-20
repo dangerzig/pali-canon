@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.7.2)
+# Five-witness collation: method (algorithm 2.7.3)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -138,8 +138,7 @@ preferred. Operational definitions, applied in this order:
    inflectional ending (a fixed list of nominal and verbal endings) from each
    word leaves the same stem, doubled letters folded (*tumhe*/*tumhehi*,
    *bhikkhu*/*bhikkhū*, *ubbillāvitā*/*ubbilāvino*, *paṭijāgaronti*/
-   *paṭijāgarenti*). Word-final vowel length is therefore morphological, not
-   orthographic. Stem-internal spellings (*santuṭṭo*/*santuṭṭho*,
+   *paṭijāgarenti*). (Since 2.7.3 the DPD decides; see §12.) Stem-internal spellings (*santuṭṭo*/*santuṭṭho*,
    *parisandeti*/*parisanneti*) and misspellings (*vattababo*/*vattabbo*) are
    lexical. Enclitic particles are not endings: a particle added or dropped
    (*mayaṃ*/*mayampi*, *musā ti*/*musā*) is an addition or omission with the
@@ -335,3 +334,19 @@ without them (`all`, `reliable`).
   against the place where the witness has those words verbatim (within 600
   words). A word-by-word pairing of a different line (two or more
   substitutions of dissimilar words, the whole not similar) is one reading.
+
+## 12. Morphology in 2.7.3
+
+- Vowel length is folded word-finally too (orthographic: *udāyi*/*udāyī*,
+  *bhikkhu*/*bhikkhū*). Capitals and quote marks were already folded.
+- Particles are split off sandhi-aware before the ending test: quotative *ti*
+  after a lengthened vowel or after *n* from the niggahīta (*saddhammanti*),
+  *pi*/*api* (*tvampi*), *va*/*eva*/*yeva*/*ñeva*, *ca*/*ñca*, *ce*, also
+  with an elided syllable before *ti* (*sakko'ti*). Same stem, particle
+  added or dropped: addition or omission (feature `particle`).
+- An elided final vowel (*ām' ayya*/*āma ayya*) and a division with the
+  final niggahīta of the joined form (*evam eva*/*evamevaṃ*) are word
+  division (features `elision`, `niggahita`).
+- Morphological needs both forms to be inflections of a common DPD headword;
+  a form DPD does not know (*paṭicci*) and a sandhi contraction (*metaṃ*/
+  *me*) are lexical. (Without the DPD the ending list of §5 decides.)

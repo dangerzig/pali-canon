@@ -20,6 +20,12 @@ def T(text, w="sc"):
     return cc.tokenize_witness(text, w)
 
 
+@pytest.fixture(autouse=True)
+def _no_dpd_lexicon(monkeypatch):
+    """Logic tests use the ending list, not the DPD lexicon, unless they ask."""
+    monkeypatch.setattr(cc, "HEADWORDS", None)
+
+
 def collate(**texts):
     toks = {w: T(t, w) for w, t in texts.items() if t is not None}
     return cc.collate_tokens(toks)
@@ -81,12 +87,12 @@ class TestOrthoKey:
         ("nāḷandaṃ", "nālandaṃ"),         # ḷ/l
         ("paṭhavī", "pathavī"),           # retroflex/dental
         ("vyākaroti", "byākaroti"),       # vy/by
+        ("udāyi", "udāyī"),               # final vowel length (since 2.7.3)
     ])
     def test_equal(self, a, b):
         assert cc.ortho_key(a) == cc.ortho_key(b)
 
     @pytest.mark.parametrize("a,b", [
-        ("bhikkhu", "bhikkhū"),           # final vowel length is morphology
         ("dhamma", "dhammaṃ"),            # presence of a nasal ending
         ("pāṭika", "pāthika"),            # aspiration kept
         ("nādika", "nātika"),             # voicing kept
@@ -201,7 +207,7 @@ class TestClassifyReading:
         (("bhikkhusaṃghañ", "ca"), ("bhikkhusaṃghañca",), "word_division"),
         (("ten", "upasaṃkami"), ("tenupasaṅkami",), "word_division"),
         (("tumhe",), ("tumhehi",), "morphological"),
-        (("bhikkhu",), ("bhikkhū",), "morphological"),
+        (("bhikkhu",), ("bhikkhū",), "orthographic"),     # final length folded (2.7.3)
         (("ubbillāvitā",), ("ubbilāvino",), "morphological"),
         (("āha",), ("avoca",), "lexical"),
         ((), ("bhikkhave",), "addition"),
@@ -701,6 +707,33 @@ class TestMorphologyStrict:
         assert c == cat, (b, r, c, f)
         if cat in ("addition", "omission") or b == ("ajānīye", "ca"):
             assert "particle" in f
+
+
+class TestMorphology7b:
+    @pytest.mark.parametrize("b,r,cat", [
+        (("udāyi",), ("udāyī",), "orthographic"),                 # final vowel length
+        (("paṇḍakasaññī",), ("paṇḍakasaññi",), "orthographic"),
+        (("saddhammaṃ",), ("saddhammanti",), "addition"),         # fused ti, ṃ -> n
+        (("buddhānasāsananti",), ("buddhānasāsanaṃ",), "omission"),
+        (("sakkosi",), ("sakkoti",), "addition"),                 # sakko'ti: ti with elision
+        (("taṃ",), ("taññeva",), "addition"),
+        (("bhīto",), ("bhītova",), "addition"),
+        (("ām", "ayya"), ("āma", "ayya"), "word_division"),       # elided vowel
+        (("evam", "eva"), ("evamevaṃ",), "word_division"),        # niggahīta + division
+        (("metaṃ",), ("me",), "lexical"),                          # me + etaṃ
+        (("vedanā",), ("vedanaṃ",), "morphological"),
+    ])
+    def test_categories(self, b, r, cat):
+        assert cc.classify_reading(b, r)[0] == cat
+
+    def test_dpd_decides_morphology(self, monkeypatch):
+        import collate_nikaya as cn
+        if not cn.DPD_DB.exists():
+            pytest.skip("no DPD database")
+        monkeypatch.setattr(cc, "HEADWORDS", cn.dpd_headwords)
+        assert cc.classify_reading(("paṭicca",), ("paṭicci",))[0] == "lexical"     # paṭicci: not a DPD form
+        assert cc.classify_reading(("tathāgato",), ("tathāgatā",))[0] == "morphological"
+        assert cc.classify_reading(("samāpajjissasi",), ("samāpajjasi",))[0] == "morphological"
 
 
 class TestDisplacedFormula:
