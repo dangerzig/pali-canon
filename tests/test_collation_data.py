@@ -225,3 +225,27 @@ def test_every_entry_cites_volume_and_page(collations):
         by[coll] = (a + n, b + p1)
     for coll, (n, p1) in by.items():
         assert p1 <= 0.01 * n, (coll, p1, n)
+
+
+def test_stats_categories_equal_recount_of_critical(collations):
+    """_stats.json (scope all) counts each entry under the category stored in
+    data/critical (one definition: the most significant non-peyyāla category)."""
+    from collections import Counter
+    if not CRIT.exists():
+        pytest.skip("no critical output")
+    stats = json.loads((COLL / "_stats.json").read_text())
+    excluded = {(x["collection"], x["id"]) for x in stats["excluded_texts"]}
+    count = Counter()
+    for f in collations:
+        coll, cid = f.parent.name, f.name.replace("_collation.json", "")
+        if (coll, cid) in excluded:
+            continue
+        ed = json.loads((CRIT / coll / f"{cid}_critical.json").read_text(encoding="utf-8"))
+        for e in ed["apparatus"]:
+            if e.get("heading"):
+                continue
+            if any(not r.get("base") and not r.get("heading") and not r.get("boundary_slip")
+                   and any(w != "pts" for w in r["wits"]) for r in e["readings"]):
+                count[e["category"]] += 1
+    got = {k: v for k, v in stats["scopes"]["all"]["ALL"]["entries_by_category"].items() if v}
+    assert dict(count) == got

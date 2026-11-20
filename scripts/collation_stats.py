@@ -107,7 +107,9 @@ def _add_text(scope, d, suspect_wits):
                     scope["dpd_by_category"][cat][dc] += 1
         if rel_cats:
             scope["entries"] += 1
-            scope["entries_by_category"][min(rel_cats, key=core.PRECEDENCE.index)] += 1
+            # the released-data rule (method doc §5, collation_core._primary): the
+            # most significant non-peyyāla category, peyyāla only if nothing else
+            scope["entries_by_category"][core._primary(rel_cats)] += 1
     for w, a in d["alignment"].items():
         scope["alignment"][w]["texts"] += 1
         scope["alignment"][w]["base_tokens"] += st["base_tokens"]
