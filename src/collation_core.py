@@ -352,11 +352,16 @@ def sandhi_equal(split: tuple, joined: tuple) -> bool:
         if x[0] in _VOWELS and y[0] in _VOWELS:
             used.update(js)
             continue
-        # nasal assimilated at the junction: paṭhamaṃ jhānaṃ / paṭhamajjhānaṃ
-        if x[0] not in _VOWELS and y[0] not in _VOWELS and \
-                x.replace("m", "") == y.replace("m", "") and x.replace("m", ""):
-            used.update(js)
-            continue
+        # nasal assimilated at the junction: paṭhamaṃ jhānaṃ / paṭhamajjhānaṃ;
+        # an elided final n (n' eva / neva, ten' upasaṃkami / tenupasaṅkami;
+        # the fold makes it m); ṃ + y assimilated to ññ (taṃ yev' ettha /
+        # taññevettha; ññ folds to ñ) (R3-4)
+        if x[0] not in _VOWELS and y[0] not in _VOWELS:
+            fx, fy = x.replace("n", "m"), y.replace("n", "m")
+            if fx == fy or (fx.replace("m", "") == fy.replace("m", "") and fx.replace("m", "")) \
+                    or {fx, fy} == {"my", "ñ"}:
+                used.update(js)
+                continue
         return False
     return True
 
