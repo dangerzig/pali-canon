@@ -1435,13 +1435,15 @@ def _clitic_parts(keys: tuple) -> list:
                 if w.endswith(x) and len(w) - len(x) >= 3 and any(
                         len(p) == 2 and p[1] == x for p in SPLITS(keys[0])):
                     todo.append((w[:-len(x)], [x] + c))
-            # a short stem with an attached particle where the DPD deconstructor
-            # gives that split (yepi = ye + api, meti = me + iti, teva = te +
-            # eva, ahudeva = ahu + eva): the letter rule above needs a stem of
-            # three letters (R3-2)
+            # a short stem (up to four letters) with an attached particle where
+            # the DPD deconstructor gives that split (yepi = ye + api, meti =
+            # me + iti, teva = te + eva, ahudeva = ahu + eva, ceva = ca + eva):
+            # the letter rule above needs a stem of three letters and misses
+            # the sandhi consonant (R3-2). Longer forms keep the letter rules
+            # (jānanti is not jānaṃ + iti)
             if w == keys[0]:
                 for p in SPLITS(keys[0]):
-                    if len(p) == 2 and p[0] and p[1] in _CLITICS_FREE:
+                    if len(p) == 2 and 0 < len(p[0]) <= 4 and p[1] in _CLITICS_FREE:
                         todo.append((p[0], [p[1]] + c))
     return out
 

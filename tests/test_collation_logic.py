@@ -1126,6 +1126,21 @@ class TestParticlesRound9:
         assert cc.classify_reading(("yaṃ", "rūpā"), ("ye", "rūpā"))[0] == "morphological"
         assert cc.classify_reading(("ca",), ("ce",))[0] == "lexical"
 
+    def test_short_form_plus_particle(self, monkeypatch):
+        # R3-2: a short form with an attached particle the DPD confirms is a
+        # particle addition, not morphology; yad / yaṃ is a sandhi spelling
+        import collate_nikaya as cn
+        if not cn.DPD_DB.exists():
+            pytest.skip("no DPD database")
+        monkeypatch.setattr(cc, "HEADWORDS", cn.dpd_headwords)
+        monkeypatch.setattr(cc, "SPLITS", cn.dpd_splits)
+        for a, b in (("ye", "yepi"), ("me", "meti"), ("te", "teva"), ("so", "sopi"), ("ahu", "ahudeva")):
+            assert cc.classify_reading((a,), (b,)) == ("addition", ["addition", "particle"]), (a, b)
+        assert cc.classify_reading(("yad",), ("yaṃ",))[0] == "orthographic"
+        assert cc.classify_reading(("yan",), ("yaṃ",))[0] == "orthographic"
+        assert cc.classify_reading(("yaṃ",), ("ye",))[0] == "morphological"
+        assert cc.classify_reading(("jānāti",), ("jānanti",))[0] == "morphological"
+
 
 class TestDuplicateWithSlip:
     def test_mixed_slip_merge_keeps_witness_counted(self):
