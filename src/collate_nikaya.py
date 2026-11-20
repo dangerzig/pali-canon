@@ -218,8 +218,9 @@ _CLAUSE_RE = re.compile(r"[^.;:?!()\[\]\n]+")
 
 def _strip_english(text: str) -> str:
     def repl(m):
-        words = re.findall(r"[A-Za-z]+", m.group(0))
-        if sum(1 for w in words if w.lower() in _EN_WORDS) >= 3:
+        words = re.findall(rf"[{_L_PTS}]+", m.group(0))   # whole words (diacritics included)
+        en = sum(1 for w in words if w.lower() in _EN_WORDS)
+        if en >= 3 and en >= 0.25 * len(words) and len(words) <= 80:
             return " "
         return m.group(0)
     return _CLAUSE_RE.sub(repl, text)
