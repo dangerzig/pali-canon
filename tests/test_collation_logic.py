@@ -959,6 +959,31 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestDisplacedAdditionAndShortRun:
+    def test_addition_at_wrong_copy_realigned(self):
+        b = "p q r s t a b c d e u v w x a b c d e k l m n o".split()
+        w = list(b)
+        n = len(b)
+        # witness-first view of a displaced addition: the witness's first copy
+        # unpaired, the base's second copy unpaired
+        L = [(i, i + 1, i, i + 1) for i in range(5)]
+        L += [(i, i + 1, 5, 5) for i in range(5, 10)]
+        L += [(i, i + 1, i - 5, i - 4) for i in range(10, 19)]
+        L += [(19, 19, 14 + d, 15 + d) for d in range(5)]
+        L += [(i, i + 1, i, i + 1) for i in range(19, n)]
+        base_first = cc._swap(L)          # as collate_tokens holds it
+        fixed, k = cc.repair_displaced(cc._swap(base_first), w, b)
+        assert k >= 1 and cc._n_ident(cc._swap(fixed), b, w) == n
+
+    def test_short_run_with_long_word_is_tried(self):
+        b = "paṭhavīdhātu āpodhātu tejodhātu nirujjhanti seyyathīdaṃ paṭhavīdhātu āpodhātu".split()
+        w = "paṭhavīdhātu āpodhātu tejodhātu nirujjhanti seyyathīdaṃ paṭhavīdhātu āpodhātu".split()
+        L = [(0, 1, 0, 1), (1, 2, 1, 2), (2, 3, 2, 3), (3, 4, 3, 4), (4, 5, 4, 4),
+             (5, 5, 4, 5), (5, 6, 5, 6), (6, 7, 6, 7)]
+        fixed, k = cc.repair_displaced(L, b, w)
+        assert cc._n_ident(fixed, b, w) == len(b)
+
+
 class TestNidanaAbbreviation:
     def test_place_nidanam_is_marker(self):
         import collate_nikaya as cn
