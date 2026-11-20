@@ -731,6 +731,13 @@ class TestPtsEnglishRemnants:
         assert "…pe…" in toks and "dhammā" in toks
 
 
+class TestPageLabels:
+    def test_volume_in_sentinel(self):
+        import collate_nikaya as cn
+        t = cn.label_pages(cn.clean_gretil_text("[page 023] Tena samayena [page 024] buddho"), "suttavibhanga1")
+        assert [lab for _, lab in cc.tokenize_witness(t, "pts").page_breaks] == ["Vin iii 23", "Vin iii 24"]
+
+
 class TestPtsInstructions:
     def test_notes_become_peyyala(self):
         import collate_nikaya as cn
