@@ -1107,6 +1107,42 @@ class TestDuplicateWithSlip:
         assert r["wits"] == ["bjt", "thai"] and not r.get("boundary_slip")
         cc._recategorize(e)
         assert e["category"] == "omission"
+        assert r["slip_wits"] == ["thai"]
+        assert cc.witness_category(r, "thai") is None and cc.witness_category(r, "bjt") == "omission"
+
+    def test_slip_and_expansion_keep_entry_peyyala(self):
+        # M/Be/Se expand an abbreviation; Ce's same (empty) reading is a slip:
+        # the merged reading stays peyyāla and Ce is not counted (R3-1)
+        e = {"readings": [{"text": "me", "wits": ["pts"], "base": True},
+                          {"text": "", "wits": ["sc", "vri", "thai"], "category": "peyyala",
+                           "features": ["omission", "expansion"]},
+                          {"text": "", "wits": ["bjt"], "category": "omission", "boundary_slip": True}]}
+        cc._merge_duplicate_readings(e, 5)
+        r = e["readings"][1]
+        assert r["category"] == "peyyala" and r["slip_wits"] == ["bjt"]
+        assert not r.get("boundary_slip") and not r.get("expansion_wits")
+        assert e["category"] == "peyyala"
+        assert [cc.witness_category(r, w) for w in r["wits"]] == ["peyyala", "peyyala", None, "peyyala"]
+
+    def test_all_slipped_stays_slip(self):
+        e = {"readings": [{"text": "me", "wits": ["pts"], "base": True},
+                          {"text": "", "wits": ["sc"], "category": "omission", "boundary_slip": True},
+                          {"text": "", "wits": ["bjt"], "category": "peyyala", "boundary_slip": True}]}
+        cc._merge_duplicate_readings(e, 5)
+        r = e["readings"][1]
+        assert r.get("boundary_slip") and not r.get("slip_wits")
+
+    def test_three_way_merge_keeps_each_status(self):
+        e = {"readings": [{"text": "a", "wits": ["pts"], "base": True},
+                          {"text": "", "wits": ["sc"], "category": "peyyala", "features": ["expansion"]},
+                          {"text": "", "wits": ["vri"], "category": "omission"},
+                          {"text": "", "wits": ["thai"], "category": "omission", "boundary_slip": True}]}
+        assert cc._merge_duplicate_readings(e, 5) == 2
+        r = e["readings"][1]
+        assert r["category"] == "omission" and r["expansion_wits"] == ["sc"] and r["slip_wits"] == ["thai"]
+        st = cc._stats([dict(e, category="omission", pts=[0, 1])], "pts", ["pts", "sc", "vri", "thai"], 1, 1, 1)
+        rbw = st["readings_by_witness"]
+        assert rbw["sc"] == {"peyyala": 1} and rbw["vri"] == {"omission": 1} and rbw["thai"] == {}
 
 
 class TestUniqueReadings:

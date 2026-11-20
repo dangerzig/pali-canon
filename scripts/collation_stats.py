@@ -20,7 +20,9 @@ and writes one JSON with, for each scope (collection, 'pitaka:<name>', ALL):
 
 Texts marked excluded_from_stats by the collator (the Cullaniddesa: GRETIL has Part I
 only) are listed and left out. Boundary slips (readings caused by where a unit boundary
-falls) are not counted; their number is reported.
+falls) are not counted; their number is reported. Readings merged from several
+witnesses with the same text keep each witness's status: witnesses in 'expansion_wits'
+count as peyyāla and witnesses in 'slip_wits' are not counted (core.witness_category).
 
 Every count is given twice: 'all', and 'reliable', which leaves out a witness's
 readings in the texts where that witness is suspect.
@@ -89,8 +91,12 @@ def _add_text(scope, d, suspect_wits):
                 if r.get("singular") and "pts" in r["wits"]:
                     scope["singular_readings"]["pts"]["base_reading"] += 1
                 continue
-            cat = r["category"]
+            # per-witness category: a merged reading keeps each witness's
+            # status (expansion_wits count as peyyāla, slip_wits not at all)
+            wcats = {w: core.witness_category(r, w) for w in wits}
+            wits = [w for w in wits if wcats[w]]
             for w in wits:
+                cat = wcats[w]
                 scope["readings_by_witness"][w][cat] += 1
                 if cat == "omission":
                     scope["tokens_by_witness"][w]["omitted_base_tokens"] += e["pts"][1] - e["pts"][0]
@@ -99,6 +105,7 @@ def _add_text(scope, d, suspect_wits):
                 if r.get("weak_pairing"):
                     scope["weak_pairings"][w] += 1
             if wits:
+                cat = core._primary([wcats[w] for w in wits])
                 rel_cats.append(cat)
                 if r.get("singular"):
                     scope["singular_readings"][wits[0]][cat] += 1

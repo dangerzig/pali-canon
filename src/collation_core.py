@@ -1920,21 +1920,55 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats["line_units_merged"] = line_units
     stats["boundary_slip_readings_flagged"] = sum(
         1 for e in apparatus for r in e["readings"] if r.get("boundary_slip"))
+    stats["boundary_slip_witnesses_in_merged_readings"] = sum(
+        len(r.get("slip_wits") or ()) for e in apparatus for r in e["readings"])
     if low_units:
         stats["low_identity_units"] = low_units
     return {"apparatus": apparatus, "stats": stats, "alignment": diag,
             "witnesses": witnesses, "base": base, "boundary_slips": slips}
 
 
+def witness_category(r, w):
+    """The category of reading `r` for witness `w`: None for the base reading
+    and for a boundary-slip witness (not counted), 'peyyala' for a witness in
+    'expansion_wits' (the words are an abbreviation effect for it), else the
+    reading's category. After the duplicate-reading merge one reading can
+    stand for witnesses with different statuses; this is the per-witness view
+    that the statistics use."""
+    if r.get("base") or r.get("boundary_slip") or w in (r.get("slip_wits") or ()):
+        return None
+    if w in (r.get("expansion_wits") or ()):
+        return "peyyala"
+    return r.get("category")
+
+
+def _per_witness_status(x):
+    """{witness: (category, slipped)} of one (possibly already merged) reading."""
+    exp = set(x.get("expansion_wits") or ())
+    slip = set(x.get("slip_wits") or ())
+    return {w: ("peyyala" if w in exp else x.get("category"),
+                bool(x.get("boundary_slip")) or w in slip) for w in x["wits"]}
+
+
 def _merge_duplicate_readings(e, n_av: int) -> int:
     """One reading per text (schema invariant). The peyyāla rules decide per
     witness, so one text can end up in two readings (Ce's 'kho me' an
     expansion, Be's the same words an addition). Their witnesses are merged
-    into one reading; its category is the most significant non-peyyāla one
-    (as for entries), and the witnesses for which the words are a written-out
-    abbreviation are listed in 'expansion_wits'. A non-base reading with the
-    base text joins the base reading. Returns the number of readings merged."""
+    into one reading that keeps each witness's status:
+
+    - 'expansion_wits': witnesses for which the words are a peyyāla effect
+      (their own reading was classed peyyala); they count as peyyāla, not
+      under the reading's category;
+    - 'slip_wits': witnesses for which the reading is a boundary slip (not
+      counted); when every witness slipped, the reading is boundary_slip;
+    - 'category': the most significant non-peyyāla category of the counted
+      (non-slip) witnesses, as for entries; peyyala if they are all
+      abbreviation effects.
+
+    A non-base reading with the base text joins the base reading. Returns the
+    number of readings merged."""
     by_text, out, merged = {}, [], 0
+    status = {}
     for r in e["readings"]:
         t = r["text"]
         if t in by_text:
@@ -1943,12 +1977,8 @@ def _merge_duplicate_readings(e, n_av: int) -> int:
             if keep.get("base"):
                 keep["wits"] = sorted(set(keep["wits"]) | set(r["wits"]), key=WITNESSES.index)
                 continue
-            exp = set(keep.get("expansion_wits", []))
-            for x in (keep, r):
-                if x.get("category") == "peyyala" and "expansion" in (x.get("features") or []):
-                    exp |= set(x["wits"])
-            cats = [x.get("category") for x in (keep, r) if x.get("category")]
-            keep["category"] = _primary(cats)
+            st = status.setdefault(id(keep), _per_witness_status(keep))
+            st.update(_per_witness_status(r))
             feats = []
             for x in (keep, r):
                 for f in (x.get("features") or []):
@@ -1957,11 +1987,19 @@ def _merge_duplicate_readings(e, n_av: int) -> int:
             if feats:
                 keep["features"] = feats
             keep["wits"] = sorted(set(keep["wits"]) | set(r["wits"]), key=WITNESSES.index)
-            # a boundary slip stays one only when every merged witness slipped
-            if not (keep.get("boundary_slip") and r.get("boundary_slip")):
-                keep.pop("boundary_slip", None)
-            if exp and keep["category"] != "peyyala":
-                keep["expansion_wits"] = sorted(exp, key=WITNESSES.index)
+            counted = [c for c, sl in st.values() if c and not sl]
+            keep["category"] = _primary(counted) or _primary([c for c, _ in st.values() if c])
+            slipped = [w for w, (_, sl) in st.items() if sl]
+            for k in ("boundary_slip", "slip_wits", "expansion_wits"):
+                keep.pop(k, None)
+            if slipped and len(slipped) == len(st):
+                keep["boundary_slip"] = True
+            elif slipped:
+                keep["slip_wits"] = sorted(slipped, key=WITNESSES.index)
+            if keep["category"] != "peyyala":
+                exp = [w for w, (c, sl) in st.items() if c == "peyyala" and not sl]
+                if exp:
+                    keep["expansion_wits"] = sorted(exp, key=WITNESSES.index)
             keep.pop("singular", None)
             if len(keep["wits"]) == 1 and n_av >= 3:
                 keep["singular"] = True
@@ -2698,17 +2736,21 @@ def _stats(app, base, witnesses, n_base, n_units, varying):
                     continue
                 if r.get("base"):
                     by_w[w]["agrees_with_base"] += 1
-                else:
-                    by_w[w][r["category"]] += 1
-                    if r.get("weak_pairing"):
-                        weak[w] += 1
-                    if r["category"] == "omission":
-                        tok[w]["omitted_base_tokens"] += e["pts"][1] - e["pts"][0]
-                    elif r["category"] == "addition":
-                        tok[w]["added_tokens"] += len(r["text"].split())
+                    continue
+                cat = witness_category(r, w)
+                if cat is None:
+                    continue
+                by_w[w][cat] += 1
+                if r.get("weak_pairing"):
+                    weak[w] += 1
+                if cat == "omission":
+                    tok[w]["omitted_base_tokens"] += e["pts"][1] - e["pts"][0]
+                elif cat == "addition":
+                    tok[w]["added_tokens"] += len(r["text"].split())
             if r.get("singular"):
-                c = "base_reading" if r.get("base") else r["category"]
-                sing[r["wits"][0]][c] += 1
+                c = "base_reading" if r.get("base") else witness_category(r, r["wits"][0])
+                if c:
+                    sing[r["wits"][0]][c] += 1
     return {
         "base_tokens": n_base,
         "units": n_units,
