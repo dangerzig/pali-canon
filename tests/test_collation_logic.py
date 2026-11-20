@@ -569,6 +569,15 @@ class TestPeyyalaWindowAndHeadings:
         assert sum(res["stats"]["entries_by_category"].values()) == 0
         assert res["stats"]["heading_entries"] == 1
 
+    def test_heading_per_reading(self):
+        # sn52.5: Se sārīputto is a spelling variant; Ce kaṇṭakīsuttaṃ is a title
+        res = collate(pts="atha Sāriputto āyasmā", thai="atha sārīputto āyasmā",
+                      bjt="atha kaṇṭakīsuttaṃ āyasmā")
+        e = res["apparatus"][0]
+        assert not e.get("heading") and e["category"] == "orthographic"
+        assert any(r.get("heading") for r in e["readings"])
+        assert res["stats"]["entries_by_category"]["orthographic"] == 1
+
     def test_caps_title_is_heading(self):
         res = collate(pts="cāti OGHAVAGGO atha", sc="cāti ogharāsi atha")
         assert res["apparatus"][0].get("heading") is True
