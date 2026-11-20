@@ -1201,7 +1201,7 @@ def sc_heading_markers(segments: list):
 # ==================== Concordance units (DN, MN, SN, AN) ====================
 
 UNIT_COLLECTIONS = ("dn", "mn", "sn", "an")
-NEIGHBOUR_WORDS = 6
+NEIGHBOUR_WORDS = 80   # long boundary differences reach about 30 words
 # Texts collated but left out of corpus statistics, with the reason.
 EXCLUDED_FROM_STATS = {
     ("kn", "cnd"): "GRETIL PTS Cullaniddesa has Part I only (the Suttanipāta verses); "
