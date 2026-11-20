@@ -617,6 +617,19 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestDifferentLine:
+    def test_other_line_is_one_reading(self):
+        res = collate(pts="dāyakato visujjhati Sā dakkhiṇā n' ev' ubhato visujjhati Yo vītarāgo",
+                      sc="dāyakato visujjhati Na taṃ dānaṃ vipulapphalanti brūmi Yo vītarāgo")
+        app = [e for e in res["apparatus"] if not e.get("heading")]
+        assert len(app) == 1 and app[0]["category"] == "lexical"
+        assert app[0]["base"] == "Sā dakkhiṇā n' ev' ubhato visujjhati"
+
+    def test_similar_line_keeps_word_entries(self):
+        res = collate(pts="evaṃ me sutaṃ ekaṃ samayaṃ bhagavā", sc="evam me sutaṃ ekaṃ samayam bhagavā")
+        assert len(res["apparatus"]) == 2
+
+
 class TestUddanaAtTitlePosition:
     def test_base_uddana_m_lacks_is_heading(self):
         toks = {"pts": T("bhikkhave ti yodhā parisā mitto vaggo", "pts"),

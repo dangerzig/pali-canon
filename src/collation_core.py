@@ -719,7 +719,7 @@ def _low_identity_units(toks, base, links, links_pre, sc_segments, min_tokens=30
 
 
 DISPLACED_MIN_RUN = 4
-DISPLACED_WINDOW = 400
+DISPLACED_WINDOW = 600
 
 
 def _insertion_runs(links, min_run):
@@ -738,16 +738,37 @@ def _insertion_runs(links, min_run):
 
 def repair_displaced(links: list, bk: list, wk: list,
                      min_run: int = DISPLACED_MIN_RUN, window: int = DISPLACED_WINDOW):
-    """Repeated formula paired with the wrong copy (sn40.10, Mahāvagga
-    kaṭhina): a run of base words the witness is recorded as omitting, and an
-    unpaired stretch of the witness a little way off. The stretch from the one
-    to the other is re-aligned on its own (between identical pairs on either
-    side) and kept if it pairs more identical words. Returns (links, number
-    of repairs)."""
-    def ident(i):
-        a0, a1, b0, b1 = links[i]
+    """A run of base words the witness is recorded as omitting, while the
+    witness has the words a little way off: an unpaired stretch of the witness
+    (repeated formula paired with the wrong copy: sn40.10, Mahāvagga kaṭhina),
+    or the same words verbatim, not identically paired (a long repetitive or
+    written-out stretch where the global alignment drifted: MN 149 Ce, Kv
+    Ce). The stretch from the run to that place is re-aligned on its own
+    (between identical pairs on either side) and kept if it pairs more
+    identical words. Returns (links, number of repairs)."""
+    from bisect import bisect_left as _bl, bisect_right as _br
+
+    def ident(q):
+        a0, a1, b0, b1 = links[q]
         return a1 - a0 == 1 and b1 - b0 == 1 and bk[a0] == wk[b0]
-    repairs, i, ins_runs, ins_y = 0, 0, None, []
+
+    def try_window(i, r, k):
+        s_i, e_i = min(i, k), max(r - 1, k)
+        s_i = next((q for q in range(s_i - 1, -1, -1) if ident(q) and links[s_i][0] - links[q][0] >= 3), -1)
+        e_i = next((q for q in range(e_i + 1, len(links)) if ident(q) and links[q][0] - links[e_i][1] >= 3), len(links))
+        bs = links[s_i][1] if s_i >= 0 else 0
+        ws = links[s_i][3] if s_i >= 0 else 0
+        be = links[e_i][0] if e_i < len(links) else len(bk)
+        we = links[e_i][2] if e_i < len(links) else len(wk)
+        if be - bs > 3 * window or we - ws > 3 * window or we < ws:
+            return None
+        old = links[s_i + 1:e_i]
+        new = [(x0 + bs, x1 + bs, y0 + ws, y1 + ws) for x0, x1, y0, y1 in align_pair(bk[bs:be], wk[ws:we])]
+        if _n_ident(new, bk, wk) > _n_ident(old, bk, wk):
+            return s_i, e_i, new
+        return None
+
+    repairs, i, ins_runs, ins_y, idw, starts = 0, 0, None, [], None, None
     while i < len(links):
         a0, a1, b0, b1 = links[i]
         # a run of consecutive base-only links
@@ -757,38 +778,48 @@ def repair_displaced(links: list, bk: list, wk: list,
         if r == i or links[r - 1][1] - a0 < min_run:
             i = max(r, i + 1)
             continue
-        # an unpaired stretch of the witness (an insertion of at least min_run
-        # words) nearby: the other half of a displaced pairing
         lo, hi = max(0, b0 - window), min(len(wk), b0 + window)
         if ins_runs is None:
             ins_runs = _insertion_runs(links, min_run)
             ins_y = [y for _, _, y in ins_runs]
-        from bisect import bisect_left as _bl
-        c0, c1 = _bl(ins_y, lo), _bl(ins_y, hi + 1)
-        ins = [(q, t) for q, t, _ in ins_runs[c0:c1]]
-        if not ins:
-            i = r
-            continue
-        kq = min(ins, key=lambda qt: abs(links[qt[0]][2] - b0))
-        k = kq[1] if kq[0] > i else kq[0]
-        s_i, e_i = min(i, k), max(r - 1, k)
-        s_i = next((q for q in range(s_i - 1, -1, -1) if ident(q) and links[s_i][0] - links[q][0] >= 3), -1)
-        e_i = next((q for q in range(e_i + 1, len(links)) if ident(q) and links[q][0] - links[e_i][1] >= 3), len(links))
-        bs = links[s_i][1] if s_i >= 0 else 0
-        ws = links[s_i][3] if s_i >= 0 else 0
-        be = links[e_i][0] if e_i < len(links) else len(bk)
-        we = links[e_i][2] if e_i < len(links) else len(wk)
-        if be - bs > 3 * window or we - ws > 3 * window:
-            i = r
-            continue
-        old = links[s_i + 1:e_i]
-        new = [(x0 + bs, x1 + bs, y0 + ws, y1 + ws) for x0, x1, y0, y1 in align_pair(bk[bs:be], wk[ws:we])]
-        if _n_ident(new, bk, wk) > _n_ident(old, bk, wk):
-            links = links[:s_i + 1] + new + links[e_i:]
-            repairs += 1
-            ins_runs = None
-            i = s_i + 1 + len(new)
-        else:
+            idw = {links[q][2] for q in range(len(links)) if ident(q)}
+            starts = [ln[2] for ln in links]
+        cands = []
+        # (a) the nearest unpaired stretch of the witness
+        ins = [(q, t) for q, t, _ in ins_runs[_bl(ins_y, lo):_bl(ins_y, hi + 1)]]
+        if ins:
+            kq = min(ins, key=lambda qt: abs(links[qt[0]][2] - b0))
+            cands.append(kq[1] if kq[0] > i else kq[0])
+        # (b) the run's words verbatim in the witness, not identically paired
+        probe = ortho_key("".join(bk[a0:a0 + min_run]))
+        chars, owner = [], []
+        for t in range(lo, hi):
+            o = ortho_key(wk[t])
+            chars.append(o)
+            owner.extend([t] * len(o))
+        wstr, hits, pos = "".join(chars), [], -1
+        pos = wstr.find(probe)
+        while pos >= 0 and len(hits) < 3:
+            j = owner[pos]
+            if (pos == 0 or owner[pos - 1] != j) and j not in idw:
+                hits.append(j)
+            pos = wstr.find(probe, pos + 1)
+        for j in sorted(hits, key=lambda x: abs(x - b0)):
+            k = max(0, _br(starts, j) - 1)
+            if k not in cands:
+                cands.append(k)
+        done = False
+        for k in cands:
+            res = try_window(i, r, k)
+            if res:
+                s_i, e_i, new = res
+                links = links[:s_i + 1] + new + links[e_i:]
+                repairs += 1
+                ins_runs = None
+                i = s_i + 1 + len(new)
+                done = True
+                break
+        if not done:
             i = r
     return links, repairs
 
@@ -1031,6 +1062,66 @@ def _window_span(units, i, j, w):
         if b[0] != a[1]:
             return None
     return (full[0][0], full[-1][1])
+
+
+LINE_MIN_BASE = 3
+LINE_MAX_BASE = 12
+LINE_MAX_SIM = 0.5
+
+
+def merge_dissimilar_runs(units: list, toks: dict, base: str):
+    """A different line or clause aligned word by word (MN 142: Ee 'Sā
+    dakkhiṇā n' ev' ubhato visujjhati' against 'Na taṃ dānaṃ vipulapphalanti
+    brūmi'): a run of adjacent units in which some witness differs from the
+    base in every unit and the run's text as a whole is not similar to the
+    base (< 0.5) is one unit, so the line is one reading instead of
+    word-level pieces and a spurious omission. Runs cover 3 to 12 base words.
+    Returns (units, number of merges)."""
+    wits = [w for w in (units[0].spans if units else {}) if w != base]
+
+    def keys(w, sp):
+        return tuple(toks[w].keys[sp[0]:sp[1]])
+
+    def joined(w, sp):
+        return ortho_key("".join(toks[w].keys[sp[0]:sp[1]]))
+
+    out, i, merges = [], 0, 0
+    while i < len(units):
+        best = None
+        for w in wits:
+            j = i
+            while (j < len(units) and keys(w, units[j].spans[w]) != keys(base, units[j].spans[base])
+                   and units[j].base[1] - units[i].base[0] <= LINE_MAX_BASE):
+                j += 1
+            j -= 1
+            if j <= i or units[j].base[1] - units[i].base[0] < LINE_MIN_BASE:
+                continue
+            sw = _window_span(units, i, j, w)
+            if sw is None:
+                continue
+            jb = ortho_key("".join(toks[base].keys[units[i].base[0]:units[j].base[1]]))
+            if similarity(jb, joined(w, sw)) < LINE_MAX_SIM and (best is None or j > best):
+                best = j
+        if best is None:
+            out.append(units[i])
+            i += 1
+            continue
+        spans = {base: (units[i].base[0], units[best].base[1])}
+        ok = True
+        for w in wits:
+            sp = _window_span(units, i, best, w)
+            if sp is None:
+                ok = False
+                break
+            spans[w] = sp
+        if not ok:
+            out.append(units[i])
+            i += 1
+            continue
+        out.append(Unit((units[i].base[0], units[best].base[1]), spans))
+        merges += 1
+        i = best + 1
+    return out, merges
 
 
 STAGGER_MAX_UNITS = 6
@@ -1476,6 +1567,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         units = [x.split(":")[0] for x in sc_segments]
         unit_starts = [i for i in range(len(units)) if i == 0 or units[i] != units[i - 1]]
     links_pre = {}
+    displaced = 0
     para_starts = None
     if sc_segments is not None and "sc" in toks and len(sc_segments) == len(toks["sc"]):
         para_starts = paragraph_starts(sc_segments)
@@ -1528,6 +1620,8 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
                         h = next((b2m[a] for a in range(start, start + 50) if a in b2m), None)
                     unit = sc_segments[h].split(":")[0] if h is not None and h < len(sc_segments) else "?"
                     reanchored[unit] = reanchored.get(unit, 0) + gain
+        links[w], nrep = repair_displaced(links[w], toks[base].keys, toks[w].keys)
+        displaced += nrep
         identical = pairs = merges = low = 0
         for a0, a1, b0, b1 in links[w]:
             if a1 - a0 == 1 and b1 - b0 == 1:
@@ -1553,15 +1647,12 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
             diag[w]["reanchored_identical_gain"] = sum(reanchored.values())
             diag[w]["reanchored_units"] = dict(sorted(reanchored.items(), key=lambda x: -x[1]))
 
-    displaced = 0
-    for w in others:
-        links[w], nrep = repair_displaced(links[w], toks[base].keys, toks[w].keys)
-        displaced += nrep
     low_units = _low_identity_units(toks, base, links, links_pre, sc_segments) \
         if para_starts and "sc" in links else []
     units = build_units(base, toks, links)
     units, staggered = merge_staggered(units, toks, base)
     units, split_words = merge_split_words(units, toks, base)
+    units, line_units = merge_dissimilar_runs(units, toks, base)
 
     apparatus = []
     n_units = len(units)
@@ -1598,6 +1689,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats["peyyala_contiguous_readings"] = peyyala_contiguous
     stats["displaced_formula_repairs"] = displaced
     stats["split_word_units_merged"] = split_words
+    stats["line_units_merged"] = line_units
     stats["boundary_slip_readings_flagged"] = sum(
         1 for e in apparatus for r in e["readings"] if r.get("boundary_slip"))
     if low_units:
