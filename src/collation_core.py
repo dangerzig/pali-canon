@@ -1,0 +1,1249 @@
+"""Multi-witness collation core: tokenization, alignment, variation units, classification.
+
+This module replaces the PTS-pivot difflib collation of earlier releases. It is
+pure Python, deterministic, and has no data dependencies except the optional DPD
+annotation (see ``DpdAnnotator``). The method is documented for the paper in
+``docs/collation_method.md``; the output schema in ``docs/critical_edition_schema.md``.
+
+Overview
+--------
+1. **Tokenization** (``tokenize_witness``). A token is a maximal run of Pāli
+   letters. Hyphens inside a word (PTS compound hyphens) and quotation marks
+   between letters with no space (SC/VRI ``bhikkhusatehī”ti``) do not break a
+   token. Only *encoding* differences are folded in the comparison key: letter
+   case, Unicode composition, and ``ṁ``/``ŋ`` (transliteration schemes for the same
+   letter ṃ). Every other difference between witnesses is kept and recorded.
+   The surface form (with case, hyphens, apostrophes) is kept for display.
+   Peyyāla (abbreviation) markers written ``…pe…``, ``-pe-``, ``.pe.``, ``…la…``,
+   ``…pa…``, ``[pe`` become one canonical marker token ``pe``. PTS page markers
+   (``\\x00PB<label>\\x00`` sentinels inserted by the loaders) are recorded as
+   metadata on the following token, never as tokens.
+2. **Pairwise alignment** (``align_pair``) of the base witness with each other
+   witness: exact anchors first (common prefix/suffix, then tokens and token
+   k-grams that are unique in both ranges, chained by longest increasing
+   subsequence, recursively), then a Needleman-Wunsch alignment inside every
+   remaining differing block, scored by orthography-aware character similarity,
+   with 2:1, 3:1, 1:2 and 1:3 merges when the joined and split readings are
+   equal up to orthography and vowel sandhi at the junction (word division).
+3. **Variation units** (``build_units``): base tokens are grouped so that every
+   witness's merges fall inside one unit; witness tokens with no base partner
+   are kept as addition units at their gap, and additions of several witnesses
+   at the same gap are aligned with each other. Every token of every witness
+   belongs to exactly one unit. A witness with no token in a unit has an empty
+   reading (omission); a witness that does not exist for the text is ``None``
+   and never counts as agreeing.
+4. **Classification** (``classify_reading``) of every reading against the base
+   reading, by fixed operational rules: orthographic, word_division,
+   morphological, lexical, omission, addition, peyyala. Non-evaluative: no
+   reading is called an error, and none is preferred.
+"""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+import unicodedata
+from bisect import bisect_left
+from collections import Counter
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+from typing import Optional
+
+ALGORITHM_VERSION = "2.2.3"
+
+# Internal witness keys, in display order. The base (lemma) witness is 'pts'.
+WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
+SIGLA = {"pts": "Ee", "sc": "M", "vri": "Be", "bjt": "Ce", "thai": "Se"}
+WITNESS_NAMES = {
+    "pts": "PTS edition (Ee), GRETIL digitization",
+    "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+    "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST",
+    "bjt": "Buddha Jayanti Tripiṭaka (Ce)",
+    "thai": "Syāmaraṭṭhassa Tepiṭakaṃ (Se), BUDSIR digitization",
+}
+
+CATEGORIES = ("orthographic", "word_division", "morphological", "lexical",
+              "omission", "addition", "peyyala")
+# Primary category of an apparatus entry = the highest-ranked category among its
+# readings (most substantive first).
+PRECEDENCE = ("lexical", "morphological", "omission", "addition", "peyyala",
+              "word_division", "orthographic")
+_RANK = {c: i for i, c in enumerate(PRECEDENCE)}
+
+PEYYALA_TOKEN = "pe"
+
+# ---------------------------------------------------------------------------
+# Tokenization
+# ---------------------------------------------------------------------------
+
+_L = "a-zA-ZāīūṭḍṇṅñṃṁḷŋĀĪŪṬḌṆṄÑṂṀḶ"
+_QUOTE = "'’‘\"“”`"
+_VOWELS = "aāiīuūeo"
+PAGE_SENTINEL_RE = re.compile(r"\x00PB([^\x00]*)\x00")
+# Abbreviation markers: …pe…, ...pe..., -pe-, .pe., …la…, …pa…, [pe, [pe]
+_PEYYALA_RE = re.compile(
+    r"(?:…|\.\.\.|\.|-)\s?(?:pe|la|pa)\s?(?:…|\.\.\.|\.|-)"
+    r"|\[\s*pe\s*\.?\s*\]?"
+    r"|…\s?(?:pe|la|pa)\b|\b(?:pe|la|pa)\s?…",
+    re.IGNORECASE)
+_TOKEN_RE = re.compile(
+    rf"\x00PB(?P<pb>[^\x00]*)\x00"
+    rf"|\x01(?P<pe>[^\x01]*)\x01"
+    rf"|(?P<lel>(?<![^\s])['’](?=[{_L}]))?(?P<w>[{_L}]+(?:(?:-|[{_QUOTE}]+)[{_L}]+)*)(?P<el>['’];?(?=\s|$))?")
+
+FLAG_ELIDED = 1      # PTS elision mark after the token (yev' assa)
+FLAG_PEYYALA = 2     # canonical abbreviation marker
+
+
+@dataclass
+class Tokens:
+    """A witness's token stream."""
+    keys: list            # comparison keys (lowercase, ṁ/ŋ->ṃ, no hyphens/quotes)
+    surface: list         # display forms
+    flags: list           # bit flags per token
+    page_breaks: list = field(default_factory=list)  # [(token_index, label)]
+    offsets: Optional[list] = None  # [(start, end)] char spans in the input (if requested)
+
+    def __len__(self):
+        return len(self.keys)
+
+
+def encoding_key(word: str) -> str:
+    """Comparison key: folds only encoding differences (case, ṁ/ŋ, hyphen, quotes)."""
+    w = unicodedata.normalize("NFC", word).lower()
+    w = w.replace("ṁ", "ṃ").replace("ŋ", "ṃ")
+    w = re.sub(rf"[-{_QUOTE}]", "", w)
+    return w
+
+
+def _substitute_peyyala(text: str, track: bool):
+    """Replace abbreviation markers by \\x01marker\\x01; optionally map positions back."""
+    if not track:
+        return _PEYYALA_RE.sub(lambda m: " \x01" + m.group(0).strip() + "\x01 ", text), None, None
+    out, ms, me, last = [], [], [], 0
+    for m in _PEYYALA_RE.finditer(text):
+        out.append(text[last:m.start()])
+        ms.extend(range(last, m.start()))
+        me.extend(range(last, m.start()))
+        rep = " \x01" + m.group(0).strip() + "\x01 "
+        out.append(rep)
+        ms.extend([m.start()] * len(rep))
+        me.extend([m.end() - 1] * len(rep))
+        last = m.end()
+    out.append(text[last:])
+    ms.extend(range(last, len(text)))
+    me.extend(range(last, len(text)))
+    return "".join(out), ms, me
+
+
+def tokenize_witness(text: str, witness: str = "", offsets: bool = False) -> Tokens:
+    """Tokenize one witness's cleaned text (see module docstring).
+
+    With offsets=True, also record each token's (start, end) span in the
+    NFC-normalized input text (used to typeset the apparatus on a witness text).
+    """
+    text = unicodedata.normalize("NFC", text or "")
+    # control characters other than the page sentinel \x00 are not text (a stray
+    # \x01 would otherwise open a marker group and swallow the rest of the text)
+    text = re.sub(r"[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]", " ", text)
+    sub, ms, me = _substitute_peyyala(text, offsets)
+    keys, surface, flags, pbs = [], [], [], []
+    spans = [] if offsets else None
+    for m in _TOKEN_RE.finditer(sub):
+        if m.group("pb") is not None:
+            pbs.append((len(keys), m.group("pb")))
+            continue
+        if m.group("pe") is not None:
+            if keys and flags[-1] & FLAG_PEYYALA and (not pbs or pbs[-1][0] != len(keys)):
+                # adjacent markers (e.g. "…pe… …pe…") are one abbreviation
+                surface[-1] = surface[-1] + " " + m.group("pe")
+                if offsets:
+                    spans[-1] = (spans[-1][0], me[m.end() - 1] + 1)
+                continue
+            keys.append(PEYYALA_TOKEN)
+            surface.append(m.group("pe"))
+            flags.append(FLAG_PEYYALA)
+            if offsets:
+                spans.append((ms[m.start()], me[m.end() - 1] + 1))
+            continue
+        w = m.group("w")
+        k = encoding_key(w)
+        if not k:
+            continue
+        f = 0
+        if k == PEYYALA_TOKEN:
+            f |= FLAG_PEYYALA
+            if keys and flags[-1] & FLAG_PEYYALA and (not pbs or pbs[-1][0] != len(keys)):
+                surface[-1] = surface[-1] + " " + w
+                if offsets:
+                    spans[-1] = (spans[-1][0], me[m.end("w") - 1] + 1)
+                continue
+        el = m.group("el")
+        if el and witness == "pts":
+            f |= FLAG_ELIDED
+            w = w + el[0]
+        if m.group("lel") and witness == "pts":   # initial elision: niggahīto 'si
+            f |= FLAG_ELIDED
+            w = m.group("lel") + w
+        keys.append(k)
+        surface.append(w)
+        flags.append(f)
+        if offsets:
+            spans.append((ms[m.start("w")], me[m.end("w") - 1] + 1))
+    return Tokens(keys, surface, flags, pbs, spans)
+
+
+# ---------------------------------------------------------------------------
+# Orthographic keys and similarity
+# ---------------------------------------------------------------------------
+
+_SHORT = {"ā": "a", "ī": "i", "ū": "u"}
+
+
+@lru_cache(maxsize=1 << 20)
+def ortho_key(k: str) -> str:
+    """Fold spelling conventions (one token key, no spaces).
+
+    Folds: (a) nasals: ṃ ṅ ñ ṇ n m before a consonant or word-finally -> 'm', and
+    ṃ before a vowel -> 'm' (anusvāra/homorganic nasal conventions, evaṃ/evam,
+    saṃgha/saṅgha); (b) vowel length except word-final (word-final length is
+    morphological: bhikkhu/bhikkhū); (c) geminate consonants (incl. aspirates,
+    kkh/kh); (d) ḷ/l; (e) retroflex/dental ṭ/t, ḍ/d, ṇ/n (paṭhavī/pathavī,
+    Pāṭika/Pāthika); (f) vy/by (vyākaroti/byākaroti). Everything else (b/p, d/t,
+    jj/ññ, ...) is kept.
+    """
+    if not k:
+        return k
+    k = re.sub(r"[ṃṅñṇnm](?=[^aāiīuūeo]|$)", "M", k)
+    k = k.replace("ṃ", "m").replace("M", "m")
+    if len(k) > 1:
+        k = re.sub(r"[āīū](?!$)", lambda m: _SHORT[m.group(0)], k)
+    k = k.replace("ḷ", "l")
+    k = k.replace("ṭ", "t").replace("ḍ", "d").replace("ṇ", "n")
+    k = k.replace("by", "vy")
+    k = re.sub(r"([^aāiīuūeo])\1", r"\1", k)
+    return k
+
+
+# individual folds, used only to name which spelling conventions differ
+def _fold_nasal(k):
+    k = re.sub(r"[ṃṅñṇnm](?=[^aāiīuūeo]|$)", "M", k)
+    return k.replace("ṃ", "m").replace("M", "m")
+
+
+def _fold_length(k):
+    return re.sub(r"[āīū](?!$)", lambda m: _SHORT[m.group(0)], k) if len(k) > 1 else k
+
+
+def _fold_gem(k):
+    return re.sub(r"([^aāiīuūeo])\1", r"\1", k)
+
+
+def _fold_l(k):
+    return k.replace("ḷ", "l")
+
+
+def _fold_retroflex(k):
+    return k.replace("ṭ", "t").replace("ḍ", "d").replace("ṇ", "n")
+
+
+def _fold_vb(k):
+    return k.replace("by", "vy")
+
+
+_FOLDS = (("nasal", _fold_nasal), ("vowel_length", _fold_length),
+          ("gemination", _fold_gem), ("l_retroflex", _fold_l),
+          ("retroflex_dental", _fold_retroflex), ("vy_by", _fold_vb))
+
+
+def ortho_features(x: str, y: str) -> list:
+    """Which spelling conventions are needed to make two keys equal."""
+    feats = []
+    for name, _ in _FOLDS:
+        a, b = x, y
+        for other, fn in _FOLDS:
+            if other != name:
+                a, b = fn(a), fn(b)
+        if a != b:
+            feats.append(name)
+    return feats
+
+
+def _lev(s: str, t: str) -> int:
+    if s == t:
+        return 0
+    if len(s) < len(t):
+        s, t = t, s
+    if not t:
+        return len(s)
+    prev = list(range(len(t) + 1))
+    for i, cs in enumerate(s, 1):
+        cur = [i]
+        for j, ct in enumerate(t, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (cs != ct)))
+        prev = cur
+    return prev[-1]
+
+
+@lru_cache(maxsize=1 << 20)
+def similarity(x: str, y: str) -> float:
+    """Character similarity of two token keys in [0, 1], orthography-aware."""
+    if x == y:
+        return 1.0
+    ox, oy = ortho_key(x), ortho_key(y)
+    if ox == oy:
+        return 0.98
+    return 1.0 - _lev(ox, oy) / max(len(ox), len(oy))
+
+
+_RUN_RE = re.compile(r"[aāiīuūeo]+|[^aāiīuūeo]+")
+
+
+@lru_cache(maxsize=1 << 18)
+def sandhi_equal(split: tuple, joined: tuple) -> bool:
+    """True if two token sequences differ only in word division.
+
+    Allowed: different token boundaries, spelling conventions (``ortho_key``),
+    and vowel coalescence at a junction (yena āyasmā / yenāyasmā; ca eva / ceva;
+    so api / sopi; bhikkhusatehī ti / bhikkhusatehīti). Both sides are folded and
+    concatenated; the sequences of consonant and vowel runs must be identical
+    except vowel runs that touch a token junction of either side.
+    """
+    if not split or not joined:
+        return False
+    if ortho_key("".join(split)) == ortho_key("".join(joined)):
+        return True
+
+    def concat(parts):
+        out, juncs, pos = [], set(), 0
+        for i, p in enumerate(parts):
+            o = ortho_key(p)
+            out.append(o)
+            pos += len(o)
+            if i < len(parts) - 1:
+                juncs.add(pos)
+        return "".join(out), juncs
+
+    a, ja = concat(split)
+    b, jb = concat(joined)
+    if a == b:
+        return True
+    ra = [(m.group(0), m.start(), m.end()) for m in _RUN_RE.finditer(a)]
+    rb = [(m.group(0), m.start(), m.end()) for m in _RUN_RE.finditer(b)]
+    if len(ra) != len(rb):
+        return False
+    used = set()  # at most one lenient run per junction
+    for (x, xs, xe), (y, ys, ye) in zip(ra, rb):
+        if x == y:
+            continue
+        js = [("a", j) for j in ja if xs <= j <= xe] + [("b", j) for j in jb if ys <= j <= ye]
+        if not js or any(j in used for j in js):
+            return False
+        if x[0] in _VOWELS and y[0] in _VOWELS:
+            used.update(js)
+            continue
+        # nasal assimilated at the junction: paṭhamaṃ jhānaṃ / paṭhamajjhānaṃ
+        if x[0] not in _VOWELS and y[0] not in _VOWELS and \
+                x.replace("m", "") == y.replace("m", "") and x.replace("m", ""):
+            used.update(js)
+            continue
+        return False
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Pairwise alignment
+# ---------------------------------------------------------------------------
+
+GAP = -0.5          # per unpaired token
+NW_MAX_CELLS = 250_000
+CHUNK = 400         # chunk size for blocks too large for exact DP
+KGRAMS = (1, 2, 3, 4, 6, 8, 12, 16)
+
+
+def _sub_score(x: str, y: str) -> float:
+    return 2.0 * similarity(x, y) - 1.0
+
+
+def _lis(pairs):
+    """Longest strictly increasing subsequence on the second element (pairs sorted on first)."""
+    if not pairs:
+        return []
+    tails, tails_idx, prev = [], [], [-1] * len(pairs)
+    for idx, (_, j, _) in enumerate(pairs):
+        pos = bisect_left(tails, j)
+        if pos == len(tails):
+            tails.append(j)
+            tails_idx.append(idx)
+        else:
+            tails[pos] = j
+            tails_idx[pos] = idx
+        prev[idx] = tails_idx[pos - 1] if pos else -1
+    out, k = [], tails_idx[-1]
+    while k >= 0:
+        out.append(pairs[k])
+        k = prev[k]
+    return out[::-1]
+
+
+def _unique_anchors(a, a0, a1, b, b0, b1):
+    """Anchors (i, j, k): a[i:i+k] == b[j:j+k], the k-gram unique in both ranges."""
+    for k in KGRAMS:
+        if a1 - a0 < k or b1 - b0 < k:
+            return []
+        if k == 1:
+            ca = Counter(a[a0:a1])
+            cb = Counter(b[b0:b1])
+            pos_b = {}
+            for j in range(b0, b1):
+                t = b[j]
+                if cb[t] == 1 and ca.get(t) == 1:
+                    pos_b[t] = j
+            pairs = [(i, pos_b[a[i]], 1) for i in range(a0, a1) if a[i] in pos_b]
+        else:
+            ga = Counter(tuple(a[i:i + k]) for i in range(a0, a1 - k + 1))
+            gb = Counter(tuple(b[j:j + k]) for j in range(b0, b1 - k + 1))
+            pos_b = {}
+            for j in range(b0, b1 - k + 1):
+                g = tuple(b[j:j + k])
+                if gb[g] == 1 and ga.get(g) == 1:
+                    pos_b[g] = j
+            if not pos_b:
+                continue
+            pairs = []
+            for i in range(a0, a1 - k + 1):
+                g = tuple(a[i:i + k])
+                if g in pos_b:
+                    pairs.append((i, pos_b[g], k))
+        if not pairs:
+            continue
+        chain = _lis(pairs)
+        # drop overlapping k-gram anchors (keep first)
+        out, last_i, last_j = [], -1, -1
+        for i, j, kk in chain:
+            if i >= last_i and j >= last_j:
+                out.append((i, j, kk))
+                last_i, last_j = i + kk, j + kk
+        if out:
+            return out
+    return []
+
+
+@lru_cache(maxsize=1 << 18)
+def _merge_ok(split: tuple, joined: str) -> bool:
+    # quick rejects: same first letter; joined length within the sandhi slack
+    if split[0][:1] != joined[:1]:
+        return False
+    total = sum(len(t) for t in split)
+    if abs(total - len(joined)) > 2 * len(split) + 1:
+        return False
+    return sandhi_equal(split, (joined,))
+
+
+def _nw(a, a0, a1, b, b0, b1, out):
+    """Needleman-Wunsch on a[a0:a1] x b[b0:b1] with merges; appends links to out."""
+    A, B = a[a0:a1], b[b0:b1]
+    n, m = len(A), len(B)
+    NEG = float("-inf")
+    S = [[NEG] * (m + 1) for _ in range(n + 1)]
+    P = [[None] * (m + 1) for _ in range(n + 1)]
+    S[0][0] = 0.0
+    for i in range(n + 1):
+        Si, Pi = S[i], P[i]
+        for j in range(m + 1):
+            if i == 0 and j == 0:
+                continue
+            best, mv = NEG, None
+            if i and j:
+                s = S[i - 1][j - 1] + _sub_score(A[i - 1], B[j - 1])
+                if s > best:
+                    best, mv = s, (1, 1)
+            for k in (2, 3):
+                if i >= k and j >= 1 and S[i - k][j - 1] > NEG and _merge_ok(tuple(A[i - k:i]), B[j - 1]):
+                    s = S[i - k][j - 1] + k * 1.0
+                    if s > best:
+                        best, mv = s, (k, 1)
+                if j >= k and i >= 1 and S[i - 1][j - k] > NEG and _merge_ok(tuple(B[j - k:j]), A[i - 1]):
+                    s = S[i - 1][j - k] + k * 1.0
+                    if s > best:
+                        best, mv = s, (1, k)
+            if i:
+                s = S[i - 1][j] + GAP
+                if s > best:
+                    best, mv = s, (1, 0)
+            if j:
+                s = Si[j - 1] + GAP
+                if s > best:
+                    best, mv = s, (0, 1)
+            Si[j], Pi[j] = best, mv
+    links = []
+    i, j = n, m
+    while i or j:
+        di, dj = P[i][j]
+        links.append((a0 + i - di, a0 + i, b0 + j - dj, b0 + j))
+        i, j = i - di, j - dj
+    out.extend(reversed(links))
+
+
+@dataclass
+class PairStats:
+    unanchored_tokens: int = 0   # base tokens aligned by the chunked fallback
+
+
+def align_pair(a: list, b: list, stats: Optional[PairStats] = None) -> list:
+    """Align token-key lists a (base) and b (witness).
+
+    Returns a monotone list of links (a0, a1, b0, b1) covering every token of
+    both sequences exactly once. Link shapes: 1:1 (pair), k:1 or 1:k with
+    k in {2, 3} (word-division merge), 1:0 (base token with no partner), and
+    0:1 (witness token with no base partner, at gap a0 == a1).
+    """
+    out = []
+    stack = [("blk", 0, len(a), 0, len(b))]
+    while stack:
+        t = stack.pop()
+        if t[0] == "lnk":
+            out.append(t[1])
+            continue
+        _, a0, a1, b0, b1 = t
+        while a0 < a1 and b0 < b1 and a[a0] == b[b0]:
+            out.append((a0, a0 + 1, b0, b0 + 1))
+            a0 += 1
+            b0 += 1
+        while a1 > a0 and b1 > b0 and a[a1 - 1] == b[b1 - 1]:
+            a1 -= 1
+            b1 -= 1
+            stack.append(("lnk", (a1, a1 + 1, b1, b1 + 1)))
+        if a0 == a1 or b0 == b1:
+            for i in range(a0, a1):
+                out.append((i, i + 1, b0, b0))
+            for j in range(b0, b1):
+                out.append((a0, a0, j, j + 1))
+            continue
+        anchors = _unique_anchors(a, a0, a1, b, b0, b1)
+        if anchors:
+            tasks, pa, pb = [], a0, b0
+            for i, j, k in anchors:
+                tasks.append(("blk", pa, i, pb, j))
+                for d in range(k):
+                    tasks.append(("lnk", (i + d, i + d + 1, j + d, j + d + 1)))
+                pa, pb = i + k, j + k
+            tasks.append(("blk", pa, a1, pb, b1))
+            stack.extend(reversed(tasks))
+            continue
+        n, m = a1 - a0, b1 - b0
+        if n * m <= NW_MAX_CELLS:
+            _nw(a, a0, a1, b, b0, b1, out)
+            continue
+        # Large block with no unique exact anchor (repetitive formulas or
+        # non-corresponding text): chunk proportionally along the diagonal.
+        if stats is not None:
+            stats.unanchored_tokens += n
+        steps = max(1, (max(n, m) + CHUNK - 1) // CHUNK)
+        tasks = []
+        for s in range(steps):
+            ca0 = a0 + n * s // steps
+            ca1 = a0 + n * (s + 1) // steps
+            cb0 = b0 + m * s // steps
+            cb1 = b0 + m * (s + 1) // steps
+            tasks.append(("chunk", ca0, ca1, cb0, cb1))
+        for _, ca0, ca1, cb0, cb1 in tasks:
+            if ca0 == ca1 or cb0 == cb1 or (ca1 - ca0) * (cb1 - cb0) > NW_MAX_CELLS:
+                for i in range(ca0, ca1):
+                    out.append((i, i + 1, cb0, cb0))
+                for j in range(cb0, cb1):
+                    out.append((ca1, ca1, j, j + 1))
+            else:
+                _nw(a, ca0, ca1, b, cb0, cb1, out)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Variation units
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Unit:
+    base: tuple                  # (g0, g1) base token span; g0 == g1 for an addition unit
+    spans: dict                  # witness -> (lo, hi) token span (lo == hi: empty reading)
+
+
+def _witness_maps(n, links):
+    """Per base token: witness span; per gap p: inserted witness span."""
+    lo = [-1] * n
+    hi = [-1] * n
+    ins = {}
+    for a0, a1, b0, b1 in links:
+        if a1 > a0:
+            if b1 > b0:
+                for i in range(a0, a1):
+                    lo[i], hi[i] = b0, b1
+        elif b1 > b0:
+            if a0 in ins:
+                ins[a0] = (ins[a0][0], b1)
+            else:
+                ins[a0] = (b0, b1)
+    return lo, hi, ins
+
+
+def _bstart(n, links, nb):
+    """bstart[p] = first witness token index at or after base boundary p."""
+    bs = [nb] * (n + 1)
+    cur, li = nb, len(links) - 1
+    for p in range(n, -1, -1):
+        while li >= 0 and links[li][0] >= p:
+            cur = min(cur, links[li][2])
+            li -= 1
+        bs[p] = cur
+    return bs
+
+
+def _align_insertions(ins_by_w, toks):
+    """Align additions of several witnesses at one gap; returns columns (dict w -> (lo, hi))."""
+    cols = []
+    for w, (j0, j1) in ins_by_w:
+        seq = list(range(j0, j1))
+        if not cols:
+            cols = [{w: (j, j + 1)} for j in seq]
+            continue
+        rep = []
+        for c in cols:
+            ww = next(iter(c))
+            lo, hi = c[ww]
+            rep.append(" ".join(toks[ww].keys[lo:hi]))
+        wkeys = [toks[w].keys[j] for j in seq]
+        new_cols = []
+        for c0, c1, d0, d1 in align_pair(rep, wkeys):
+            if c1 > c0 and d1 > d0:
+                merged = {}
+                for c in cols[c0:c1]:
+                    for ww, (lo, hi) in c.items():
+                        if ww in merged:
+                            merged[ww] = (min(merged[ww][0], lo), max(merged[ww][1], hi))
+                        else:
+                            merged[ww] = (lo, hi)
+                merged[w] = (seq[d0], seq[d1 - 1] + 1)
+                new_cols.append(merged)
+            elif c1 > c0:
+                new_cols.extend(cols[c0:c1])
+            else:
+                new_cols.extend({w: (seq[d], seq[d] + 1)} for d in range(d0, d1))
+        cols = new_cols
+    # merge adjacent columns attested by the same witness set
+    merged_cols = []
+    for c in cols:
+        if merged_cols and set(merged_cols[-1]) == set(c):
+            prev = merged_cols[-1]
+            for ww, (lo, hi) in c.items():
+                prev[ww] = (prev[ww][0], hi)
+        else:
+            merged_cols.append(dict(c))
+    return merged_cols
+
+
+def build_units(base: str, toks: dict, links: dict) -> list:
+    """Variation units from pairwise base-witness links (see module docstring)."""
+    n = len(toks[base])
+    others = [w for w in toks if w != base]
+    join = bytearray(max(n - 1, 0))
+    for w in others:
+        for a0, a1, _, _ in links[w]:
+            for i in range(a0, a1 - 1):
+                join[i] = 1
+    maps = {w: _witness_maps(n, links[w]) for w in others}
+    bstart = {w: _bstart(n, links[w], len(toks[w])) for w in others}
+
+    units = []
+    p = 0
+    while p <= n:
+        # addition units at gap p (only if p is a unit boundary)
+        if p == 0 or p == n or not join[p - 1]:
+            at_gap = [(w, maps[w][2][p]) for w in others if p in maps[w][2]]
+            if at_gap:
+                for col in _align_insertions(at_gap, toks):
+                    spans = {base: (p, p)}
+                    for w in others:
+                        if w in col:
+                            spans[w] = col[w]
+                        else:
+                            j = maps[w][2][p][0] if p in maps[w][2] else bstart[w][p]
+                            spans[w] = (j, j)
+                    units.append(Unit((p, p), spans))
+        if p == n:
+            break
+        g0 = p
+        g1 = p + 1
+        while g1 < n and join[g1 - 1]:
+            g1 += 1
+        spans = {base: (g0, g1)}
+        for w in others:
+            lo_arr, hi_arr, ins = maps[w]
+            lo = hi = None
+            for i in range(g0, g1):
+                if lo_arr[i] >= 0:
+                    lo = lo_arr[i] if lo is None else min(lo, lo_arr[i])
+                    hi = hi_arr[i] if hi is None else max(hi, hi_arr[i])
+            for q in range(g0 + 1, g1):
+                if q in ins:
+                    lo = ins[q][0] if lo is None else min(lo, ins[q][0])
+                    hi = ins[q][1] if hi is None else max(hi, ins[q][1])
+            if lo is None:
+                j = bstart[w][g0]
+                if g0 in ins:
+                    j = ins[g0][1]
+                spans[w] = (j, j)
+            else:
+                spans[w] = (lo, hi)
+        units.append(Unit((g0, g1), spans))
+        p = g1
+    return units
+
+
+# ---------------------------------------------------------------------------
+# Classification
+# ---------------------------------------------------------------------------
+
+def _morph(x: str, y: str) -> bool:
+    """Same stem, different ending: shared prefix >= 3 letters and >= half the
+    shorter key, and each differing tail at most 4 letters."""
+    p = 0
+    for cx, cy in zip(x, y):
+        if cx != cy:
+            break
+        p += 1
+    tx, ty = len(x) - p, len(y) - p
+    return p >= 3 and p * 2 >= min(len(x), len(y)) and max(tx, ty) <= 4
+
+
+def _classify_around_peyyala(base: tuple, rdg: tuple):
+    """A reading pair in which one side abbreviates (contains pe).
+
+    The abbreviation marker and the words the other side writes out in its place
+    are not a variant (category peyyala). But the words both sides have are
+    compared as usual: the abbreviation must not hide a real difference
+    (vacī-saṃkhārā pe / vacīsaṅkhārā ... is orthographic, not peyyāla). The pe
+    tokens are removed, the remaining words aligned, and paired words classified;
+    unpaired words are the written-out expansion. Returns the most significant
+    category among the paired words (feature 'peyyala'), or peyyala if none."""
+    B = tuple(t for t in base if t != PEYYALA_TOKEN)
+    R = tuple(t for t in rdg if t != PEYYALA_TOKEN)
+    if B == R or not B or not R:
+        return "peyyala", (["expansion"] if B != R else [])
+    worst, feats = None, []
+    for a0, a1, b0, b1 in align_pair(list(B), list(R)):
+        if a1 == a0 or b1 == b0:
+            continue
+        c, f = classify_reading(B[a0:a1], R[b0:b1])
+        if c is None:
+            continue
+        for x in [c] + list(f):
+            if x not in feats:
+                feats.append(x)
+        if worst is None or _RANK[c] < _RANK[worst]:
+            worst = c
+    if worst is None:
+        return "peyyala", ["expansion"]
+    return worst, feats + ["peyyala"]
+
+
+def classify_reading(base: tuple, rdg: tuple):
+    """Classify a reading against the base reading (both tuples of token keys).
+
+    Returns (category, features) or (None, []) if identical. Operational
+    definitions (applied in this order):
+      addition       base empty, reading not (peyyala if the reading is only a marker)
+      omission       reading empty, base not (peyyala if the base is only a marker)
+      peyyala        either side contains the abbreviation marker ``pe``
+      word_division  same letters, different token boundaries; also allowed:
+                     spelling conventions and vowel coalescence at the junction
+                     (features name which)
+      orthographic   same token boundaries, every token pair equal after the
+                     spelling folds of ``ortho_key`` (features name which folds)
+      morphological  same stem, different ending (``_morph`` on folded keys)
+      lexical        any other difference
+    """
+    if base == rdg:
+        return None, []
+    if not base:
+        return ("peyyala" if all(t == PEYYALA_TOKEN for t in rdg) else "addition"), []
+    if not rdg:
+        return ("peyyala" if all(t == PEYYALA_TOKEN for t in base) else "omission"), []
+    if PEYYALA_TOKEN in base or PEYYALA_TOKEN in rdg:
+        return _classify_around_peyyala(base, rdg)
+    jb, jr = "".join(base), "".join(rdg)
+    if jb == jr:
+        return "word_division", ["word_division"]
+    if len(base) == len(rdg) and all(ortho_key(x) == ortho_key(y) for x, y in zip(base, rdg)):
+        feats = []
+        for x, y in zip(base, rdg):
+            if x != y:
+                for f in ortho_features(x, y):
+                    if f not in feats:
+                        feats.append(f)
+        return "orthographic", feats
+    if len(base) != len(rdg):
+        split, joined = (base, rdg) if len(base) > len(rdg) else (rdg, base)
+        if sandhi_equal(split, joined):
+            feats = ["word_division"]
+            if ortho_key(jb) != ortho_key(jr):
+                feats.append("sandhi")
+            elif jb != jr:
+                feats.append("orthographic")
+            return "word_division", feats
+    if len(base) == len(rdg):
+        worst, feats = None, []
+        for x, y in zip(base, rdg):
+            if x == y:
+                continue
+            ox, oy = ortho_key(x), ortho_key(y)
+            if ox == oy:
+                c = "orthographic"
+            elif _morph(ox, oy):
+                c = "morphological"
+            else:
+                c = "lexical"
+            if worst is None or _RANK[c] < _RANK[worst]:
+                worst = c
+            if c not in feats:
+                feats.append(c)
+        return worst, feats
+    ox, oy = ortho_key(jb), ortho_key(jr)
+    c = "morphological" if _morph(ox, oy) else "lexical"
+    return c, [c, "word_division"]
+
+
+# ---------------------------------------------------------------------------
+# DPD attestation (neutral annotation)
+# ---------------------------------------------------------------------------
+
+class DpdAnnotator:
+    """Whether a token is a form known to the Digital Pāḷi Dictionary.
+
+    Uses the DPD SQLite database's ``lookup`` table. Values:
+      'form'     inflected form of a DPD headword (lookup.headwords non-empty)
+      'sandhi'   known only as a sandhi compound (lookup.deconstructor)
+      'variant'  listed by DPD only as a variant or spelling of a headword
+      None       not in DPD
+    """
+
+    def __init__(self, db_path: Path):
+        self.db_path = Path(db_path)
+        if not self.db_path.exists():
+            raise FileNotFoundError(f"DPD database not found: {self.db_path}")
+        conn = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True)
+        try:
+            rows = conn.execute(
+                "SELECT lookup_key, headwords != '' AND headwords != '[]', "
+                "deconstructor != '' AND deconstructor != '[]', "
+                "(variant != '' AND variant != '[]') OR (spelling != '' AND spelling != '[]') "
+                "FROM lookup").fetchall()
+            try:
+                self.version = conn.execute(
+                    "SELECT value FROM db_info WHERE key IN ('dpd_release_version','release_version') "
+                    "LIMIT 1").fetchone()
+                self.version = self.version[0] if self.version else None
+            except sqlite3.Error:
+                self.version = None
+        finally:
+            conn.close()
+        self._map = {}
+        for key, hw, dec, var in rows:
+            k = key.replace("ṁ", "ṃ")
+            self._map[k] = "form" if hw else ("sandhi" if dec else ("variant" if var else None))
+        if not self._map:
+            raise ValueError(f"DPD database {self.db_path} has an empty lookup table")
+
+    def __call__(self, key: str):
+        return self._map.get(key)
+
+
+# ---------------------------------------------------------------------------
+# Collation of one text
+# ---------------------------------------------------------------------------
+
+def _page_at(page_breaks, idx):
+    """Label of the last page break at or before token idx."""
+    if not page_breaks:
+        return None
+    pos = [p for p, _ in page_breaks]
+    k = bisect_left(pos, idx + 1) - 1
+    return page_breaks[k][1] if k >= 0 else None
+
+
+def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
+                   page_prefix: str = "", neighbours: Optional[dict] = None) -> dict:
+    """Collate the token streams of the available witnesses.
+
+    toks: witness -> Tokens (only witnesses that exist for this text).
+    dpd: optional callable key -> attestation (DpdAnnotator).
+    sc_segments: optional list mapping each SC token index to its segment id.
+    neighbours: optional {witness: (prev_tail_keys, next_head_keys)}, the last and
+    first words of the neighbouring units in each witness (incl. the base), used
+    to recognize unit-boundary slips (see _boundary_slips).
+    Returns {'apparatus': [...], 'stats': {...}, 'alignment': {...}}.
+    """
+    if base not in toks:
+        raise ValueError(f"base witness {base!r} missing")
+    witnesses = [w for w in WITNESSES if w in toks]
+    others = [w for w in witnesses if w != base]
+    n = len(toks[base])
+    links, diag = {}, {}
+    for w in others:
+        ps = PairStats()
+        links[w] = align_pair(toks[base].keys, toks[w].keys, ps)
+        identical = pairs = merges = low = 0
+        for a0, a1, b0, b1 in links[w]:
+            if a1 - a0 == 1 and b1 - b0 == 1:
+                pairs += 1
+                x, y = toks[base].keys[a0], toks[w].keys[b0]
+                if x == y:
+                    identical += 1
+                elif similarity(x, y) < 0.5:
+                    low += 1
+            elif a1 > a0 and b1 > b0:
+                merges += 1
+        deleted = sum(1 for a0, a1, b0, b1 in links[w] if a1 > a0 and b1 == b0)
+        inserted = sum(1 for a0, a1, b0, b1 in links[w] if a1 == a0 and b1 > b0)
+        diag[w] = {
+            "tokens": len(toks[w]),
+            "identical_rate": round(identical / n, 4) if n else 0.0,
+            "pairs": pairs, "identical": identical, "merges": merges,
+            "low_similarity_pairs": low, "base_unpaired": deleted,
+            "witness_unpaired": inserted,
+            "unanchored_base_tokens": ps.unanchored_tokens,
+        }
+
+    units = build_units(base, toks, links)
+
+    apparatus = []
+    n_units = len(units)
+    varying = 0
+    for u in units:
+        keys = {w: tuple(toks[w].keys[lo:hi]) for w, (lo, hi) in u.spans.items()}
+        if len(set(keys.values())) == 1:
+            continue
+        varying += 1
+        apparatus.append(_entry(u, keys, toks, base, witnesses, dpd, sc_segments,
+                                page_prefix))
+    _peyyala_runs(apparatus, base)
+    slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
+    apparatus = [e for e in apparatus if not e.get("_slip_only")]
+    apparatus = _merge_omission_runs(apparatus, base)
+    for e in apparatus + slips:
+        e.pop("_slip_only", None)
+        for r in e["readings"]:
+            r.pop("_keys", None)
+    for i, e in enumerate(apparatus, 1):
+        e["n"] = i
+    stats = _stats(apparatus, base, witnesses, n, n_units, varying)
+    stats["boundary_slips_suppressed"] = len(slips)
+    stats["boundary_slip_readings_flagged"] = sum(
+        1 for e in apparatus for r in e["readings"] if r.get("boundary_slip"))
+    return {"apparatus": apparatus, "stats": stats, "alignment": diag,
+            "witnesses": witnesses, "base": base, "boundary_slips": slips}
+
+
+def _recategorize(e):
+    cats = [r["category"] for r in e["readings"]
+            if not r.get("base") and not r.get("boundary_slip")]
+    e["categories"] = sorted(set(cats), key=lambda c: _RANK[c])
+    e["category"] = _primary(cats)
+
+
+def _primary(cats):
+    """Entry category: the most significant non-peyyāla category of its readings;
+    peyyala only if every differing reading is an abbreviation effect."""
+    real = [c for c in cats if c != "peyyala"]
+    if real:
+        return min(real, key=lambda c: _RANK[c])
+    return "peyyala" if cats else None
+
+
+def _peyyala_runs(app, base="pts"):
+    """Abbreviation against written-out text is not an omission or addition.
+
+    Entries that are contiguous in the base (no agreeing unit between them)
+    form a run. The abbreviating witnesses of a run are those with the
+    abbreviation marker in any of its readings. An omission by a witness that
+    abbreviates in the run, and an addition by any witness where the base
+    abbreviates in the run, are the two sides of one abbreviation: they are
+    recategorized as peyyala (feature 'expansion'). Other readings keep their
+    category, so an abbreviation never hides a real difference."""
+    runs, cur = [], []
+    for e in app:
+        if cur and e["pts"][0] <= cur[-1]["pts"][1]:
+            cur.append(e)
+        else:
+            if cur:
+                runs.append(cur)
+            cur = [e]
+    if cur:
+        runs.append(cur)
+    for run in runs:
+        abbrev = {w for e in run for r in e["readings"] if PEYYALA_TOKEN in r["_keys"]
+                  for w in r["wits"]}
+        if not abbrev:
+            continue
+        for e in run:
+            new_readings, changed = [], False
+            for r in e["readings"]:
+                cat = r.get("category")
+                if cat == "omission":
+                    hit = [w for w in r["wits"] if w in abbrev]
+                elif cat == "addition":
+                    hit = list(r["wits"]) if base in abbrev else []
+                else:
+                    hit = []
+                rest = [w for w in r["wits"] if w not in hit]
+                if hit:
+                    changed = True
+                    new_readings.append(dict(r, wits=hit, category="peyyala",
+                                             features=[cat, "expansion"]))
+                if rest:
+                    new_readings.append(dict(r, wits=rest) if hit else r)
+            if changed:
+                e["readings"] = new_readings
+                _recategorize(e)
+
+
+BOUNDARY_WINDOW = 3
+
+
+def _okeys(keys):
+    return tuple(ortho_key(k) for k in keys)
+
+
+def _boundary_slips(app, n, base, neighbours, window=BOUNDARY_WINDOW):
+    """Unit-boundary slips (the unit boundary drawn a word or two differently).
+
+    For each witness and each edge of the unit, take the entries that run
+    contiguously from the edge (starting within `window` base words of it).
+    If, after each of them, the base text and the witness text become equal
+    once up to three words from the end (start) of the neighbouring unit are
+    put in front of (after) either of them (compared after the spelling folds,
+    word division ignored), the witness's differing readings in those entries
+    are boundary slips: flagged boundary_slip and not counted. Examples: AN
+    4.10, PTS and Ce begin "me bhikkhave" (Cattāro ends AN 4.9) where M Be Se
+    have "Cattārome bhikkhave"; Se AN 8.1 lacks "evaṃ me", which ends Se's
+    AN 7. Entries whose every difference is a slip are removed from the
+    apparatus and returned."""
+    def concat(keys):
+        return ortho_key("".join(keys))
+
+    others = sorted({w for e in app for r in e["readings"] for w in r["wits"] if w != base})
+    slipped = {}  # id(entry) -> set of witnesses
+    for w in others:
+        tail_b, head_b = neighbours.get(base, ((), ()))
+        tail_w, head_w = neighbours.get(w, ((), ()))
+        for edge in ("start", "end"):
+            if edge == "start":
+                seq = [e for e in app if e["pts"][0] <= window]
+                pos = 0
+            else:
+                seq = [e for e in reversed(app) if e["pts"][1] >= n - window]
+                pos = n
+            acc_b, acc_w, run = [], [], []
+            for e in seq:
+                if edge == "start" and e["pts"][0] != pos:
+                    break
+                if edge == "end" and e["pts"][1] != pos:
+                    break
+                pos = e["pts"][1] if edge == "start" else e["pts"][0]
+                rb = next(r for r in e["readings"] if r.get("base"))
+                rw = next((r for r in e["readings"] if w in r["wits"]), None)
+                if rw is None:
+                    break
+                if edge == "start":
+                    acc_b, acc_w = acc_b + list(rb["_keys"]), acc_w + list(rw["_keys"])
+                else:
+                    acc_b, acc_w = list(rb["_keys"]) + acc_b, list(rw["_keys"]) + acc_w
+                run.append(e)
+                if not acc_b and not acc_w:
+                    continue
+                ok = False
+                for k in range(0, 4):
+                    for j in range(0, 4):
+                        if k and j or (k == 0 and j == 0):
+                            continue
+                        if edge == "start":
+                            nb, nw = list(tail_b[len(tail_b) - k:]) if k else [], list(tail_w[len(tail_w) - j:]) if j else []
+                            if (k and len(tail_b) < k) or (j and len(tail_w) < j):
+                                continue
+                            ok = concat(nb + acc_b) == concat(nw + acc_w)
+                        else:
+                            nb, nw = list(head_b[:k]), list(head_w[:j])
+                            if len(nb) < k or len(nw) < j:
+                                continue
+                            ok = concat(acc_b + nb) == concat(acc_w + nw)
+                        if ok:
+                            break
+                    if ok:
+                        break
+                if ok:
+                    # only the edge-most entry, and omissions/additions further in, are
+                    # boundary effects; other differences in the run (spelling, word
+                    # division) are real and stay
+                    for idx, e2 in enumerate(run):
+                        r2 = next(r for r in e2["readings"] if w in r["wits"])
+                        if idx == 0 or r2.get("category") in ("omission", "addition"):
+                            slipped.setdefault(id(e2), set()).add(w)
+    removed = []
+    for e in app:
+        ws = slipped.get(id(e))
+        if not ws:
+            continue
+        new = []
+        for r in e["readings"]:
+            if r.get("base"):
+                new.append(r)
+                continue
+            keep = [x for x in r["wits"] if x not in ws]
+            slip = [x for x in r["wits"] if x in ws]
+            if keep:
+                new.append(dict(r, wits=keep))
+            if slip:
+                new.append(dict(r, wits=slip, boundary_slip=True))
+        e["readings"] = new
+        _recategorize(e)
+        if e["category"] is None:
+            e["_slip_only"] = True
+            removed.append(e)
+    return removed
+
+
+def _entry(u, keys, toks, base, witnesses, dpd, sc_segments, page_prefix):
+    g0, g1 = u.base
+    base_keys = keys[base]
+    groups = {}
+    for w in witnesses:
+        groups.setdefault(keys[w], []).append(w)
+    n_av = len(witnesses)
+    readings = []
+    cats = []
+    for rk, wits in groups.items():
+        w0 = wits[0]
+        lo, hi = u.spans[w0]
+        text = " ".join(toks[w0].surface[lo:hi])
+        r = {"text": text, "wits": wits, "_keys": rk}
+        if rk == base_keys:
+            r["base"] = True
+        else:
+            cat, feats = classify_reading(base_keys, rk)
+            r["category"] = cat
+            if feats and feats != [cat]:
+                r["features"] = feats
+            cats.append(cat)
+            if cat == "lexical" and base_keys and rk:
+                s = similarity(" ".join(base_keys).replace(" ", ""), "".join(rk))
+                r["sim"] = round(s, 3)
+                if s < 0.5:
+                    r["weak_pairing"] = True
+        if len(wits) == 1 and n_av >= 3:
+            r["singular"] = True
+        if dpd is not None and rk:
+            r["dpd"] = [dpd(k) for k in rk]
+        readings.append(r)
+    readings.sort(key=lambda r: (not r.get("base", False), WITNESSES.index(r["wits"][0])))
+    primary = _primary(cats)
+    e = {
+        "pts": [g0, g1],
+        "base": " ".join(toks[base].surface[g0:g1]),
+        "category": primary,
+        "categories": sorted(set(cats), key=lambda c: _RANK[c]),
+        "readings": readings,
+        "loc": {w: list(u.spans[w]) for w in witnesses if w != base},
+    }
+    page = _page_at(toks[base].page_breaks, g0)
+    if page is not None:
+        e["page"] = f"{page_prefix}{page}"
+    if sc_segments is not None and "sc" in u.spans:
+        lo, hi = u.spans["sc"]
+        j = lo if lo < len(sc_segments) else len(sc_segments) - 1
+        if j >= 0:
+            e["sc_seg"] = sc_segments[j]
+    return e
+
+
+def _is_pure_omission(e, base):
+    """Every reading either equals the base or is empty (and some is empty)."""
+    if not e["base"]:
+        return None
+    om = None
+    for r in e["readings"]:
+        if r.get("base"):
+            continue
+        if r["text"] or r.get("boundary_slip"):
+            return None
+        if r.get("category") == "omission":
+            kind = "omission"
+        elif r.get("category") == "peyyala" and "expansion" in r.get("features", []):
+            kind = "expansion"   # the base writes out what this witness abbreviates
+        else:
+            return None
+        if om is not None:
+            return None
+        om = (kind, tuple(r["wits"]))
+    return om
+
+
+def _merge_omission_runs(app, base):
+    out = []
+    for e in app:
+        if out:
+            p = out[-1]
+            op, oe = _is_pure_omission(p, base), _is_pure_omission(e, base)
+            if op is not None and op == oe and p["pts"][1] == e["pts"][0]:
+                p["pts"][1] = e["pts"][1]
+                p["base"] = p["base"] + " " + e["base"]
+                for r_p, r_e in zip(p["readings"], e["readings"]):
+                    if r_p.get("base"):
+                        r_p["text"] = p["base"]
+                        if "dpd" in r_p and "dpd" in r_e:
+                            r_p["dpd"] = r_p["dpd"] + r_e["dpd"]
+                for w, span in e["loc"].items():
+                    if w in p["loc"]:
+                        p["loc"][w][1] = span[1]
+                continue
+        out.append(e)
+    return out
+
+
+def _stats(app, base, witnesses, n_base, n_units, varying):
+    others = [w for w in witnesses if w != base]
+    by_cat = Counter(e["category"] for e in app)
+    by_w = {w: Counter() for w in others}
+    sing = {w: Counter() for w in witnesses}
+    tok = {w: Counter() for w in others}
+    weak = Counter()
+    for e in app:
+        for r in e["readings"]:
+            if r.get("boundary_slip"):
+                continue
+            for w in r["wits"]:
+                if w == base:
+                    continue
+                if r.get("base"):
+                    by_w[w]["agrees_with_base"] += 1
+                else:
+                    by_w[w][r["category"]] += 1
+                    if r.get("weak_pairing"):
+                        weak[w] += 1
+                    if r["category"] == "omission":
+                        tok[w]["omitted_base_tokens"] += e["pts"][1] - e["pts"][0]
+                    elif r["category"] == "addition":
+                        tok[w]["added_tokens"] += len(r["text"].split())
+            if r.get("singular"):
+                c = "base_reading" if r.get("base") else r["category"]
+                sing[r["wits"][0]][c] += 1
+    return {
+        "base_tokens": n_base,
+        "units": n_units,
+        "varying_units": varying,
+        "entries": len(app),
+        "entries_by_category": {c: by_cat.get(c, 0) for c in CATEGORIES},
+        "readings_by_witness": {w: dict(by_w[w]) for w in others},
+        "singular_readings": {w: dict(sing[w]) for w in witnesses if sing[w]},
+        "tokens_by_witness": {w: dict(tok[w]) for w in others},
+        "weak_pairings": dict(weak),
+    }
