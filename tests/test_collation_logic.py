@@ -1175,6 +1175,24 @@ class TestDuplicateWithSlip:
         assert rbw["sc"] == {"peyyala": 1} and rbw["vri"] == {"omission": 1} and rbw["thai"] == {}
 
 
+class TestNotASlip:
+    def test_ordinals_and_abbreviated_close(self):
+        # R3-8: colophon ordinals and an abbreviated close are not slips
+        assert cc._not_a_slip(("navamaṃ",)) and cc._not_a_slip(("aṭṭhārasamaṃ",))
+        assert cc._not_a_slip(("dasamo",)) and cc._not_a_slip(("vīsatimaṃ",))
+        assert cc._not_a_slip((cc.PEYYALA_TOKEN, "amatadvāraṃ", "āhacca"))
+        assert not cc._not_a_slip(("me", "bhikkhave")) and not cc._not_a_slip(())
+
+    def test_ordinal_kept_by_boundary_slips(self):
+        app = [{"pts": [5, 5], "readings": [
+            {"text": "", "wits": ["pts"], "base": True, "_keys": ()},
+            {"text": "Dasamaṃ", "wits": ["sc"], "category": "addition", "_keys": ("dasamaṃ",)}],
+            "category": "addition"}]
+        nb = {"pts": ((), ("dasamaṃ", "evaṃ")), "sc": ((), ("evaṃ", "me"))}
+        assert cc._boundary_slips(app, 5, "pts", nb) == []
+        assert not app[0]["readings"][1].get("boundary_slip")
+
+
 class TestUniqueReadings:
     def test_same_text_one_reading(self):
         e = {"readings": [{"text": "", "wits": ["pts", "sc"], "base": True},
