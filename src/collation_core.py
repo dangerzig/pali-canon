@@ -1159,7 +1159,12 @@ def merge_staggered(units: list, toks: dict, base: str,
     witnesses with identical text share one reading. Runs span at most
     max_units units and max_base base words, and must be contiguous in every
     witness. Returns (units, number of merges)."""
-    wits = list(units[0].spans) if units else []
+    # pairs of non-base witnesses only: the base and a witness that agree over
+    # the run but divide it differently are a word division, not a staggered
+    # addition (Kv 'avipākan ti' / 'avipākanti' was swallowed into a 5-word
+    # lexical entry)
+    wits = [w for w in (units[0].spans if units else {}) if w != base]
+    all_wits = list(units[0].spans) if units else []
 
     def key(w, lo, hi):
         return ortho_key("".join(toks[w].keys[lo:hi]))
@@ -1176,7 +1181,7 @@ def merge_staggered(units: list, toks: dict, base: str,
                 v = units[j]
                 if v.base[1] - u.base[0] > max_base:
                     break
-                if any(_window_span(units, i, j, w) is None for w in wits):
+                if any(_window_span(units, i, j, w) is None for w in all_wits):
                     break
                 if not varies(v):
                     continue
@@ -1198,7 +1203,7 @@ def merge_staggered(units: list, toks: dict, base: str,
             i += 1
             continue
         v = units[best]
-        out.append(Unit((u.base[0], v.base[1]), {w: _window_span(units, i, best, w) for w in wits}))
+        out.append(Unit((u.base[0], v.base[1]), {w: _window_span(units, i, best, w) for w in all_wits}))
         merges += 1
         i = best + 1
     return out, merges
