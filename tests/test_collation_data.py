@@ -278,3 +278,62 @@ def test_dn_pages_do_not_go_backwards(collations):
         d = json.loads(f.read_text(encoding="utf-8"))
         nums = [int(re.search(r"(\d+)$", e["page"]).group(1)) for e in d["apparatus"] if e.get("page")]
         assert all(b >= a for a, b in zip(nums, nums[1:])), d["id"]
+
+
+def test_no_page_break_hyphen_survives_gretil_cleaning():
+    """No word divided by a page break is left as two halves (the first half
+    would be read as a truncated, i.e. abbreviated, word)."""
+    import re
+    import sys
+    sys.path.insert(0, str(ROOT.parent / "src"))
+    import collate_nikaya as cn
+    files = sorted((ROOT / "gretil-parsed").rglob("*.json"))
+    if not files:
+        pytest.skip("no GRETIL data")
+    bad = []
+    for f in files:
+        try:
+            t = json.loads(f.read_text(encoding="utf-8")).get("text", "")
+        except (ValueError, AttributeError):
+            continue
+        clean = cn.clean_gretil_text(t)
+        bad += re.findall(r"[^\W\d_]+-\s*\x00PB", clean)
+    assert not bad, bad[:5]
+
+
+def test_apparatus_schema_invariants(collations):
+    """Across every collation and critical file: one base reading containing Ee;
+    reading texts unique within an entry; witnesses of an entry disjoint and
+    complete; categories from the allowed set; spans inside the word counts."""
+    allowed = CATS | {None}
+    for f in collations:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        wits = set(d["witnesses"])
+        wc = d["word_counts"]
+        for e in d["apparatus"]:
+            texts = [r["text"] for r in e["readings"]]
+            assert len(texts) == len(set(texts)), (d["id"], e["n"], texts)
+            bases = [r for r in e["readings"] if r.get("base")]
+            assert len(bases) == 1 and "pts" in bases[0]["wits"], (d["id"], e["n"])
+            seen = [w for r in e["readings"] for w in r["wits"]]
+            assert len(seen) == len(set(seen)) and set(seen) == wits, (d["id"], e["n"], seen)
+            assert e.get("category") in allowed and set(e.get("categories", [])) <= CATS, (d["id"], e["n"])
+            for r in e["readings"]:
+                assert r.get("base") or r.get("category") in CATS, (d["id"], e["n"], r)
+            lo, hi = e["pts"]
+            assert 0 <= lo <= hi <= wc["pts"], (d["id"], e["n"])
+            for w, (a, b) in e.get("loc", {}).items():
+                assert 0 <= a <= b <= wc[w], (d["id"], e["n"], w)
+
+
+def test_base_gap_entries_zero_width_and_in_patthana(collations):
+    """base_gap marks only zero-width entries, and the Paṭṭhāna (whose later
+    divisions Ee does not print) has them."""
+    seen = False
+    for f in collations:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        for e in d["apparatus"]:
+            if e.get("base_gap"):
+                assert e["pts"][0] == e["pts"][1], (d["id"], e["n"])
+                seen = seen or d["id"].startswith("patthana")
+    assert seen

@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.8.1"
+ALGORITHM_VERSION = "2.9.3"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -725,6 +725,24 @@ def _low_identity_units(toks, base, links, links_pre, sc_segments, min_tokens=30
 
 
 DISPLACED_MIN_RUN = 4
+# EXPERIMENTAL, OFF since 2.9.1 (round 9, items 8-9). Two extensions of
+# repair_displaced were tried and are kept behind these switches:
+#  - DISPLACED_SHORT_RUNS: also try base runs of one to three words against a
+#    verbatim copy of at least DISPLACED_MIN_LETTERS letters (DN 11
+#    'seyyathīdaṃ');
+#  - DISPLACED_ADDITIONS: run the repair a second time in the witness's view,
+#    for an expansion a witness places at the wrong copy of a formula.
+# Ablation on the Kathāvatthu (entries / seconds): both on 23,483 / 89.5;
+# no short runs 23,436 / 64.3; no additions 23,488 / 65.9; neither 23,472 /
+# 64.5. The witness-view repair fixed none of the four evaluation cases
+# (DN 11, DN 14, Vinaya 20 and 23: the misplacements sit among zero-width
+# additions against an Ee abbreviation, which this repair does not reach)
+# and roughly tripled the Yamaka and Paṭṭhāna runtimes; the short runs added
+# entries and cost about 40% runtime. See
+# collation-v2-run/round9_ablation.json and collation_method.md §14.
+DISPLACED_SHORT_RUNS = False
+DISPLACED_MIN_LETTERS = 8
+DISPLACED_ADDITIONS = False
 DISPLACED_WINDOW = 600
 
 
@@ -781,7 +799,13 @@ def repair_displaced(links: list, bk: list, wk: list,
         r = i
         while r < len(links) and links[r][3] == links[r][2] and links[r][1] > links[r][0]:
             r += 1
-        if r == i or links[r - 1][1] - a0 < min_run:
+        short = r > i and links[r - 1][1] - a0 < min_run
+        # a short run (one to three words) is skipped unless the experimental
+        # DISPLACED_SHORT_RUNS is on, and then tried only against a verbatim
+        # copy of at least DISPLACED_MIN_LETTERS letters (DN 11 'seyyathīdaṃ'
+        # left out in a deva list, the witness having it 15 words on)
+        if r == i or (short and (not DISPLACED_SHORT_RUNS
+                                 or len(ortho_key("".join(bk[a0:links[r - 1][1]]))) < DISPLACED_MIN_LETTERS)):
             i = max(r, i + 1)
             continue
         lo, hi = max(0, b0 - window), min(len(wk), b0 + window)
@@ -792,12 +816,12 @@ def repair_displaced(links: list, bk: list, wk: list,
             starts = [ln[2] for ln in links]
         cands = []
         # (a) the nearest unpaired stretch of the witness
-        ins = [(q, t) for q, t, _ in ins_runs[_bl(ins_y, lo):_bl(ins_y, hi + 1)]]
+        ins = [] if short else [(q, t) for q, t, _ in ins_runs[_bl(ins_y, lo):_bl(ins_y, hi + 1)]]
         if ins:
             kq = min(ins, key=lambda qt: abs(links[qt[0]][2] - b0))
             cands.append(kq[1] if kq[0] > i else kq[0])
         # (b) the run's words verbatim in the witness, not identically paired
-        probe = ortho_key("".join(bk[a0:a0 + min_run]))
+        probe = ortho_key("".join(bk[a0:min(a0 + min_run, links[r - 1][1])]))
         chars, owner = [], []
         for t in range(lo, hi):
             o = ortho_key(wk[t])
@@ -1160,9 +1184,36 @@ def merge_staggered(units: list, toks: dict, base: str,
     max_units units and max_base base words, and must be contiguous in every
     witness. Returns (units, number of merges)."""
     wits = list(units[0].spans) if units else []
+    all_wits = wits
+
+    def division_only(u):
+        # a unit in which some witness differs from the base only in word
+        # division (avipākan ti / avipākanti): a merge must not swallow it
+        # (Kv: a division and a neighbouring omission became one 5-word
+        # lexical entry)
+        if base not in u.spans:
+            return False
+        bt = tuple(toks[base].keys[u.spans[base][0]:u.spans[base][1]])
+        for w, (lo, hi) in u.spans.items():
+            wt = tuple(toks[w].keys[lo:hi])
+            if w != base and wt != bt and wt and bt and len(wt) != len(bt) and \
+                    ortho_key("".join(wt)) == ortho_key("".join(bt)):
+                return True
+        return False
 
     def key(w, lo, hi):
         return ortho_key("".join(toks[w].keys[lo:hi]))
+
+    def has_pe(i, j):
+        # the division guard does not apply inside a peyyāla window: the
+        # merged entry is a peyyāla entry, nothing is swallowed into a lexical
+        # one, and stopping there split a written-out formula into fragments
+        # with spurious pairings (MN 9 Ce, 2.9.0-2.9.1)
+        for w in all_wits:
+            sp = _window_span(units, i, j, w)
+            if sp and PEYYALA_TOKEN in toks[w].keys[sp[0]:sp[1]]:
+                return True
+        return False
 
     def varies(u):
         return len({tuple(toks[w].keys[lo:hi]) for w, (lo, hi) in u.spans.items()}) > 1
@@ -1176,7 +1227,9 @@ def merge_staggered(units: list, toks: dict, base: str,
                 v = units[j]
                 if v.base[1] - u.base[0] > max_base:
                     break
-                if any(_window_span(units, i, j, w) is None for w in wits):
+                if any(_window_span(units, i, j, w) is None for w in all_wits):
+                    break
+                if (division_only(v) or (j == i + 1 and division_only(u))) and not has_pe(i, j):
                     break
                 if not varies(v):
                     continue
@@ -1198,7 +1251,7 @@ def merge_staggered(units: list, toks: dict, base: str,
             i += 1
             continue
         v = units[best]
-        out.append(Unit((u.base[0], v.base[1]), {w: _window_span(units, i, best, w) for w in wits}))
+        out.append(Unit((u.base[0], v.base[1]), {w: _window_span(units, i, best, w) for w in all_wits}))
         merges += 1
         i = best + 1
     return out, merges
@@ -1333,7 +1386,9 @@ def _morph(x: str, y: str, dpd: bool = False) -> bool:
 
 # Enclitic particles. Attached or dropped, they are not an ending.
 _CLITICS_ATTACHED = ("api", "pi", "yeva", "ñeva", "eva", "va", "ca", "ce")
-_CLITICS_FREE = _CLITICS_ATTACHED + ("ti", "iti", "hi", "nu", "kho")
+_CLITICS_FREE = _CLITICS_ATTACHED + ("ti", "iti", "hi", "nu", "kho", "su", "tu")
+_CLITICS_DPD = ("nu", "su", "tu", "hi", "kho")
+_PARTICLE_WORDS = set(_CLITICS_FREE) | {"vā", "na", "no", "mā", "ve", "va", "ce", "ca", "pi", "api", "ti"}
 _VOWELS = "aāiīuūeo"
 
 
@@ -1368,8 +1423,18 @@ def _clitic_parts(keys: tuple) -> list:
         for x in _CLITICS_ATTACHED:
             if w.endswith(x) and len(w) - len(x) >= 3:
                 todo.append((w[:-len(x)], [x] + c))
+        # ca + eva fused: adhammakammañceva = adhammakammaṃ ca eva
+        if w.endswith("ceva") and len(w) > 7:
+            todo.append((w[:-4], ["ca", "eva"] + c))
         if len(w) > 4 and re.search(r"(?:[āīūeo]|n)ti$", w):
             todo.append((w[:-2], ["ti"] + c))
+        # particles attached only where the DPD analyses the word so (katamannu
+        # = katamaṃ + nu): nu, su, tu, hi, kho
+        if SPLITS is not None and len(keys) == 1:
+            for x in _CLITICS_DPD:
+                if w.endswith(x) and len(w) - len(x) >= 3 and any(
+                        len(p) == 2 and p[1] == x for p in SPLITS(keys[0])):
+                    todo.append((w[:-len(x)], [x] + c))
     return out
 
 
@@ -1440,7 +1505,7 @@ def _elided(x: str, y: str) -> bool:
     consonant has lost its vowel."""
     s_, l_ = (x, y) if len(x) < len(y) else (y, x)
     return (len(l_) - len(s_) == 1 and l_.startswith(s_) and l_[-1] in _VOWELS
-            and s_[-1:] not in _VOWELS + "ṃ" and len(s_) >= 2)
+            and s_[-1:] not in _VOWELS + "ṃ" and len(s_) >= 1)
 
 
 # Morphology from the Digital Pāḷi Dictionary: a callable key -> set of
@@ -1466,13 +1531,23 @@ def _is_morph(x: str, y: str) -> bool:
     known inflections sharing a headword; a form DPD does not know
     (paṭicci, a misspelling) is lexical. Without the DPD: the ending test
     (_morph). Stems of fewer than three letters never count."""
-    if x == y or min(len(x), len(y)) < 4 or _vowel_spelling(x, y):
+    if x == y or _vowel_spelling(x, y):
         return False
     if HEADWORDS is not None:
+        if min(len(x), len(y)) < 2:
+            return False
         hx, hy = HEADWORDS(x), HEADWORDS(y)
         if not hx or not hy:
             return False
+        if min(len(x), len(y)) < 4:
+            # short paradigm forms (pronouns yaṃ / ye): one headword, same first
+            # letter, and neither a particle (ca / ce, ti / te are not one word)
+            if x in _PARTICLE_WORDS or y in _PARTICLE_WORDS:
+                return False
+            return bool(hx & hy) and x[0] == y[0]
         return bool(hx & hy) and _morph(_light_fold(x), _light_fold(y), dpd=True)
+    if min(len(x), len(y)) < 4:
+        return False
     return _morph(_light_fold(x), _light_fold(y))
 
 
@@ -1669,7 +1744,8 @@ def _page_at(page_breaks, idx):
 
 def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
                    page_prefix: str = "", neighbours: Optional[dict] = None,
-                   hub: Optional[str] = None, sc_heading=None, dense_abbreviation: bool = False) -> dict:
+                   hub: Optional[str] = None, sc_heading=None, dense_abbreviation: bool = False,
+                   next_title=None) -> dict:
     """Collate the token streams of the available witnesses.
 
     toks: witness -> Tokens (only witnesses that exist for this text).
@@ -1695,7 +1771,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         units = [x.split(":")[0] for x in sc_segments]
         unit_starts = [i for i in range(len(units)) if i == 0 or units[i] != units[i - 1]]
     links_pre = {}
-    displaced = 0
+    displaced = displaced_add = 0
     para_starts = None
     if sc_segments is not None and "sc" in toks and len(sc_segments) == len(toks["sc"]):
         para_starts = paragraph_starts(sc_segments)
@@ -1750,6 +1826,14 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
                     reanchored[unit] = reanchored.get(unit, 0) + gain
         links[w], nrep = repair_displaced(links[w], toks[base].keys, toks[w].keys)
         displaced += nrep
+        # the same for words the witness adds: seen from the witness, its
+        # unpaired words are a run the base 'lacks' here and has verbatim a
+        # little way off (an expansion placed at the wrong copy of a formula)
+        sw, nrep2 = (repair_displaced(_swap(links[w]), toks[w].keys, toks[base].keys)
+                     if DISPLACED_ADDITIONS else (None, 0))
+        if nrep2:
+            links[w] = _swap(sw)
+            displaced_add += nrep2
         identical = pairs = merges = low = 0
         for a0, a1, b0, b1 in links[w]:
             if a1 - a0 == 1 and b1 - b0 == 1:
@@ -1805,19 +1889,33 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         elif _title_words_apply(e, sc_heading) and _is_heading(e):
             e["heading"] = True
             e["heading_by"] = "title_words"
+    if next_title:
+        for e in _next_title_run(apparatus, n, next_title):
+            e["heading"] = True
+            e["heading_by"] = "markup"
     apparatus = _merge_omission_runs(apparatus, base)
+    duplicate_readings = sum(_merge_duplicate_readings(e, len(witnesses)) for e in apparatus)
+    for e in apparatus:
+        _recategorize_after_merge(e)
+    # entries left with no counted reading (all boundary slips) are slips
+    slips += [e for e in apparatus if e["category"] is None and not e.get("heading")]
+    apparatus = [e for e in apparatus if e["category"] is not None or e.get("heading")]
     for e in apparatus + slips:
         e.pop("_slip_only", None)
         for r in e["readings"]:
             r.pop("_keys", None)
     for i, e in enumerate(apparatus, 1):
         e["n"] = i
+    base_gaps = mark_base_gaps(apparatus, base)
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
+    stats["base_gap_entries"] = base_gaps
     stats["boundary_slips_suppressed"] = len(slips)
     stats["staggered_units_merged"] = staggered
+    stats["duplicate_readings_merged"] = duplicate_readings
     stats["peyyala_contiguous_readings"] = peyyala_contiguous
     stats["truncations_without_marker_reclassified"] = truncations_undone
     stats["displaced_formula_repairs"] = displaced
+    stats["displaced_addition_repairs"] = displaced_add
     stats["split_word_units_merged"] = split_words
     stats["line_units_merged"] = line_units
     stats["boundary_slip_readings_flagged"] = sum(
@@ -1828,11 +1926,69 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
             "witnesses": witnesses, "base": base, "boundary_slips": slips}
 
 
+def _merge_duplicate_readings(e, n_av: int) -> int:
+    """One reading per text (schema invariant). The peyyāla rules decide per
+    witness, so one text can end up in two readings (Ce's 'kho me' an
+    expansion, Be's the same words an addition). Their witnesses are merged
+    into one reading; its category is the most significant non-peyyāla one
+    (as for entries), and the witnesses for which the words are a written-out
+    abbreviation are listed in 'expansion_wits'. A non-base reading with the
+    base text joins the base reading. Returns the number of readings merged."""
+    by_text, out, merged = {}, [], 0
+    for r in e["readings"]:
+        t = r["text"]
+        if t in by_text:
+            keep = by_text[t]
+            merged += 1
+            if keep.get("base"):
+                keep["wits"] = sorted(set(keep["wits"]) | set(r["wits"]), key=WITNESSES.index)
+                continue
+            exp = set(keep.get("expansion_wits", []))
+            for x in (keep, r):
+                if x.get("category") == "peyyala" and "expansion" in (x.get("features") or []):
+                    exp |= set(x["wits"])
+            cats = [x.get("category") for x in (keep, r) if x.get("category")]
+            keep["category"] = _primary(cats)
+            feats = []
+            for x in (keep, r):
+                for f in (x.get("features") or []):
+                    if f not in feats:
+                        feats.append(f)
+            if feats:
+                keep["features"] = feats
+            keep["wits"] = sorted(set(keep["wits"]) | set(r["wits"]), key=WITNESSES.index)
+            # a boundary slip stays one only when every merged witness slipped
+            if not (keep.get("boundary_slip") and r.get("boundary_slip")):
+                keep.pop("boundary_slip", None)
+            if exp and keep["category"] != "peyyala":
+                keep["expansion_wits"] = sorted(exp, key=WITNESSES.index)
+            keep.pop("singular", None)
+            if len(keep["wits"]) == 1 and n_av >= 3:
+                keep["singular"] = True
+            continue
+        by_text[t] = r
+        out.append(r)
+    if merged:
+        e["readings"] = out
+        _recategorize(e)
+    return merged
+
+
 def _recategorize(e):
     cats = [r["category"] for r in e["readings"]
             if not r.get("base") and not r.get("boundary_slip") and not r.get("heading")]
     e["categories"] = sorted(set(cats), key=lambda c: _RANK[c])
     e["category"] = _primary(cats)
+
+
+def _recategorize_after_merge(e):
+    """_recategorize after the duplicate-reading merge, except that a heading
+    entry whose readings are all heading readings keeps the category it had
+    (otherwise it would be left with none; 225 such entries at 2.9.2)."""
+    prev = (e.get("category"), e.get("categories"))
+    _recategorize(e)
+    if e["category"] is None and e.get("heading") and prev[0] is not None:
+        e["category"], e["categories"] = prev
 
 
 def _primary(cats):
@@ -2163,6 +2319,37 @@ def _markup_heading(e, sc_heading) -> bool:
     return False
 
 
+NEXT_TITLE_SIM = 0.8
+
+
+def _next_title_run(app, n, next_title) -> list:
+    """The base prints the next unit's title at the end of this one (SN 22.151
+    Ee 'Eso attā' = M's next title 'Soattāsutta'): the entries running to the
+    unit's end, at most four base words that M lacks, whose words are similar
+    (>= 0.8) to M's next title without its 'sutta' / 'vagga' ending. Returns
+    those entries (or [])."""
+    t = ortho_key(re.sub(r"(?:suttaṃ|suttanto|sutta|vaggo|vagga)$", "", "".join(next_title)))
+    if not t:
+        return []
+    run, pos, words = [], n, []
+    for e in reversed(app):
+        if e["pts"][1] != pos:
+            break
+        base_r = next(r for r in e["readings"] if r.get("base"))
+        if not e.get("heading") and any(r.get("_keys") for r in e["readings"]
+                                        if "sc" in r["wits"] and not r.get("base")):
+            break
+        words = list(base_r.get("_keys") or ()) + words
+        if len(words) > TITLE_MAX_WORDS:
+            break
+        run.append(e)
+        pos = e["pts"][0]
+        b = ortho_key("".join(words))
+        if b and (b == t or similarity(b, t) >= NEXT_TITLE_SIM):
+            return run
+    return []
+
+
 TITLE_MAX_WORDS = 4
 
 
@@ -2213,6 +2400,8 @@ def _is_heading(e) -> bool:
 
 
 BOUNDARY_WINDOW = 3
+LONG_SLIP_MIN = 4
+LONG_SLIP_SIM = 0.85
 
 
 def _okeys(keys):
@@ -2293,6 +2482,53 @@ def _boundary_slips(app, n, base, neighbours, window=BOUNDARY_WINDOW):
                         r2 = next(r for r in e2["readings"] if w in r["wits"])
                         if idx == 0 or r2.get("category") in ("omission", "addition"):
                             slipped.setdefault(id(e2), set()).add(w)
+    # long boundary differences: a run of base words a witness lacks at the
+    # start (end) of the unit that the witness's previous (next) unit has
+    # verbatim (AN 10.218: Se's AN 10.217 ends 25 words later), or words a
+    # witness adds at the start (end) that the base's previous (next) unit has
+    for w in others:
+        tail_b, head_b = neighbours.get(base, ((), ()))
+        tail_w, head_w = neighbours.get(w, ((), ()))
+        for edge in ("start", "end"):
+            seq = app if edge == "start" else list(reversed(app))
+            pos = 0 if edge == "start" else n
+            acc_om, acc_add, run = [], [], []
+            for e in seq:
+                if (edge == "start" and e["pts"][0] != pos) or (edge == "end" and e["pts"][1] != pos):
+                    break
+                rw = next((r for r in e["readings"] if w in r["wits"]), None)
+                rb = next(r for r in e["readings"] if r.get("base"))
+                if rw is None or rw.get("base"):
+                    break
+                if rw["_keys"] and rb["_keys"]:
+                    break
+                pos = e["pts"][1] if edge == "start" else e["pts"][0]
+                if edge == "start":
+                    acc_om += list(rb["_keys"])
+                    acc_add += list(rw["_keys"])
+                else:
+                    acc_om = list(rb["_keys"]) + acc_om
+                    acc_add = list(rw["_keys"]) + acc_add
+                run.append(e)
+            if not run:
+                continue
+            nb_w = tail_w if edge == "start" else head_w
+            nb_b = tail_b if edge == "start" else head_b
+            def matches(acc, nb):
+                # verbatim inside the neighbour, or (allowing a few spelling and
+                # reading differences) at its adjoining end
+                if len(acc) < LONG_SLIP_MIN or not nb:
+                    return False
+                a, t = concat(acc), concat(nb)
+                if a in t:
+                    return True
+                part = t[-len(a):] if edge == "start" else t[:len(a)]
+                return len(t) >= len(a) and similarity(a, part) >= LONG_SLIP_SIM
+            om_ok = matches(acc_om, nb_w)
+            add_ok = matches(acc_add, nb_b)
+            if om_ok or add_ok:
+                for e2 in run:
+                    slipped.setdefault(id(e2), set()).add(w)
     removed = []
     for e in app:
         ws = slipped.get(id(e))
@@ -2413,6 +2649,35 @@ def _merge_omission_runs(app, base):
                 continue
         out.append(e)
     return out
+
+
+BASE_GAP_MIN_WORDS = 500
+BASE_GAP_MIN_WITNESSES = 3
+
+
+def mark_base_gaps(app, base) -> int:
+    """Text the base edition does not print (the PTS Paṭṭhāna stops before
+    the later divisions, so the other witnesses' text piles up at a few Ee
+    points). A base position where the entries of zero base width, each with
+    text in at least three non-base witnesses, add up to at least 500 words
+    (the longest reading of each) is a gap in the base: those entries get
+    base_gap: true. The Ee base and the categories are unchanged. Returns the
+    number of entries marked."""
+    words = Counter()
+    for e in app:
+        if e["pts"][0] != e["pts"][1] or e.get("heading"):
+            continue
+        rs = [r for r in e["readings"] if not r.get("base") and r["text"].strip()]
+        if sum(len([w for w in r["wits"] if w != base]) for r in rs) < BASE_GAP_MIN_WITNESSES:
+            continue
+        words[e["pts"][0]] += max(len(r["text"].split()) for r in rs)
+    gaps = {p for p, n in words.items() if n >= BASE_GAP_MIN_WORDS}
+    k = 0
+    for e in app:
+        if e["pts"][0] == e["pts"][1] and e["pts"][0] in gaps and not e.get("heading"):
+            e["base_gap"] = True
+            k += 1
+    return k
 
 
 def _stats(app, base, witnesses, n_base, n_units, varying):
