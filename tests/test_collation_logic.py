@@ -1374,6 +1374,18 @@ class TestHeadingKeepsCategory:
         cc._recategorize_after_merge(e)
         assert e["category"] == "addition"
 
+    def test_merged_heading_readings_never_null(self):
+        # an10.132 at the first 2.9.4 run: Ce's slip and Se's heading omission
+        # merged, every reading a heading -> the category was null
+        e = {"category": "lexical", "heading": True, "readings": [
+            {"text": "Dasa", "wits": ["pts"], "base": True},
+            {"text": "Dasamaṃ", "wits": ["sc", "vri"], "category": "lexical", "heading": True},
+            {"text": "", "wits": ["bjt"], "category": "omission", "boundary_slip": True},
+            {"text": "", "wits": ["thai"], "category": "omission", "heading": True}]}
+        cc._merge_duplicate_readings(e, 5)
+        cc._recategorize_after_merge(e)
+        assert e["category"] == "lexical"
+
     def test_non_heading_entry_is_recategorized(self):
         e = {"category": "addition", "categories": ["addition"],
              "readings": [{"text": "", "wits": ["pts"], "base": True},

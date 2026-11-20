@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.9.4"
+ALGORITHM_VERSION = "2.9.5"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -2039,6 +2039,10 @@ def _merge_duplicate_readings(e, n_av: int) -> int:
             if feats:
                 keep["features"] = feats
             keep["wits"] = sorted(set(keep["wits"]) | set(r["wits"]), key=WITNESSES.index)
+            # the same words at the same place: a heading for one witness is a
+            # heading for all
+            if r.get("heading"):
+                keep["heading"] = True
             counted = [c for c, sl in st.values() if c and not sl]
             keep["category"] = _primary(counted) or _primary([c for c, _ in st.values() if c])
             slipped = [w for w, (_, sl) in st.items() if sl]
@@ -2067,6 +2071,11 @@ def _merge_duplicate_readings(e, n_av: int) -> int:
 def _recategorize(e):
     cats = [r["category"] for r in e["readings"]
             if not r.get("base") and not r.get("boundary_slip") and not r.get("heading")]
+    if not cats and e.get("heading"):
+        # a heading entry whose readings are all heading (or slip) readings keeps
+        # the category of those readings (never null; 724 entries at the first
+        # 2.9.4 run, where the per-reading unit-end rule flags every reading)
+        cats = [r["category"] for r in e["readings"] if not r.get("base") and r.get("category")]
     e["categories"] = sorted(set(cats), key=lambda c: _RANK[c])
     e["category"] = _primary(cats)
 
