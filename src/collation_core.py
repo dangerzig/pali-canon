@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.9.2"
+ALGORITHM_VERSION = "2.9.3"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1896,7 +1896,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     apparatus = _merge_omission_runs(apparatus, base)
     duplicate_readings = sum(_merge_duplicate_readings(e, len(witnesses)) for e in apparatus)
     for e in apparatus:
-        _recategorize(e)
+        _recategorize_after_merge(e)
     # entries left with no counted reading (all boundary slips) are slips
     slips += [e for e in apparatus if e["category"] is None and not e.get("heading")]
     apparatus = [e for e in apparatus if e["category"] is not None or e.get("heading")]
@@ -1979,6 +1979,16 @@ def _recategorize(e):
             if not r.get("base") and not r.get("boundary_slip") and not r.get("heading")]
     e["categories"] = sorted(set(cats), key=lambda c: _RANK[c])
     e["category"] = _primary(cats)
+
+
+def _recategorize_after_merge(e):
+    """_recategorize after the duplicate-reading merge, except that a heading
+    entry whose readings are all heading readings keeps the category it had
+    (otherwise it would be left with none; 225 such entries at 2.9.2)."""
+    prev = (e.get("category"), e.get("categories"))
+    _recategorize(e)
+    if e["category"] is None and e.get("heading") and prev[0] is not None:
+        e["category"], e["categories"] = prev
 
 
 def _primary(cats):
