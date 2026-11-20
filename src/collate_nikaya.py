@@ -1218,7 +1218,8 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
         sc_heading = sc_heading_markers(present["sc"]["segments"])
     res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
                               page_prefix=page_prefix, neighbours=neighbours, hub=hub,
-                              sc_heading=sc_heading)
+                              sc_heading=sc_heading,
+                              dense_abbreviation=text_id in DENSE_ABBREVIATION_BOOKS)
     if sc_segments is not None and text_id in SC_PAGE_FALLBACK:
         fill_pages_from_sc(res["apparatus"], present["sc"]["segments"], text_id)
     out = {

@@ -1513,7 +1513,7 @@ def _classify_around_peyyala(base: tuple, rdg: tuple):
     return worst, feats + ["peyyala"]
 
 
-def classify_reading(base: tuple, rdg: tuple):
+def classify_reading(base: tuple, rdg: tuple, allow_truncation: bool = True):
     """Classify a reading against the base reading (both tuples of token keys).
 
     Returns (category, features) or (None, []) if identical. Operational
@@ -1584,7 +1584,7 @@ def classify_reading(base: tuple, rdg: tuple):
                 c = "word_division"
                 if "elision" not in feats:
                     feats.append("elision")
-            elif _truncated(x, y):
+            elif allow_truncation and _truncated(x, y):
                 c = "peyyala"
             elif _particle_class((x,), (y,)):
                 c = _particle_class((x,), (y,))[0]
@@ -1669,7 +1669,7 @@ def _page_at(page_breaks, idx):
 
 def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
                    page_prefix: str = "", neighbours: Optional[dict] = None,
-                   hub: Optional[str] = None, sc_heading=None) -> dict:
+                   hub: Optional[str] = None, sc_heading=None, dense_abbreviation: bool = False) -> dict:
     """Collate the token streams of the available witnesses.
 
     toks: witness -> Tokens (only witnesses that exist for this text).
@@ -1793,6 +1793,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         apparatus.append(_entry(u, keys, toks, base, witnesses, dpd, sc_segments,
                                 page_prefix))
     _peyyala_runs(apparatus, base)
+    truncations_undone = 0 if dense_abbreviation else _truncation_needs_marker(apparatus)
     peyyala_contiguous = _peyyala_contiguous(apparatus, toks, base)
     slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
     apparatus = [e for e in apparatus if not e.get("_slip_only")]
@@ -1815,6 +1816,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats["boundary_slips_suppressed"] = len(slips)
     stats["staggered_units_merged"] = staggered
     stats["peyyala_contiguous_readings"] = peyyala_contiguous
+    stats["truncations_without_marker_reclassified"] = truncations_undone
     stats["displaced_formula_repairs"] = displaced
     stats["split_word_units_merged"] = split_words
     stats["line_units_merged"] = line_units
@@ -1852,6 +1854,48 @@ def _base_mark_adjacent(e, marks, base, reach=2):
     the window (sn22.85 Ee 'ham āvuso' / Se 'ahamāvuso' is a word division)."""
     return any(base in ws and m0 - e["pts"][1] <= reach and e["pts"][0] - m1 <= reach
                for m0, m1, ws in marks)
+
+
+def _marker_positions(app) -> list:
+    return sorted(e["pts"][0] for e in app
+                  if any(PEYYALA_TOKEN in (r.get("_keys") or ()) for r in e["readings"]))
+
+
+def _near_marker(e, mk, window) -> bool:
+    import bisect
+    k = bisect.bisect_left(mk, e["pts"][0] - window)
+    return k < len(mk) and mk[k] <= e["pts"][1] + window
+
+
+def _truncation_needs_marker(app) -> int:
+    """A word cut short counts as an abbreviation (peyyāla, feature
+    'truncation') only in the densely abbreviated books (Yamaka, Paṭṭhāna;
+    collate_tokens(dense_abbreviation=True)) or with a marker at most
+    PEYYALA_WINDOW base words away; elsewhere it is classified as an ordinary
+    reading (paññā / paññāpanaṃ is lexical, pātur / pāturahosi word division).
+    Returns the number of readings reclassified."""
+    mk = _marker_positions(app)
+    n = 0
+    for e in app:
+        if _near_marker(e, mk, PEYYALA_WINDOW):
+            continue
+        base_r = next(r for r in e["readings"] if r.get("base"))
+        changed = False
+        for r in e["readings"]:
+            if r.get("category") == "peyyala" and "truncation" in (r.get("features") or []) \
+                    and r.get("_keys") is not None:
+                cat, feats = classify_reading(base_r["_keys"], r["_keys"], allow_truncation=False)
+                if cat:
+                    r["category"] = cat
+                    if feats and feats != [cat]:
+                        r["features"] = feats
+                    else:
+                        r.pop("features", None)
+                    n += len(r["wits"])
+                    changed = True
+        if changed:
+            _recategorize(e)
+    return n
 
 
 PEYYALA_OWN_REACH = 3
@@ -1942,10 +1986,14 @@ def _peyyala_contiguous(app, toks, base="pts", reach=PEYYALA_OWN_REACH):
                                 _split_reading(e, r, hit, "addition")
                                 n += len(hit)
         i = j + 1
+    mk_all = _marker_positions(app)
     changed = True
     while changed:
         changed = False
         for i, e in enumerate(app):
+            # no chaining beyond the documented window from an actual marker
+            if not _near_marker(e, mk_all, PEYYALA_WIDE_WINDOW):
+                continue
             near = [app[j] for j in (i - 1, i + 1) if 0 <= j < len(app)
                     and (app[j]["pts"][0] - e["pts"][1] <= 1 if j > i else e["pts"][0] - app[j]["pts"][1] <= 1)]
             pw = set().union(*[peyyala_wits(x) for x in near]) if near else set()
