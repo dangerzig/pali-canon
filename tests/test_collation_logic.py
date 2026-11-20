@@ -1190,6 +1190,17 @@ class TestDuplicateWithSlip:
         assert rbw["sc"] == {"peyyala": 1} and rbw["vri"] == {"omission": 1} and rbw["thai"] == {}
 
 
+class TestEvidentTruncationSandhi:
+    def test_sandhi_m_and_elision_are_not_cuts(self):
+        # R3-5
+        assert cc._evident_truncation(("thullaccayāp",), ("thullaccayāpattikkhandhena",))
+        assert not cc._evident_truncation(("idam",), ("idampimassa",))
+        assert not cc._evident_truncation(("yam",), ("yampāyasmā",))
+        el = cc._elided_keys("Idh' āvuso")
+        assert "idh" in el and not cc._evident_truncation(("idh",), ("idhāvuso",), el)
+        assert cc._evident_truncation(("idh",), ("idhāvuso",))
+
+
 class TestNotASlip:
     def test_ordinals_and_abbreviated_close(self):
         # R3-8: colophon ordinals and an abbreviated close are not slips

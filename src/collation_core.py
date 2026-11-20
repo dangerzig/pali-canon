@@ -2109,19 +2109,28 @@ def _near_marker(e, mk, window) -> bool:
     return k < len(mk) and mk[k] <= e["pts"][1] + window
 
 
-def _evident_truncation(base_keys, rdg_keys) -> bool:
+def _elided_keys(*texts) -> set:
+    """Keys of the words written with an elision apostrophe (idh', tatth')."""
+    return {k for t in texts for w in (t or "").split() if re.search(r"[^\W\d_]['’]", w)
+            for k in tokenize_witness(w, "pts").keys}
+
+
+def _evident_truncation(base_keys, rdg_keys, elided=frozenset()) -> bool:
     """A cut that is evidently an abbreviation even without a marker: the
     shorter word ends in a consonant other than ṃ (no Pāli word does: PTS
-    'thullaccayāp' for 'thullaccayāpattikkhandhena'), or the longer is the
+    'thullaccayāp' for 'thullaccayāpattikkhandhena), or the longer is the
     shorter plus 'nidānaṃ' (the nidāna formula abbreviated to its place name:
-    'Sāvatthi' / 'Sāvatthinidānaṃ')."""
+    'Sāvatthi' / 'Sāvatthinidānaṃ'). Not a final m or n (the sandhi forms
+    idam, yam, pasaṭam before a vowel) and not a word written with an elision
+    apostrophe (idh', tatth'; `elided`), which end in a consonant without
+    being cut (R3-5)."""
     for x, y in zip(base_keys, rdg_keys):
         if x == y:
             continue
         s_, l_ = (x, y) if len(x) < len(y) else (y, x)
         if not l_.startswith(s_[:3]):
             continue
-        if s_ and s_[-1] not in "aāiīuūeoṃ" and l_.startswith(s_):
+        if s_ and s_[-1] not in "aāiīuūeoṃmn" and l_.startswith(s_) and s_ not in elided:
             return True
         if l_.endswith("nidānaṃ") and _stem_key(l_[:-len("nidānaṃ")]) == _stem_key(s_):
             return True
@@ -2144,7 +2153,8 @@ def _truncation_needs_marker(app) -> int:
         changed = False
         for r in e["readings"]:
             if r.get("category") == "peyyala" and "truncation" in (r.get("features") or []) \
-                    and r.get("_keys") is not None and not _evident_truncation(base_r["_keys"], r["_keys"]):
+                    and r.get("_keys") is not None and not _evident_truncation(
+                        base_r["_keys"], r["_keys"], _elided_keys(base_r.get("text"), r.get("text"))):
                 cat, feats = classify_reading(base_r["_keys"], r["_keys"], allow_truncation=False)
                 if cat:
                     r["category"] = cat
