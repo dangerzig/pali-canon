@@ -1021,15 +1021,15 @@ class TestNidanaAbbreviation:
 
 
 class TestStaggeredNotWithBase:
-    def test_base_and_witness_division_does_not_merge(self):
+    def test_merge_does_not_swallow_word_division(self):
         toks = {"pts": T("avipākan ti āmantā kusalaṃ", "pts"), "sc": T("avipākanti āmantā"),
-                "bjt": T("avipākanti āmantā kusalaṃ")}
+                "bjt": T("avipākanti kusalaṃ āmantā")}
         U = cc.Unit
         units = [U((0, 2), {"pts": (0, 2), "sc": (0, 1), "bjt": (0, 1)}),
-                 U((2, 3), {"pts": (2, 3), "sc": (1, 2), "bjt": (1, 2)}),
-                 U((3, 4), {"pts": (3, 4), "sc": (2, 2), "bjt": (2, 3)})]
+                 U((2, 3), {"pts": (2, 3), "sc": (1, 2), "bjt": (1, 3)}),
+                 U((3, 4), {"pts": (3, 4), "sc": (2, 2), "bjt": (3, 3)})]
         out, n = cc.merge_staggered(units, toks, "pts")
-        assert n == 0 and len(out) == 3
+        assert all(u.base != (0, 4) for u in out) and (0, 2) in [u.base for u in out]
 
 
 class TestNextUnitTitle:
@@ -1069,6 +1069,18 @@ class TestParticlesRound9:
         assert cc.classify_reading(("katamaṃ", "nu"), ("katamannu",))[0] == "word_division"
         assert cc.classify_reading(("yaṃ", "rūpā"), ("ye", "rūpā"))[0] == "morphological"
         assert cc.classify_reading(("ca",), ("ce",))[0] == "lexical"
+
+
+class TestDuplicateWithSlip:
+    def test_mixed_slip_merge_keeps_witness_counted(self):
+        e = {"readings": [{"text": "dhamme", "wits": ["pts", "sc"], "base": True},
+                          {"text": "", "wits": ["bjt"], "category": "omission"},
+                          {"text": "", "wits": ["thai"], "category": "peyyala", "boundary_slip": True}]}
+        cc._merge_duplicate_readings(e, 4)
+        r = [x for x in e["readings"] if not x.get("base")][0]
+        assert r["wits"] == ["bjt", "thai"] and not r.get("boundary_slip")
+        cc._recategorize(e)
+        assert e["category"] == "omission"
 
 
 class TestUniqueReadings:

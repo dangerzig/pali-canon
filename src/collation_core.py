@@ -726,6 +726,7 @@ def _low_identity_units(toks, base, links, links_pre, sc_segments, min_tokens=30
 
 DISPLACED_MIN_RUN = 4
 DISPLACED_MIN_LETTERS = 8
+DISPLACED_ADDITIONS = True
 DISPLACED_WINDOW = 600
 
 
@@ -1164,12 +1165,23 @@ def merge_staggered(units: list, toks: dict, base: str,
     witnesses with identical text share one reading. Runs span at most
     max_units units and max_base base words, and must be contiguous in every
     witness. Returns (units, number of merges)."""
-    # pairs of non-base witnesses only: the base and a witness that agree over
-    # the run but divide it differently are a word division, not a staggered
-    # addition (Kv 'avipākan ti' / 'avipākanti' was swallowed into a 5-word
-    # lexical entry)
-    wits = [w for w in (units[0].spans if units else {}) if w != base]
-    all_wits = list(units[0].spans) if units else []
+    wits = list(units[0].spans) if units else []
+    all_wits = wits
+
+    def division_only(u):
+        # a unit in which some witness differs from the base only in word
+        # division (avipākan ti / avipākanti): a merge must not swallow it
+        # (Kv: a division and a neighbouring omission became one 5-word
+        # lexical entry)
+        if base not in u.spans:
+            return False
+        bt = tuple(toks[base].keys[u.spans[base][0]:u.spans[base][1]])
+        for w, (lo, hi) in u.spans.items():
+            wt = tuple(toks[w].keys[lo:hi])
+            if w != base and wt != bt and wt and bt and len(wt) != len(bt) and \
+                    ortho_key("".join(wt)) == ortho_key("".join(bt)):
+                return True
+        return False
 
     def key(w, lo, hi):
         return ortho_key("".join(toks[w].keys[lo:hi]))
@@ -1187,6 +1199,8 @@ def merge_staggered(units: list, toks: dict, base: str,
                 if v.base[1] - u.base[0] > max_base:
                     break
                 if any(_window_span(units, i, j, w) is None for w in all_wits):
+                    break
+                if division_only(v) or (j == i + 1 and division_only(u)):
                     break
                 if not varies(v):
                     continue
@@ -1786,7 +1800,8 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         # the same for words the witness adds: seen from the witness, its
         # unpaired words are a run the base 'lacks' here and has verbatim a
         # little way off (an expansion placed at the wrong copy of a formula)
-        sw, nrep2 = repair_displaced(_swap(links[w]), toks[w].keys, toks[base].keys)
+        sw, nrep2 = (repair_displaced(_swap(links[w]), toks[w].keys, toks[base].keys)
+                     if DISPLACED_ADDITIONS else (None, 0))
         if nrep2:
             links[w] = _swap(sw)
             displaced_add += nrep2
@@ -1851,6 +1866,11 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
             e["heading_by"] = "markup"
     apparatus = _merge_omission_runs(apparatus, base)
     duplicate_readings = sum(_merge_duplicate_readings(e, len(witnesses)) for e in apparatus)
+    for e in apparatus:
+        _recategorize(e)
+    # entries left with no counted reading (all boundary slips) are slips
+    slips += [e for e in apparatus if e["category"] is None and not e.get("heading")]
+    apparatus = [e for e in apparatus if e["category"] is not None or e.get("heading")]
     for e in apparatus + slips:
         e.pop("_slip_only", None)
         for r in e["readings"]:
@@ -1908,6 +1928,9 @@ def _merge_duplicate_readings(e, n_av: int) -> int:
             if feats:
                 keep["features"] = feats
             keep["wits"] = sorted(set(keep["wits"]) | set(r["wits"]), key=WITNESSES.index)
+            # a boundary slip stays one only when every merged witness slipped
+            if not (keep.get("boundary_slip") and r.get("boundary_slip")):
+                keep.pop("boundary_slip", None)
             if exp and keep["category"] != "peyyala":
                 keep["expansion_wits"] = sorted(exp, key=WITNESSES.index)
             keep.pop("singular", None)
