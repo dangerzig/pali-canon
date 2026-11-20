@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.4.0"
+ALGORITHM_VERSION = "2.4.1"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -606,6 +606,51 @@ def align_pair(a: list, b: list, stats: Optional[PairStats] = None) -> list:
     return out
 
 
+def unit_anchored_align(h: list, unit_starts: list, w: list, k: int = 6) -> list:
+    """Align a witness w with the hub h (M) piecewise between M's text units.
+
+    Each SuttaCentral text unit (segment-id prefix, e.g. ya10.2.1, patthana1.7)
+    is located in w by the first word k-gram near its start that occurs exactly
+    once in w; the located starts are chained in order (longest increasing
+    subsequence), and the usual aligner (align_pair) runs within each pair of
+    corresponding units. Returns hub-first links."""
+    from collections import Counter as _C
+    cnt = _C(tuple(w[j:j + k]) for j in range(len(w) - k + 1))
+    pos = {}
+    for j in range(len(w) - k + 1):
+        g = tuple(w[j:j + k])
+        if cnt[g] == 1:
+            pos[g] = j
+    found = []
+    for st in unit_starts:
+        for off in range(0, 30):
+            hp = st + off
+            if hp + k > len(h):
+                break
+            j = pos.get(tuple(h[hp:hp + k]))
+            if j is not None:
+                found.append((hp, j, k))
+                break
+    found.sort()
+    chain, last_h, last_w = [], -1, -1
+    for hp, wp, kk in _lis(found):
+        if hp >= last_h and wp >= last_w:
+            chain.append((hp, wp))
+            last_h, last_w = hp + k, wp + k
+    out, ph, pw = [], 0, 0
+    for hp, wp in chain + [(len(h), len(w))]:
+        for a0, a1, b0, b1 in align_pair(h[ph:hp], w[pw:wp]):
+            out.append((a0 + ph, a1 + ph, b0 + pw, b1 + pw))
+        if hp < len(h):
+            out.extend((hp + d, hp + d + 1, wp + d, wp + d + 1) for d in range(k))
+            ph, pw = hp + k, wp + k
+    return out
+
+
+def _swap(links):
+    return [(b0, b1, a0, a1) for a0, a1, b0, b1 in links]
+
+
 def compose_links(l_bh: list, l_hw: list, nb: int, nh: int, nw: int) -> list:
     """Base-witness links through a hub witness: base<->hub composed with hub<->witness.
 
@@ -1001,15 +1046,31 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     n = len(toks[base])
     links, diag = {}, {}
     use_hub = hub is not None and hub in toks and hub != base
+    unit_starts = None
+    if use_hub and hub == "sc" and sc_segments is not None and len(sc_segments) == len(toks[hub]):
+        units = [x.split(":")[0] for x in sc_segments]
+        unit_starts = [i for i in range(len(units)) if i == 0 or units[i] != units[i - 1]]
     if use_hub:
         hub_ps = PairStats()
+        # base<->hub keeps the global aligner: the PTS edition abbreviates so much
+        # that greedy segment anchoring drifts (tested: identity 0.85 -> 0.13)
         l_bh = align_pair(toks[base].keys, toks[hub].keys, hub_ps)
     for w in others:
         ps = PairStats()
         if use_hub and w == hub:
             links[w], ps = l_bh, hub_ps
         elif use_hub:
-            l_hw = align_pair(toks[hub].keys, toks[w].keys, ps)
+            hk, wk = toks[hub].keys, toks[w].keys
+            l_hw = align_pair(hk, wk, ps)
+            if unit_starts:
+                # unit-anchored alignment where it pairs more identical words
+                # (it repairs Se Yamaka: identity with M 0.54 -> 0.94)
+                l_u = unit_anchored_align(hk, unit_starts, wk)
+
+                def _ident(L):
+                    return sum(1 for a0, a1, b0, b1 in L if a1 - a0 == 1 and b1 - b0 == 1 and hk[a0] == wk[b0])
+                if _ident(l_u) > _ident(l_hw):
+                    l_hw = l_u
             links[w] = compose_links(l_bh, l_hw, n, len(toks[hub]), len(toks[w]))
         else:
             links[w] = align_pair(toks[base].keys, toks[w].keys, ps)
