@@ -3,6 +3,7 @@
  "schema_version": 2,
  "collection": "sn",
  "base": "pts",
+ "apparatus_status": "final",
  "witnesses": [
   "pts",
   "sc",
@@ -46,11 +47,12 @@
   "units": 88,
   "varying_units": 22,
   "entries": 22,
+  "heading_entries": 1,
   "entries_by_category": {
    "orthographic": 7,
    "word_division": 5,
    "morphological": 4,
-   "lexical": 3,
+   "lexical": 2,
    "omission": 0,
    "addition": 3,
    "peyyala": 0
@@ -62,8 +64,7 @@
     "morphological": 3,
     "lexical": 1,
     "addition": 1,
-    "word_division": 4,
-    "omission": 1
+    "word_division": 4
    },
    "vri": {
     "orthographic": 7,
@@ -71,21 +72,20 @@
     "morphological": 3,
     "lexical": 1,
     "addition": 1,
-    "word_division": 4,
-    "omission": 1
+    "word_division": 4
    },
    "bjt": {
     "orthographic": 7,
     "morphological": 2,
     "agrees_with_base": 6,
-    "lexical": 2,
+    "lexical": 1,
     "addition": 2,
     "word_division": 3
    },
    "thai": {
     "orthographic": 7,
     "agrees_with_base": 5,
-    "lexical": 3,
+    "lexical": 2,
     "morphological": 2,
     "addition": 2,
     "word_division": 3
@@ -93,7 +93,7 @@
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 13
+    "base_reading": 12
    },
    "bjt": {
     "morphological": 1,
@@ -106,12 +106,10 @@
   },
   "tokens_by_witness": {
    "sc": {
-    "added_tokens": 1,
-    "omitted_base_tokens": 1
+    "added_tokens": 1
    },
    "vri": {
-    "added_tokens": 1,
-    "omitted_base_tokens": 1
+    "added_tokens": 1
    },
    "bjt": {
     "added_tokens": 2
@@ -147,10 +145,10 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T00:51:49.452997+00:00",
+  "generated_at": "2026-11-20T02:52:42.834897+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/sn/sn9_6_collation.json",
-  "collation_algorithm_version": "2.2.3",
+  "collation_algorithm_version": "2.3.4",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
@@ -175,6 +173,6 @@
 {"pts":[84,86],"base":"natthi dāni","category":"word_division","categories":["word_division"],"readings":[{"text":"natthi dāni","wits":["pts","sc","vri"],"base":true,"dpd":["form","form"]},{"text":"natthidāni","wits":["bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[84,86],"vri":[84,86],"bjt":[85,86],"thai":[84,85]},"page":"S i 197","sc_seg":"sn9.6:6.4","n":19},
 {"pts":[86,88],"base":"punabbhavo ti","category":"word_division","categories":["word_division"],"readings":[{"text":"punabbhavo ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"punabbhavo”ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[86,87],"vri":[86,87],"bjt":[86,87],"thai":[85,86]},"page":"S i 197","sc_seg":"sn9.6:6.4","n":20},
 {"pts":[88,88],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","bjt"],"base":true},{"text":"sattamaṃ","wits":["thai"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[87,87],"vri":[87,87],"bjt":[87,87],"thai":[86,87]},"page":"S i 197","sc_seg":"sn9.6:6.4","n":21},
-{"pts":[88,89],"base":"Nāgadatta","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Nāgadatta","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"omission"},{"text":"Nāgadattasuttaṃ","wits":["bjt","thai"],"category":"lexical","sim":0.615,"dpd":["form"]}],"loc":{"sc":[87,87],"vri":[87,87],"bjt":[87,88],"thai":[87,88]},"page":"S i 197","sc_seg":"sn9.6:6.4","n":22}
+{"pts":[88,89],"base":"Nāgadatta","category":"omission","categories":["omission","peyyala"],"readings":[{"text":"Nāgadatta","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"omission"},{"text":"Nāgadattasuttaṃ","wits":["bjt","thai"],"category":"peyyala","features":["truncation"],"dpd":["form"]}],"loc":{"sc":[87,87],"vri":[87,87],"bjt":[87,88],"thai":[87,88]},"page":"S i 197","sc_seg":"sn9.6:6.4","heading":true,"n":22}
  ]
 }

@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.2.3)
+# Five-witness collation: method (algorithm 2.3.4)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -184,6 +184,23 @@ removed from the apparatus and listed separately (`boundary_slips`). In the
 full run this suppressed 562 entries and flagged 344 further readings (entries
 suppressed / readings flagged: DN 0 / 1, MN 0 / 0, SN 126 / 195, AN 436 / 148;
 the book-length units of KN, Vinaya, and Abhidhamma have no neighbours).
+
+**Abhidhamma (methods note).** The SuttaCentral Abhidhamma and Vinaya book files list
+their text units in lexical id order (vb10 before vb1; kv1.10 before kv1.1); M is put
+in book order (natural id order, and for the Suttavibhaṅga the order of the VRI
+text) before collation. In the Abhidhamma the other editions, which write out what
+the PTS edition abbreviates, are aligned with M and composed with the PTS–M
+alignment, so that Be, Ce, and Se stay consistent with one another. In the PTS
+Yamaka and Paṭṭhāna, abbreviated words (*kāma.*, *vici.*, *somanassind*) and count
+tables are abbreviation markers; a word cut short in any witness (*atthi* for
+*atthipaccayena*) is an abbreviation, not a variant. Long repetitive stretches are
+anchored on word sequences found in order. Even so, a review of 30 random
+Abhidhamma entries found 10 correct, 11 partly wrong, and 9 wrong, concentrated in
+the Paṭṭhāna and Yamaka; the Abhidhamma apparatus is therefore marked provisional
+and left out of the headline statistics (`headline` scope).
+
+**Headings.** Entries in titles, headings, vagga and uddāna names are flagged and
+not counted as variants.
 
 ## 6. What is recorded for each entry
 
