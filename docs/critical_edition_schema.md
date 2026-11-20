@@ -52,7 +52,7 @@ listed does not exist for it and is never counted as agreeing or differing.
 | `n` | int | entry number within the text (1-based) |
 | `pts` | [int, int] | base (Ee) token span, end exclusive. `[k, k]` = an addition between base tokens k−1 and k |
 | `base` | string | the Ee text of the span (`""` for an addition) |
-| `category` | string | primary category: the highest-ranked category among the readings, in the order lexical, morphological, omission, addition, peyyala, word_division, orthographic |
+| `category` | string | primary category: the most significant non-peyyāla category among the readings (heading and boundary-slip readings left out), in the order lexical, morphological, omission, addition, word_division, orthographic; `peyyala` only if every differing reading is an abbreviation effect. The same rule is used for the counts in `_stats.json` |
 | `categories` | string[] | all categories among the readings, same order |
 | `readings` | object[] | every distinct reading (below); the base reading first |
 | `loc` | object | per non-base witness: `[lo, hi]` token span in that witness (`lo == hi`: empty reading at that position) |
