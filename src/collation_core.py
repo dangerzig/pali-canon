@@ -1435,6 +1435,14 @@ def _clitic_parts(keys: tuple) -> list:
                 if w.endswith(x) and len(w) - len(x) >= 3 and any(
                         len(p) == 2 and p[1] == x for p in SPLITS(keys[0])):
                     todo.append((w[:-len(x)], [x] + c))
+            # a short stem with an attached particle where the DPD deconstructor
+            # gives that split (yepi = ye + api, meti = me + iti, teva = te +
+            # eva, ahudeva = ahu + eva): the letter rule above needs a stem of
+            # three letters (R3-2)
+            if w == keys[0]:
+                for p in SPLITS(keys[0]):
+                    if len(p) == 2 and p[0] and p[1] in _CLITICS_FREE:
+                        todo.append((p[0], [p[1]] + c))
     return out
 
 
@@ -1492,6 +1500,15 @@ def _particle_class(base: tuple, rdg: tuple):
     if nr[:len(nb)] == nb or nr[-len(nb):] == nb or not nb:
         return "addition", ["addition", "particle"]
     return "lexical", ["lexical", "particle"]
+
+
+def _sandhi_consonant(x: str, y: str) -> bool:
+    """The niggahīta and its sandhi consonant d before a vowel (yad / yaṃ,
+    tad / taṃ, etad / etaṃ): one word written in two sandhi forms, not two
+    endings (R3-2). (yan / yaṃ is already a nasal spelling.)"""
+    if len(x) != len(y) or len(x) < 2 or x[:-1] != y[:-1]:
+        return False
+    return {x[-1], y[-1]} == {"d", "ṃ"} or {x[-1], y[-1]} == {"d", "m"}
 
 
 def _soft_key(joined: str) -> str:
@@ -1659,6 +1676,10 @@ def classify_reading(base: tuple, rdg: tuple, allow_truncation: bool = True):
                 c = "word_division"
                 if "elision" not in feats:
                     feats.append("elision")
+            elif _sandhi_consonant(x, y):
+                c = "orthographic"
+                if "sandhi" not in feats:
+                    feats.append("sandhi")
             elif allow_truncation and _truncated(x, y):
                 c = "peyyala"
             elif _particle_class((x,), (y,)):
