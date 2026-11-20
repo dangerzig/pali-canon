@@ -34,7 +34,7 @@ def test_all_collation_files_are_v2_and_complete(collations):
         assert d["schema"] == "collation/2", f
         st = d["stats"]
         assert st["entries"] == len(d["apparatus"]), f            # never capped
-        assert sum(st["entries_by_category"].values()) == st["entries"], f
+        assert sum(st["entries_by_category"].values()) + st.get("heading_entries", 0) == st["entries"], f
         for e in d["apparatus"]:
             assert e["category"] in CATS
             assert sum(1 for r in e["readings"] if r.get("base")) == 1
@@ -84,9 +84,12 @@ def test_stats_file_reproducible(collations, tmp_path):
                     "--collation-dir", str(COLL), "--out", str(out)], check=True)
     s = json.loads(out.read_text())
     docs = [json.loads(f.read_text()) for f in collations]
-    total = sum(d["stats"]["entries"] for d in docs if not d.get("excluded_from_stats"))
+    total = sum(d["stats"]["entries"] - d["stats"].get("heading_entries", 0)
+                for d in docs if not d.get("excluded_from_stats"))
     assert {(x["collection"], x["id"]) for x in s["excluded_texts"]} == {("kn", "cnd")}
     assert s["scopes"]["all"]["ALL"]["entries"] == total
+    assert s["scopes"]["all"]["ALL"]["heading_entries"] == sum(
+        d["stats"].get("heading_entries", 0) for d in docs if not d.get("excluded_from_stats"))
 
 
 SHORT_OK = {"ca", "na", "vā", "pi", "hi", "te", "me", "so", "no", "ti", "ce", "sā", "yo", "tu",

@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.3.1"
+ALGORITHM_VERSION = "2.3.2"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -848,9 +848,13 @@ def classify_reading(base: tuple, rdg: tuple):
     if base == rdg:
         return None, []
     if not base:
-        return ("peyyala" if all(t == PEYYALA_TOKEN for t in rdg) else "addition"), []
+        if all(t == PEYYALA_TOKEN for t in rdg):
+            return "peyyala", []
+        return "addition", (["addition", "peyyala"] if PEYYALA_TOKEN in rdg else [])
     if not rdg:
-        return ("peyyala" if all(t == PEYYALA_TOKEN for t in base) else "omission"), []
+        if all(t == PEYYALA_TOKEN for t in base):
+            return "peyyala", []
+        return "omission", (["omission", "peyyala"] if PEYYALA_TOKEN in base else [])
     if PEYYALA_TOKEN in base or PEYYALA_TOKEN in rdg:
         return _classify_around_peyyala(base, rdg)
     jb, jr = "".join(base), "".join(rdg)
