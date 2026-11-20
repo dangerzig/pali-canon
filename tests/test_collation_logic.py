@@ -1222,3 +1222,19 @@ class TestPeyyalaRuns:
         cats = {r.get("category") for e in res["apparatus"] for r in e["readings"]}
         assert "addition" not in cats and "omission" not in cats
         assert "peyyala" in cats
+
+
+class TestHeadingKeepsCategory:
+    def test_heading_entry_with_only_heading_readings_keeps_category(self):
+        e = {"category": "addition", "categories": ["addition"], "heading": True,
+             "readings": [{"text": "", "wits": ["pts"], "base": True},
+                          {"text": "niṭṭhito", "wits": ["bjt"], "category": "addition", "heading": True}]}
+        cc._recategorize_after_merge(e)
+        assert e["category"] == "addition"
+
+    def test_non_heading_entry_is_recategorized(self):
+        e = {"category": "addition", "categories": ["addition"],
+             "readings": [{"text": "", "wits": ["pts"], "base": True},
+                          {"text": "x", "wits": ["bjt"], "category": "lexical"}]}
+        cc._recategorize_after_merge(e)
+        assert e["category"] == "lexical"
