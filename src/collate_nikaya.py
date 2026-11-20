@@ -263,6 +263,24 @@ def _strip_repeated_heads(text: str) -> str:
     return pat.sub(r"\1", text)
 
 
+# The PTS Yamaka and Paṭṭhāna abbreviate almost every repeated word ("Y. kāma.
+# anuseti, t. vici.", "itthind …", "aññātāvind"): in these books a word followed by
+# a full stop and a lower-case word, and any word ending in a consonant other than
+# m/n/ṃ that is not an elision before a vowel, is an abbreviation.
+DENSE_ABBREVIATION_BOOKS = ("yamaka", "patthana")
+_DENSE_STOP_RE = re.compile(rf"(?<![{_L_PTS}'’-])([a-zāīūṭḍṇṅñṃḷ]{{1,5}}|[A-ZĀĪŪ])\.(?=\s+[a-zāīūṭḍṇṅñṃḷ…]|\s*…)")
+_DENSE_FULL_WORDS = frozenset("hoti atthi natthi ca pi ti vā na no so sā taṃ yaṃ te ye me tattha ettha "
+                              "eva iti kho pana idha puna ekaṃ dve tīṇi nava cha satta pañca dasa".split())
+_DENSE_STUB_RE = re.compile(
+    rf"(?<![{_L_PTS}'’-])[{_L_PTS}]*[kgcjṭḍtdpbṅñṇyrlḷvsh](?![{_L_PTS}'’-])\.?"
+    rf"(?=\s+[^\saāiīuūeoAĀIĪUŪEO'’\x00]|\s*$|\s*…)")
+
+
+def dense_abbreviations(text: str) -> str:
+    text = _DENSE_STOP_RE.sub(lambda m: m.group(0) if m.group(1) in _DENSE_FULL_WORDS else " …pe… ", text)
+    return _DENSE_STUB_RE.sub(" …pe… ", text)
+
+
 def clean_gretil_text(text: str) -> str:
     """Clean a GRETIL (PTS) text.
 
@@ -700,7 +718,8 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
             gretil = json.loads(gretil_file.read_text())
             raw_text = gretil.get('text', '')
             data['gretil'] = {
-                'text': clean_gretil_text(raw_text),
+                'text': (dense_abbreviations(clean_gretil_text(raw_text))
+                         if name in DENSE_ABBREVIATION_BOOKS else clean_gretil_text(raw_text)),
                 'raw_text': raw_text,
                 'volume': gretil.get('volume'),
             }
@@ -712,7 +731,8 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
                 combined_text = []
                 for gf in gretil_files:
                     g = json.loads(gf.read_text())
-                    combined_text.append(clean_gretil_text(g.get('text', '')))
+                    c = clean_gretil_text(g.get('text', ''))
+                    combined_text.append(dense_abbreviations(c) if name in DENSE_ABBREVIATION_BOOKS else c)
                 data['gretil'] = {
                     'text': ' '.join(combined_text),
                     'files': [f.name for f in gretil_files]
