@@ -29,8 +29,7 @@ OUT = REPO / "data" / "sc-markup" / "heading_segments.json"
 P_CLASSES = {"endsutta", "endvagga", "endsection", "endkanda", "endbook", "end",
              "uddana-intro", "uddana", "namo"}
 BLOCK_CLASSES = {"uddanagatha", "vagguddanagatha", "uddana"}
-_OPEN_RE = re.compile(r"<(blockquote|section|div)\b[^>]*?class='([^']+)'")
-_TAG_RE = re.compile(r"<(/?)(blockquote|section|div|header)\b")
+_ANY_TAG_RE = re.compile(r"<(/?)(blockquote|section|div|header)\b(?:[^>]*?class='([^']+)')?")
 
 
 def heading_segments(template: dict) -> list:
@@ -44,17 +43,19 @@ def heading_segments(template: dict) -> list:
         for m in re.finditer(r"<p\b[^>]*?class='([^']+)'", html):
             if set(m.group(1).split()) & P_CLASSES:
                 heading = True
-        for m in _OPEN_RE.finditer(html):
-            if block is None and set(m.group(2).split()) & BLOCK_CLASSES:
-                block = [m.group(1), 0]
-                heading = True
-        for m in _TAG_RE.finditer(html):
-            close, tag = m.group(1) == "/", m.group(2)
+        # one pass over the block tags in order, so that an uddāna block opened
+        # inside another section counts only its own nesting
+        for m in _ANY_TAG_RE.finditer(html):
+            close, tag, cls = m.group(1) == "/", m.group(2), m.group(3) or ""
             if tag == "header":
                 in_header = not close
-            elif block is not None and tag == block[0]:
+            elif block is None:
+                if not close and set(cls.split()) & BLOCK_CLASSES:
+                    block = [tag, 1]
+                    heading = True
+            elif tag == block[0]:
                 block[1] += -1 if close else 1
-                if block[1] <= 0 and close:
+                if block[1] == 0:
                     block = None
         if heading:
             out.append(seg)
