@@ -1303,7 +1303,8 @@ def collate_unit(collection: str, unit_id: str) -> dict:
     if first_page is not None:
         data["gretil"] = dict(data["gretil"], text=_sentinel(first_page) + data["gretil"]["text"])
     res = collate_loaded(unit_id.replace(".", "_"), collection, data, page_prefix=prefix,
-                         neighbours=_neighbour_keys(collection, unit_id))
+                         neighbours=_neighbour_keys(collection, unit_id),
+                         next_title=_next_unit_title(collection, unit_id))
     if "error" not in res:
         res["unit"] = unit_id
         res["concordance_scores"] = {LOADER_TO_WITNESS[k]: v.get("score") for k, v in data.items()
@@ -1324,8 +1325,22 @@ def _marked(data: dict) -> dict:
     return out
 
 
+def _next_unit_title(collection: str, unit_id: str):
+    """M's title of the next unit (its last uncollated title segment), or None."""
+    ids = unit_ids(collection)
+    try:
+        i = ids.index(unit_id)
+    except ValueError:
+        return None
+    if i + 1 >= len(ids):
+        return None
+    segs = _witness_units()._sc_index(collection).get(ids[i + 1]) or []
+    titles = [sc_pali(sg) for sg in segs if is_sc_heading(sg.get("id", "")) and sc_pali(sg)]
+    return titles[-1] if titles else None
+
+
 def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str = "",
-                   neighbours: dict = None, hub: str = None) -> dict:
+                   neighbours: dict = None, hub: str = None, next_title: str = None) -> dict:
     """Collate the loaded witness texts of one unit."""
     data = _marked(data)
     present = {LOADER_TO_WITNESS[k]: v for k, v in data.items() if k in LOADER_TO_WITNESS}
@@ -1353,7 +1368,9 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
     res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
                               page_prefix=page_prefix, neighbours=neighbours, hub=hub,
                               sc_heading=sc_heading,
-                              dense_abbreviation=text_id in DENSE_ABBREVIATION_BOOKS)
+                              dense_abbreviation=text_id in DENSE_ABBREVIATION_BOOKS,
+                              next_title=(core.tokenize_witness(next_title, "sc").keys
+                                          if next_title else None))
     if sc_segments is not None and text_id in SC_PAGE_FALLBACK:
         fill_pages_from_sc(res["apparatus"], present["sc"]["segments"], text_id)
     out = {
