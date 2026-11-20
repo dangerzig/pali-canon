@@ -1,143 +1,157 @@
 {
-  "id": "sn36_28",
-  "schema_version": 1,
-  "nikaya": "SN",
-  "witnesses": [
-    "GRETIL/PTS",
-    "SC",
-    "VRI",
-    "BJT",
-    "Thai"
-  ],
-  "word_counts": {
-    "gretil": 28,
-    "sc": 40,
-    "vri": 40,
-    "bjt": 55,
-    "thai": 62
+ "id": "sn36_28",
+ "schema_version": 2,
+ "collection": "sn",
+ "base": "pts",
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "bjt",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "bjt": "Ce",
+  "thai": "Se"
+ },
+ "witness_names": {
+  "pts": "PTS edition (Ee), GRETIL digitization",
+  "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+  "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST",
+  "bjt": "Buddha Jayanti Tripiṭaka (Ce)",
+  "thai": "Syāmaraṭṭhassa Tepiṭakaṃ (Se), BUDSIR digitization"
+ },
+ "word_counts": {
+  "pts": 12,
+  "sc": 39,
+  "vri": 39,
+  "bjt": 23,
+  "thai": 39
+ },
+ "categories": [
+  "orthographic",
+  "word_division",
+  "morphological",
+  "lexical",
+  "omission",
+  "addition",
+  "peyyala"
+ ],
+ "apparatus_count": 8,
+ "stats": {
+  "base_tokens": 12,
+  "units": 15,
+  "varying_units": 10,
+  "entries": 8,
+  "entries_by_category": {
+   "orthographic": 1,
+   "word_division": 0,
+   "morphological": 1,
+   "lexical": 1,
+   "omission": 1,
+   "addition": 2,
+   "peyyala": 2
   },
-  "apparatus_count": 6,
-  "apparatus": [
-    {
-      "position": 10,
-      "type": "variant",
-      "selected": "vedanā",
-      "confidence": 0.6,
-      "witnesses": {
-        "gretil": "vedanā",
-        "sc": "vedanānaṃ",
-        "vri": "vedanānaṃ",
-        "bjt": null,
-        "thai": "vedanā"
-      },
-      "rejected": [
-        "vedanānaṃ"
-      ],
-      "notes": "Textual variant: PTS \"vedanā\" vs SC/VRI \"vedanānaṃ\", Thai agrees with PTS"
-    },
-    {
-      "position": 11,
-      "type": "variant",
-      "selected": "samudayaṃ",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "samudayaṃ",
-        "sc": "samudayañca",
-        "vri": "samudayañca",
-        "bjt": null,
-        "thai": "vedanāpaccayā"
-      },
-      "rejected": [
-        "samudayañca",
-        "vedanāpaccayā"
-      ],
-      "notes": "Textual variant: PTS \"samudayaṃ\" vs SC/VRI \"samudayañca\", Thai has \"vedanāpaccayā\""
-    },
-    {
-      "position": 17,
-      "type": "pts_addition",
-      "selected": "vedanānirodhagāminim",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "vedanānirodhagāminim",
-        "sc": null,
-        "vri": null,
-        "bjt": "vedanānirodhagāminiṃ",
-        "thai": "upādānanirodhā"
-      },
-      "rejected": [
-        "upādānanirodhā",
-        "vedanānirodhagāminiṃ"
-      ],
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 18,
-      "type": "pts_addition",
-      "selected": "paṭipadaṃ",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "paṭipadaṃ",
-        "sc": null,
-        "vri": null,
-        "bjt": "paṭipadaṃ",
-        "thai": null
-      },
-      "rejected": [],
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 23,
-      "type": "error",
-      "selected": "sayaṃ",
-      "confidence": 0.9,
-      "witnesses": {
-        "gretil": "sayam",
-        "sc": "sayaṃ",
-        "vri": "sayaṃ",
-        "bjt": "imā",
-        "thai": "atthaṅgamo"
-      },
-      "rejected": [
-        "atthaṅgamo",
-        "imā",
-        "sayam"
-      ],
-      "notes": "PTS \"sayam\" not in DPD, SC/VRI \"sayaṃ\" is valid, BJT has \"imā\", Thai has \"atthaṅgamo\""
-    },
-    {
-      "position": 27,
-      "type": "variant",
-      "selected": "viharantīti",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "viharantīti",
-        "sc": "viharantī",
-        "vri": "viharantī",
-        "bjt": "tisso",
-        "thai": "dhamme"
-      },
-      "rejected": [
-        "dhamme",
-        "tisso",
-        "viharantī"
-      ],
-      "notes": "Textual variant: PTS \"viharantīti\" vs SC/VRI \"viharantī\", BJT has \"tisso\", Thai has \"dhamme\""
-    }
-  ],
-  "provenance": {
-    "generated_at": "2026-06-29T14:02:39.852925+00:00",
-    "builder": "build_critical_edition.py",
-    "collation_source": "data/collation/sn/sn36_28_collation.json",
-    "dpd_validation_source": "data/dpd/dpd_headwords.json",
-    "collation_stats": {
-      "total_positions": 28,
-      "orthographic": 1,
-      "errors": 1,
-      "variants": 3,
-      "uncertain": 2,
-      "match": 1,
-      "other": 20
-    }
+  "readings_by_witness": {
+   "sc": {
+    "peyyala": 1,
+    "agrees_with_base": 5,
+    "orthographic": 1,
+    "lexical": 1
+   },
+   "vri": {
+    "peyyala": 1,
+    "agrees_with_base": 5,
+    "orthographic": 1,
+    "lexical": 1
+   },
+   "bjt": {
+    "agrees_with_base": 2,
+    "omission": 1,
+    "peyyala": 1,
+    "orthographic": 1,
+    "addition": 2,
+    "lexical": 1
+   },
+   "thai": {
+    "peyyala": 1,
+    "agrees_with_base": 4,
+    "orthographic": 1,
+    "morphological": 1,
+    "lexical": 1
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 2
+   },
+   "bjt": {
+    "omission": 1,
+    "peyyala": 1,
+    "addition": 2,
+    "lexical": 1
+   },
+   "thai": {
+    "morphological": 1
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {},
+   "vri": {},
+   "bjt": {
+    "omitted_base_tokens": 1,
+    "added_tokens": 15
+   },
+   "thai": {}
+  },
+  "weak_pairings": {
+   "sc": 1,
+   "vri": 1,
+   "thai": 1
+  },
+  "boundary_slips_suppressed": 2,
+  "boundary_slip_readings_flagged": 0
+ },
+ "alignment_quality": {
+  "sc": {
+   "identical_rate": 0.8333,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
+  },
+  "vri": {
+   "identical_rate": 0.8333,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
+  },
+  "bjt": {
+   "identical_rate": 0.5,
+   "low_similarity_pairs": 0,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "identical_rate": 0.75,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
   }
+ },
+ "provenance": {
+  "generated_at": "2026-11-20T00:51:49.452997+00:00",
+  "builder": "build_critical_edition.py",
+  "collation_source": "data/collation/sn/sn36_28_collation.json",
+  "collation_algorithm_version": "2.2.3",
+  "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
+ },
+ "apparatus": [
+{"pts":[0,0],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","bjt"],"base":true},{"text":"Tisso imā bhikkhave vedanā Katamā tisso Sukhā vedanā dukkhā vedanā adukkhamasukhā vedanā Ye hi keci bhikkhave samaṇā vā brāhmaṇā vā imāsaṃ tissannaṃ vedanānaṃ samudayañca atthaṅgamañca assādañca ādīnavañca","wits":["sc","vri","thai"],"category":"peyyala","dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[0,27],"vri":[0,27],"bjt":[0,0],"thai":[0,27]},"page":"S iv 204","sc_seg":"sn36.28:1.1","n":1},
+{"pts":[2,3],"base":"nappajānanti","category":"omission","categories":["omission"],"readings":[{"text":"nappajānanti","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"","wits":["bjt"],"category":"omission","singular":true}],"loc":{"sc":[29,30],"vri":[29,30],"bjt":[0,0],"thai":[29,30]},"page":"S iv 204","sc_seg":"sn36.28:1.4","n":2},
+{"pts":[3,4],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"","wits":["bjt"],"category":"peyyala","singular":true}],"loc":{"sc":[30,31],"vri":[30,31],"bjt":[0,0],"thai":[30,31]},"page":"S iv 204","sc_seg":"sn36.28:1.4","n":3},
+{"pts":[6,7],"base":"sayam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"sayam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"sayaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[33,34],"vri":[33,34],"bjt":[2,3],"thai":[33,34]},"page":"S iv 204","sc_seg":"sn36.28:1.5","n":4},
+{"pts":[10,11],"base":"viharantīti","category":"morphological","categories":["morphological"],"readings":[{"text":"viharantīti","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form"]},{"text":"viharanti","wits":["thai"],"category":"morphological","singular":true,"dpd":["form"]}],"loc":{"sc":[37,38],"vri":[37,38],"bjt":[6,7],"thai":[37,38]},"page":"S iv 204","sc_seg":"sn36.28:1.5","n":5},
+{"pts":[11,11],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Vedanāya sī Dutiya","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form"]}],"loc":{"sc":[38,38],"vri":[38,38],"bjt":[7,10],"thai":[38,38]},"page":"S iv 204","sc_seg":"sn36.28:1.6","n":6},
+{"pts":[11,12],"base":"Samaṇabrāhmaṇā","category":"lexical","categories":["lexical"],"readings":[{"text":"Samaṇabrāhmaṇā","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Aṭṭhamaṃ","wits":["sc","vri","thai"],"category":"lexical","sim":0.286,"weak_pairing":true,"dpd":["form"]},{"text":"samaṇabrāhmaṇasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.684,"singular":true,"dpd":["form"]}],"loc":{"sc":[38,39],"vri":[38,39],"bjt":[10,11],"thai":[38,39]},"page":"S iv 204","sc_seg":"sn36.28:1.6","n":7},
+{"pts":[12,12],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"tisso imā bhikkhave vedanā katamā tisso sukhā vedanā dukkhā vedanā adukkhamasukhā vedanā","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form"]}],"loc":{"sc":[39,39],"vri":[39,39],"bjt":[11,23],"thai":[39,39]},"page":"S iv 204","sc_seg":"sn36.28:1.6","n":8}
+ ]
 }

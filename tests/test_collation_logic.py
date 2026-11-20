@@ -1,412 +1,554 @@
-"""Tests for collation core functions: classify_variant, normalize_for_comparison, words_are_related.
+"""Tests for the collation core (src/collation_core.py) and the collator glue.
 
-These test the pure classification logic with synthetic inputs — no data files needed.
+Fast tier: synthetic inputs only, no corpus and no DPD needed (a tiny DPD
+SQLite file is built in tmp_path where an annotator is required).
 """
 
+import json
+import sqlite3
 import sys
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
-# Add src to path so we can import collate_nikaya
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-import collate_nikaya
-from collate_nikaya import (
-    normalize_for_comparison,
-    words_are_related,
-    classify_variant,
-)
-
-
-class TestDpdValidationFailsClosed:
-    """Finding 2: DPD word validation must fail closed, not pass everything."""
-
-    def _reset(self):
-        collate_nikaya._dpd_words = None
-        collate_nikaya._dpd_source = None
-
-    def test_raises_when_no_source(self, tmp_path):
-        self._reset()
-        with patch.object(collate_nikaya, "DPD_DIR", tmp_path / "nodir"), \
-             patch.object(collate_nikaya, "DATA_DIR", tmp_path / "nodata"), \
-             patch.object(collate_nikaya, "DPD_DB", tmp_path / "no.db"):
-            with pytest.raises(FileNotFoundError):
-                collate_nikaya.load_dpd_words()
-        self._reset()
-
-    def test_falls_back_to_dpd_db(self, tmp_path):
-        from pathlib import Path
-        real_db = Path(__file__).parent.parent / "data" / "dpd" / "dpd.db"
-        if not real_db.exists():
-            pytest.skip("dpd.db not present")
-        self._reset()
-        with patch.object(collate_nikaya, "DPD_DIR", tmp_path / "nodir"), \
-             patch.object(collate_nikaya, "DATA_DIR", tmp_path / "nodata"), \
-             patch.object(collate_nikaya, "DPD_DB", real_db):
-            words = collate_nikaya.load_dpd_words()
-            assert len(words) > 100000
-            assert collate_nikaya.get_dpd_validation_source().endswith("dpd.db")
-        self._reset()
-
-    def test_is_valid_word_rejects_garbage(self):
-        real_db = collate_nikaya.DPD_DIR / "dpd.db"
-        if not (collate_nikaya.DPD_DIR / "dpd_headwords.json").exists() and not real_db.exists():
-            pytest.skip("no DPD validation source present")
-        self._reset()
-        assert collate_nikaya.is_valid_word("bhikkhu") is True
-        assert collate_nikaya.is_valid_word("zzqxnotaword") is False
-        self._reset()
-
-
-# =========================================================================
-# normalize_for_comparison()
-# =========================================================================
-
-class TestNormalizeForComparison:
-    def test_empty_string(self):
-        assert normalize_for_comparison('') == ''
-
-    def test_none_returns_empty(self):
-        # Function is never called with None (callers guard), but test behavior
-        assert normalize_for_comparison(None) == ''
-
-    def test_lowercase(self):
-        assert normalize_for_comparison('Dhamma') == 'dhamma'
-
-    def test_niggahita_variants(self):
-        """ṁ and ŋ should normalize to ṃ."""
-        assert normalize_for_comparison('dhammaṁ') == 'dhammaṃ'
-        assert normalize_for_comparison('dhammaŋ') == 'dhammaṃ'
-        assert normalize_for_comparison('dhammaṃ') == 'dhammaṃ'
-
-    def test_sangha_normalization(self):
-        """saṅgh should normalize to saṃgh."""
-        assert normalize_for_comparison('saṅgha') == 'saṃgha'
-        assert normalize_for_comparison('saṃgha') == 'saṃgha'
-
-    def test_sankh_normalization(self):
-        """saṅk should normalize to saṃk."""
-        assert normalize_for_comparison('saṅkhāra') == 'saṃkhāra'
-        assert normalize_for_comparison('saṃkhāra') == 'saṃkhāra'
-
-    def test_already_normalized(self):
-        assert normalize_for_comparison('nibbāna') == 'nibbāna'
-
-    def test_multiple_normalizations(self):
-        """Multiple normalizations in one word."""
-        result = normalize_for_comparison('Saṅghaṁ')
-        assert result == 'saṃghaṃ'
-
-
-# =========================================================================
-# words_are_related()
-# =========================================================================
-
-class TestWordsAreRelated:
-    def test_identical_words(self):
-        assert words_are_related('dhamma', 'dhamma') is True
-
-    def test_case_insensitive(self):
-        assert words_are_related('Dhamma', 'dhamma') is True
-
-    def test_empty_first(self):
-        assert words_are_related('', 'dhamma') is False
-
-    def test_empty_second(self):
-        assert words_are_related('dhamma', '') is False
-
-    def test_both_empty(self):
-        assert words_are_related('', '') is False
-
-    def test_none_first(self):
-        assert words_are_related(None, 'dhamma') is False
-
-    def test_none_second(self):
-        assert words_are_related('dhamma', None) is False
-
-    def test_short_words_equal(self):
-        """Words <= 2 chars must be exactly equal."""
-        assert words_are_related('ca', 'ca') is True
-        assert words_are_related('ca', 'ce') is False
-
-    def test_short_word_different(self):
-        assert words_are_related('na', 'no') is False
-
-    def test_similar_inflections(self):
-        """Related inflected forms should match."""
-        assert words_are_related('dhammassa', 'dhammaṃ') is True
-
-    def test_substring_match(self):
-        """One word contained in the other."""
-        assert words_are_related('buddha', 'buddhaṃ') is True
-
-    def test_unrelated_words(self):
-        """Completely unrelated words."""
-        assert words_are_related('āyasmā', 'pathavī') is False
-
-    def test_very_different_lengths(self):
-        """Length ratio > 3 should return False."""
-        assert words_are_related('ca', 'mahāparinibbānasutta') is False
-
-    def test_prefix_match(self):
-        """Words sharing significant prefix."""
-        assert words_are_related('suttaṃ', 'suttanta') is True
-
-    def test_similarity_threshold(self):
-        """Similarity just at the boundary (~0.5)."""
-        # These are quite different but may share some characters
-        assert words_are_related('abcdefgh', 'xyzabcde') is True  # substring match
-
-
-# =========================================================================
-# classify_variant() — mock is_valid_word to control DPD validation
-# =========================================================================
-
-def mock_valid_always(word):
-    """Mock: all words are valid."""
-    return True
-
-
-def mock_valid_except_pts(word):
-    """Mock: PTS-only words are invalid, others valid."""
-    invalid = {'dhammo', 'bhikkhavo', 'xyznotaword', 'tīhi'}
-    return word.lower() not in invalid
-
-
-def mock_valid_all_invalid(word):
-    """Mock: no words are valid."""
-    return False
-
-
-class TestClassifyVariantBasicPaths:
-    """Test early-return paths that don't depend on DPD validation."""
-
-    def test_all_agree(self):
-        """All witnesses have the same word."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhamma', 'dhamma', 'dhamma')
-            assert result['type'] == 'orthographic'
-            assert result['confidence'] == 1.0
-
-    def test_all_agree_with_bjt_thai(self):
-        """All 5 witnesses agree."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhamma', 'dhamma', 'dhamma',
-                                     'dhamma', 'dhamma')
-            assert result['type'] == 'orthographic'
-            assert result['confidence'] == 1.0
-
-    def test_orthographic_normalization(self):
-        """Same word with niggahita variants normalizes to agree."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhammaṃ', 'dhammaṁ', 'dhammaṃ')
-            assert result['type'] == 'orthographic'
-
-    def test_pts_missing_no_sc_vri(self):
-        """PTS (GRETIL) word is missing and SC/VRI also missing."""
-        result = classify_variant('', None, None)
-        assert result['type'] == 'missing'
-
-    def test_pts_omission_empty_string(self):
-        """Empty PTS with SC/VRI present → pts_omission."""
-        result = classify_variant('', 'dhamma', 'dhamma')
-        assert result['type'] == 'pts_omission'
-
-    def test_pts_omission_none(self):
-        """None PTS with SC/VRI present → pts_omission."""
-        result = classify_variant(None, 'dhamma', 'dhamma')
-        assert result['type'] == 'pts_omission'
-
-    def test_sc_vri_omission(self):
-        """Word in PTS but not SC/VRI."""
-        result = classify_variant('dhamma', None, None)
-        assert result['type'] == 'pts_addition'
-
-    def test_pts_addition_present_sc_vri_missing(self):
-        result = classify_variant('dhamma', '', '')
-        assert result['type'] == 'pts_addition'
-
-    def test_alignment_artifact(self):
-        """Unrelated words should be classified as alignment artifact."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('āyasmā', 'pathavī', 'pathavī')
-            assert result['type'] == 'alignment_artifact'
-
-    def test_short_fragment(self):
-        """Very short non-common words classified as fragment (no SC/VRI)."""
-        result = classify_variant('x', None, None)
-        assert result['type'] == 'fragment'
-
-    def test_short_word_with_sc_vri_is_alignment(self):
-        """Short unrelated word with SC/VRI → alignment artifact (not fragment)."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('x', 'dhamma', 'dhamma')
-            assert result['type'] == 'alignment_artifact'
-
-    def test_short_common_word_not_fragment(self):
-        """Common 2-letter Pāli words should NOT be fragments."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('ca', 'ca', 'ca')
-            assert result['type'] != 'fragment'
-
-    def test_bjt_disagrees_breaks_agreement(self):
-        """G/S/V agree but BJT differs — not orthographic."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhamma', 'dhamma', 'dhamma',
-                                     bjt='dhammo')
-            assert result['type'] != 'orthographic'
-
-    def test_thai_disagrees_breaks_agreement(self):
-        """G/S/V agree but Thai differs — not orthographic."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhamma', 'dhamma', 'dhamma',
-                                     thai='dhammo')
-            assert result['type'] != 'orthographic'
-
-
-class TestClassifyVariantErrorDetection:
-    """Test error classification (PTS invalid, SC/VRI valid)."""
-
-    def test_sc_vri_agree_pts_invalid(self):
-        """SC=VRI agree, PTS reading not in DPD → error."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_except_pts):
-            result = classify_variant('dhammo', 'dhamma', 'dhamma')
-            assert result['type'] == 'error'
-            assert result['confidence'] >= 0.9
-            assert result['preferred'] == 'dhamma'
-
-    def test_error_with_bjt_majority(self):
-        """SC=VRI=BJT agree, PTS invalid → high confidence error."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_except_pts):
-            result = classify_variant('dhammo', 'dhamma', 'dhamma',
-                                     bjt='dhamma')
-            assert result['type'] == 'error'
-            assert result['confidence'] >= 0.95
-
-    def test_error_with_all_four_majority(self):
-        """SC=VRI=BJT=Thai agree, PTS invalid → very high confidence."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_except_pts):
-            result = classify_variant('dhammo', 'dhamma', 'dhamma',
-                                     bjt='dhamma', thai='dhamma')
-            assert result['type'] == 'error'
-            assert result['confidence'] >= 0.98
-
-    def test_error_bjt_with_pts(self):
-        """SC=VRI vs PTS, BJT sides with PTS — lower confidence."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_except_pts):
-            result = classify_variant('dhammo', 'dhamma', 'dhamma',
-                                     bjt='dhammo')
-            assert result['type'] == 'error'
-            assert result['confidence'] < 0.9  # Lower because BJT agrees with PTS
-
-
-class TestClassifyVariantVariantDetection:
-    """Test variant classification (both readings valid)."""
-
-    def test_sc_vri_agree_both_valid(self):
-        """SC=VRI agree, both readings in DPD → variant."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhammo', 'dhamma', 'dhamma')
-            assert result['type'] == 'variant'
-
-    def test_variant_with_bjt_majority(self):
-        """SC=VRI=BJT vs PTS, both valid → variant with higher confidence."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhammo', 'dhamma', 'dhamma',
-                                     bjt='dhamma')
-            assert result['type'] == 'variant'
-            assert result['confidence'] >= 0.8
-
-    def test_variant_with_full_majority(self):
-        """SC=VRI=BJT=Thai vs PTS → variant with 0.9 confidence."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhammo', 'dhamma', 'dhamma',
-                                     bjt='dhamma', thai='dhamma')
-            assert result['type'] == 'variant'
-            assert result['confidence'] >= 0.9
-
-    def test_variant_bjt_with_pts(self):
-        """SC=VRI vs PTS+BJT, both valid → variant with reduced confidence."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhammo', 'dhamma', 'dhamma',
-                                     bjt='dhammo')
-            assert result['type'] == 'variant'
-            assert result['confidence'] <= 0.7  # Reduced due to split
-
-
-class TestClassifyVariantMultiWay:
-    """Test multi-way disagreement paths."""
-
-    def test_three_way_disagreement(self):
-        """All three G/S/V disagree."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhamma', 'dhammo', 'dhammā')
-            assert result['type'] == 'uncertain'
-
-    def test_three_way_with_bjt_creating_majority(self):
-        """G/S/V disagree but BJT creates 2-witness coalition."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhamma', 'dhammo', 'dhammā',
-                                     bjt='dhamma')
-            assert result['type'] == 'uncertain'
-            # PTS+BJT coalition of 2
-            assert result['confidence'] >= 0.4
-
-
-class TestClassifyVariantEdgeCases:
-    """Test edge cases and boundary conditions."""
-
-    def test_g_not_none_after_guard(self):
-        """g_norm is always non-None after the early return on line 460."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            # This tests the chained equality path at line 470
-            # g='dhamma', s=None, v=None → g_norm≠None, s_norm=None, v_norm=None
-            # So 'dhamma' == None == None → False. Should NOT be orthographic.
-            result = classify_variant('dhamma', None, None)
-            assert result['type'] == 'pts_addition'  # Caught by earlier guard
-
-    def test_sangha_normalization_orthographic(self):
-        """saṅgha vs saṃgha should normalize to orthographic."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('saṅgha', 'saṃgha', 'saṃgha')
-            assert result['type'] == 'orthographic'
-
-    def test_sc_only_missing_vri(self):
-        """SC present but VRI missing — falls through to PTS=SC vs VRI path."""
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            result = classify_variant('dhamma', 'dhamma', None)
-            # PTS=SC agree, VRI is missing → vri_variant path
-            assert result['type'] in ('orthographic', 'uncertain', 'variant', 'vri_variant')
-
-    def test_result_always_has_required_keys(self):
-        """Every result should have type, confidence, preferred, notes."""
-        test_cases = [
-            ('dhamma', 'dhamma', 'dhamma'),
-            ('dhamma', None, None),
-            (None, 'dhamma', 'dhamma'),
-            ('', '', ''),
+import collation_core as cc  # noqa: E402
+
+
+def T(text, w="sc"):
+    return cc.tokenize_witness(text, w)
+
+
+def collate(**texts):
+    toks = {w: T(t, w) for w, t in texts.items() if t is not None}
+    return cc.collate_tokens(toks)
+
+
+def entry_at(res, start):
+    return [e for e in res["apparatus"] if e["pts"][0] == start]
+
+
+def reading(e, wit):
+    return next(r for r in e["readings"] if wit in r["wits"])
+
+
+# ---------------------------------------------------------------- tokenizer
+
+class TestTokenizer:
+    def test_encoding_only_folds(self):
+        t = T("Saṁghassa Saṃghassa saṅghassa")
+        assert t.keys == ["saṃghassa", "saṃghassa", "saṅghassa"]  # ṁ->ṃ only; ṅ kept
+
+    def test_hyphenated_compound_is_one_token(self):
+        t = T("addhāna-magga-paṭipanno hoti", "pts")
+        assert t.keys == ["addhānamaggapaṭipanno", "hoti"]
+        assert t.surface[0] == "addhāna-magga-paṭipanno"
+
+    def test_internal_quote_does_not_split(self):
+        assert T("bhikkhusatehī”ti").keys == ["bhikkhusatehīti"]
+        assert T("saṃvijjatī’’ti").keys == ["saṃvijjatīti"]
+
+    def test_pts_elision_mark_kept_on_surface(self):
+        t = T("tumhaṃ yev'; assa", "pts")
+        assert t.keys == ["tumhaṃ", "yev", "assa"]
+        assert t.surface[1] == "yev'"
+        assert t.flags[1] & cc.FLAG_ELIDED
+
+    def test_peyyala_markers_canonical(self):
+        for s in ("loko…pe…", "iratā-pe-yogo", "tassa .pe. hoti", "[pe", "evaṃ …la… hoti", "so …pa… hoti"):
+            assert cc.PEYYALA_TOKEN in T(s).keys, s
+        t = T("iratā-pe-yogo")
+        assert t.keys == ["iratā", "pe", "yogo"]
+
+    def test_stray_control_character(self):
+        assert T("eko\x01 dve …pe… tayo").keys == ["eko", "dve", "pe", "tayo"]
+
+    def test_page_break_is_metadata_not_token(self):
+        t = T("eko dve \x00PB3\x00 tayo", "pts")
+        assert t.keys == ["eko", "dve", "tayo"]
+        assert t.page_breaks == [(2, "3")]
+
+
+# ---------------------------------------------------------------- orthography
+
+class TestOrthoKey:
+    @pytest.mark.parametrize("a,b", [
+        ("saṃghassa", "saṅghassa"),       # nasal before consonant
+        ("evam", "evaṃ"),                 # final nasal
+        ("paññāpenti", "paññapenti"),     # medial vowel length
+        ("ubbillāvitattaṃ", "ubbilāvitattaṃ"),  # gemination
+        ("nāḷandaṃ", "nālandaṃ"),         # ḷ/l
+        ("paṭhavī", "pathavī"),           # retroflex/dental
+        ("vyākaroti", "byākaroti"),       # vy/by
+    ])
+    def test_equal(self, a, b):
+        assert cc.ortho_key(a) == cc.ortho_key(b)
+
+    @pytest.mark.parametrize("a,b", [
+        ("bhikkhu", "bhikkhū"),           # final vowel length is morphology
+        ("dhamma", "dhammaṃ"),            # presence of a nasal ending
+        ("pāṭika", "pāthika"),            # aspiration kept
+        ("nādika", "nātika"),             # voicing kept
+    ])
+    def test_unequal(self, a, b):
+        assert cc.ortho_key(a) != cc.ortho_key(b)
+
+    def test_features_named(self):
+        assert cc.ortho_features("saṃghassa", "saṅghassa") == ["nasal"]
+        assert cc.ortho_features("vāṇṇaṃ", "vaṇṇaṃ") == ["vowel_length"]
+
+
+class TestSandhiEqual:
+    @pytest.mark.parametrize("split,joined", [
+        (("evam", "āha"), ("evamāha",)),
+        (("yev", "assa"), ("yevassa",)),
+        (("bhikkhusaṃghañ", "ca"), ("bhikkhusaṅghañca",)),
+        (("ten", "upasaṃkami"), ("tenupasaṅkami",)),
+        (("pan", "etaṃ"), ("panetaṃ",)),
+        (("yena", "āyasmā"), ("yenāyasmā",)),
+        (("ca", "eva"), ("ceva",)),
+        (("bhikkhusatehī", "ti"), ("bhikkhusatehīti",)),
+        (("paṭhamaṃ", "jhānaṃ"), ("paṭhamajjhānaṃ",)),     # nasal assimilated at junction
+    ])
+    def test_word_division(self, split, joined):
+        assert cc.sandhi_equal(split, joined)
+
+    @pytest.mark.parametrize("split,joined", [
+        (("bhikkhusaṃghañ", "ca"), ("bhikkhusaṃghañ",)),   # omission, not division
+        (("tumhe", "assatha"), ("tumhehi",)),
+        (("dhammo", "ca"), ("dhammañca",)),
+    ])
+    def test_not_word_division(self, split, joined):
+        assert not cc.sandhi_equal(split, joined)
+
+
+# ---------------------------------------------------------------- alignment
+
+def _check_cover(links, n, m):
+    """Links are monotone and cover each token of both sides exactly once."""
+    ia = ib = 0
+    for a0, a1, b0, b1 in links:
+        assert a0 == ia and b0 == ib
+        ia, ib = a1, b1
+    assert (ia, ib) == (n, m)
+
+
+class TestAlignPair:
+    def test_identical(self):
+        a = "evaṃ me sutaṃ ekaṃ samayaṃ".split()
+        links = cc.align_pair(a, list(a))
+        assert links == [(i, i + 1, i, i + 1) for i in range(5)]
+
+    def test_merge_two_to_one(self):
+        a = "anubaddhā honti bhikkhusaṃghañ ca atha kho".split()
+        b = "anubaddhā honti bhikkhusaṅghañca atha kho".split()
+        links = cc.align_pair(a, b)
+        _check_cover(links, len(a), len(b))
+        assert (2, 4, 2, 3) in links
+
+    def test_one_to_two_split(self):
+        a = "so evamāha bhagavā".split()
+        b = "so evam āha bhagavā".split()
+        links = cc.align_pair(a, b)
+        assert (1, 2, 1, 3) in links
+
+    def test_similarity_not_position(self):
+        # difflib paired positionally inside replace blocks; NW pairs by similarity
+        a = "x tumhe assatha y".split()
+        b = "x tumhe bhikkhave assatha y".split()
+        links = cc.align_pair(a, b)
+        assert (2, 2, 2, 3) in links          # bhikkhave inserted, not paired with assatha
+        assert (2, 3, 3, 4) in links
+
+    def test_omission_not_merged(self):
+        a = "honti bhikkhusaṃghañ ca atha".split()
+        b = "honti bhikkhusaṃghañ atha".split()
+        links = cc.align_pair(a, b)
+        assert (1, 2, 1, 2) in links and (2, 3, 2, 2) in links
+
+    def test_repetitive_formula_unique_anchor(self):
+        f = "rūpaṃ aniccaṃ vedanā aniccā saññā aniccā".split()
+        a = f + ["eko"] + f + ["dve"] + f
+        b = f + ["eko"] + f + ["dve"] + f
+        b[9] = "aniccaṃ"  # one variant in the middle repetition
+        links = cc.align_pair(a, b)
+        _check_cover(links, len(a), len(b))
+        assert (9, 10, 9, 10) in links
+
+    def test_deterministic(self):
+        a = "eko dve tayo cattāro pañca cha satta".split()
+        b = "eko tayo dve cattāri pañca satta cha".split()
+        assert cc.align_pair(a, b) == cc.align_pair(a, b)
+
+    def test_large_unanchored_block_chunked(self):
+        a = [f"a{i}" for i in range(800)]
+        b = [f"b{i}" for i in range(700)]
+        st = cc.PairStats()
+        links = cc.align_pair(a, b, st)
+        _check_cover(links, 800, 700)
+        assert st.unanchored_tokens == 800
+
+
+# ---------------------------------------------------------------- classification
+
+class TestClassifyReading:
+    @pytest.mark.parametrize("base,rdg,cat", [
+        (("saṃghassa",), ("saṅghassa",), "orthographic"),
+        (("vāṇṇaṃ",), ("vaṇṇaṃ",), "orthographic"),
+        (("yev", "assa"), ("yevassa",), "word_division"),
+        (("evam", "āha"), ("evamāha",), "word_division"),
+        (("bhikkhusaṃghañ", "ca"), ("bhikkhusaṃghañca",), "word_division"),
+        (("ten", "upasaṃkami"), ("tenupasaṅkami",), "word_division"),
+        (("tumhe",), ("tumhehi",), "morphological"),
+        (("bhikkhu",), ("bhikkhū",), "morphological"),
+        (("ubbillāvitā",), ("ubbilāvino",), "morphological"),
+        (("āha",), ("avoca",), "lexical"),
+        ((), ("bhikkhave",), "addition"),
+        (("bhikkhave",), (), "omission"),
+        (("pe",), ("rūpaṃ", "aniccaṃ"), "peyyala"),
+        ((), ("pe",), "peyyala"),
+    ])
+    def test_categories(self, base, rdg, cat):
+        assert cc.classify_reading(base, rdg)[0] == cat
+
+    def test_identical_is_none(self):
+        assert cc.classify_reading(("eko",), ("eko",)) == (None, [])
+
+    def test_no_evaluative_categories(self):
+        assert set(cc.CATEGORIES) == {"orthographic", "word_division", "morphological",
+                                      "lexical", "omission", "addition", "peyyala"}
+        assert "error" not in cc.CATEGORIES and "uncertain" not in cc.CATEGORIES
+
+    def test_division_with_spelling_feature(self):
+        cat, feats = cc.classify_reading(("ten", "upasaṃkami"), ("tenupasaṅkami",))
+        assert cat == "word_division" and "orthographic" in feats
+
+    def test_sandhi_feature(self):
+        cat, feats = cc.classify_reading(("yena", "āyasmā"), ("yenāyasmā",))
+        assert cat == "word_division" and "sandhi" in feats
+
+
+# ---------------------------------------------------------------- multi-witness
+
+DN1_PTS = ("Saṃghassa vā vāṇṇaṃ bhāseyyuṃ tatra tumhe na ānando "
+           "tatra ce tumhe assatha ānandino tumhaṃ yev'; assa tena antarāyo")
+DN1_SC = ("Saṅghassa vā vaṇṇaṃ bhāseyyuṃ tatra tumhehi na ānando "
+          "tatra ce tumhe assatha ānandino tumhaṃ yevassa tena antarāyo")
+DN1_THAI = ("Saṃghassa vā vaṇṇaṃ bhāseyyuṃ tatra tumhehi na ānando "
+            "tatra ce tumhe bhikkhave assatha ānandino tumhaṃ yevassa tena antarāyo")
+
+
+class TestCollateTokens:
+    def test_every_difference_recorded(self):
+        res = collate(pts=DN1_PTS, sc=DN1_SC, vri=DN1_SC, thai=DN1_THAI)
+        cats = {tuple(e["pts"]): e["category"] for e in res["apparatus"]}
+        assert cats[(0, 1)] == "orthographic"         # Saṃghassa / saṅghassa recorded, not folded
+        assert cats[(2, 3)] == "orthographic"         # vāṇṇaṃ / vaṇṇaṃ (third occurrence position)
+        assert cats[(5, 6)] == "morphological"        # tumhe / tumhehi
+        assert cats[(11, 11)] == "addition"            # Se adds bhikkhave
+        assert cats[(14, 16)] == "word_division"       # yev' assa / yevassa
+
+    def test_witness_only_reading_is_kept(self):
+        res = collate(pts=DN1_PTS, sc=DN1_SC, vri=DN1_SC, thai=DN1_THAI)
+        e = entry_at(res, 11)[0]
+        assert reading(e, "thai")["text"] == "bhikkhave"
+        assert reading(e, "thai").get("singular") is True
+        assert reading(e, "sc").get("base") is True   # SC agrees with PTS in lacking it
+
+    def test_single_witness_difference_reaches_apparatus(self):
+        # only Ce differs: earlier releases dropped this ("unknown")
+        res = collate(pts="eko dve tayo", sc="eko dve tayo", vri="eko dve tayo", bjt="eko dvi tayo")
+        assert len(res["apparatus"]) == 1
+        assert res["apparatus"][0]["readings"][1]["wits"] == ["bjt"]
+
+    def test_absent_witness_is_omission_not_agreement(self):
+        res = collate(pts="eko dve tayo cattāro", sc="eko dve tayo cattāro", thai="eko cattāro")
+        e = entry_at(res, 1)[0]
+        assert e["category"] == "omission"
+        assert reading(e, "thai")["text"] == ""
+        assert e["pts"] == [1, 3]                       # omission run merged
+
+    def test_unavailable_witness_not_counted(self):
+        res = collate(pts="eko dve", sc="eko dve")
+        assert res["witnesses"] == ["pts", "sc"]
+        assert res["apparatus"] == []
+
+    def test_additions_of_several_witnesses_aligned(self):
+        res = collate(pts="eko tayo", sc="eko dve tayo", vri="eko dve tayo", bjt="eko dvi tayo")
+        adds = entry_at(res, 1)
+        assert len(adds) == 1
+        texts = {r["text"]: r["wits"] for r in adds[0]["readings"]}
+        assert texts == {"": ["pts"], "dve": ["sc", "vri"], "dvi": ["bjt"]}
+
+    def test_page_metadata_on_entries(self):
+        toks = {"pts": T("eko dve \x00PB3\x00 tayo cattāro", "pts"), "sc": T("eko dve tayo cattāri")}
+        res = cc.collate_tokens(toks, page_prefix="D i ")
+        assert res["apparatus"][0]["page"] == "D i 3"
+        assert res["alignment"]["sc"]["identical_rate"] == 0.75
+
+    def test_sc_segment_locator(self):
+        toks = {"pts": T("eko dve tayo", "pts"), "sc": T("eko dvi tayo")}
+        res = cc.collate_tokens(toks, sc_segments=["x:1.1", "x:1.1", "x:1.2"])
+        assert res["apparatus"][0]["sc_seg"] == "x:1.1"
+
+    def test_every_witness_token_in_exactly_one_unit(self):
+        toks = {w: T(t, w) for w, t in dict(pts=DN1_PTS, sc=DN1_SC, thai=DN1_THAI).items()}
+        links = {w: cc.align_pair(toks["pts"].keys, toks[w].keys) for w in ("sc", "thai")}
+        units = cc.build_units("pts", toks, links)
+        for w in ("pts", "sc", "thai"):
+            covered = []
+            for u in units:
+                lo, hi = u.spans[w]
+                covered.extend(range(lo, hi))
+            assert covered == list(range(len(toks[w]))), w
+
+    def test_stats_by_witness_and_category(self):
+        res = collate(pts=DN1_PTS, sc=DN1_SC, vri=DN1_SC, thai=DN1_THAI)
+        st = res["stats"]
+        assert st["entries"] == len(res["apparatus"])
+        assert sum(st["entries_by_category"].values()) == st["entries"]
+        assert st["readings_by_witness"]["thai"]["addition"] == 1
+        assert st["readings_by_witness"]["sc"]["agrees_with_base"] >= 1
+
+    def test_weak_pairing_flag(self):
+        res = collate(pts="eko āha tayo", sc="eko avoca tayo")
+        r = reading(res["apparatus"][0], "sc")
+        assert r["category"] == "lexical" and r["weak_pairing"] is True and r["sim"] < 0.5
+
+
+# ---------------------------------------------------------------- DPD annotation
+
+def _tiny_dpd(tmp_path):
+    db = tmp_path / "dpd.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE lookup (lookup_key TEXT PRIMARY KEY, headwords TEXT, roots TEXT, "
+                "deconstructor TEXT, variant TEXT, see TEXT, spelling TEXT, grammar TEXT, help TEXT, "
+                "abbrev TEXT, abbrev_other TEXT, epd TEXT, rpd TEXT, other TEXT, sinhala TEXT, "
+                "devanagari TEXT, thai TEXT)")
+    rows = [("tumhe", "[1]", ""), ("yevassa", "", '["yeva + assa"]'), ("tumhehi", "[1]", "")]
+    for k, hw, dec in rows:
+        con.execute("INSERT INTO lookup VALUES (?,?,'',?,'','','','','','','','','','','','','')", (k, hw, dec))
+    con.commit()
+    con.close()
+    return db
+
+
+class TestDpdAnnotator:
+    def test_values(self, tmp_path):
+        dpd = cc.DpdAnnotator(_tiny_dpd(tmp_path))
+        assert dpd("tumhe") == "form"
+        assert dpd("yevassa") == "sandhi"
+        assert dpd("yev") is None
+
+    def test_fails_closed(self, tmp_path):
+        with pytest.raises(FileNotFoundError):
+            cc.DpdAnnotator(tmp_path / "missing.db")
+
+    def test_annotation_in_readings(self, tmp_path):
+        dpd = cc.DpdAnnotator(_tiny_dpd(tmp_path))
+        toks = {"pts": T("tumhe yev'; assa", "pts"), "sc": T("tumhehi yevassa")}
+        res = cc.collate_tokens(toks, dpd=dpd)
+        e = res["apparatus"][0]
+        assert reading(e, "sc")["dpd"] == ["form"]
+        assert reading(e, "pts")["dpd"] == ["form"]
+
+
+# ---------------------------------------------------------------- collator glue
+
+class TestCollatorGlue:
+    def test_clean_gretil_page_markers_and_heads(self):
+        import collate_nikaya as cn
+        raw = ("bhāseyyuṃ,\n\nD. i. 1. 7] OF PRAISE AND BLAME. 3\n\n tatra tumhehi "
+               "hoti. [page 002] 2 MAHĀVAGGA. [I. 1. 2-2. 2. atha kho bhagavā")
+        toks = cc.tokenize_witness(cn.clean_gretil_text(raw), "pts")
+        assert toks.keys == ["bhāseyyuṃ", "tatra", "tumhehi", "hoti", "atha", "kho", "bhagavā"]
+        assert toks.page_breaks == [(1, "3"), (4, "2")]
+
+    def test_pts_editorial_abbreviations_are_peyyala(self):
+        import collate_nikaya as cn
+        for raw, keys in [("saddho hoti Text as in xxxiii. xvi ante. Atha", ["saddho", "hoti", "pe", "atha"]),
+                          ("ghānāy. . . . pe . . . hoti", ["ghānāy", "pe", "hoti"]),
+                          ("dhammā [Text as in xxxiii. 2.1 (xvi), ante,237] Atha", ["dhammā", "pe", "atha"]),
+                          ("dhammā (as in last corresponding answer) Yassa", ["dhammā", "pe", "yassa"])]:
+            assert cc.tokenize_witness(cn.clean_gretil_text(raw), "pts").keys == keys
+
+    def test_pts_word_abbreviations_and_references(self):
+        import collate_nikaya as cn
+        cases = [
+            ("kodho c. u., upanāho c. u., makkho", ["kodho", "pe", "upanāho", "pe", "makkho"]),
+            ("na so bhikkhu ā. u. dh. deseyya", ["na", "so", "bhikkhu", "pe", "deseyya"]),
+            ("ekissā āp. saṃc. sukkav. pañcāhaparivāsaṃ", ["ekissā", "pe", "pañcāhaparivāsaṃ"]),
+            ("bhāvessati a- a- maggam || pe || Kūṭam (I--IV). 1. Sāvatthi",
+             ["bhāvessati", "pe", "maggam", "pe", "kūṭam", "sāvatthi"]),
+            ("assamaṃ. // ApTha_1,1.2 // Asakkharā", ["assamaṃ", "asakkharā"]),
+            ("Kāmasuttaniddeso. Sn_IV,1.1(=766): Kāmaṃ", ["kāmasuttaniddeso", "kāmaṃ"]),
+            ("pāpaṃ (Cfr. Dhp. vv.328-30 & p.108.) saddhiṃ", ["pāpaṃ", "saddhiṃ"]),
+            ("dve? (i) Nāmañ ca. (ii) Avijjā", ["dve", "nāmañ", "ca", "avijjā"]),
+            ("I. Tena samayena", ["tena", "samayena"]),
+            ("kho II Tena samayena V hoti (iii) so ii. ca", ["kho", "tena", "samayena", "hoti", "so", "ca"]),
+            ("V 1 M 1 Avg 2 Āh 2 Na-Ās 9 Na-hetupaccayā", ["pe", "nahetupaccayā"]),
+            ("(The text of this Sutta is identical with that of Sutta No. 35.) Evam", ["evam"]),
+            ("muñjamhā tv eva, Kathañ c Ānanda", ["muñjamhā", "tv", "eva", "kathañ", "c", "ānanda"]),
+            ("paccayo. 5. The cases where samanantarapaccayo obtains are the same as in 4. Yesaṃ",
+             ["paccayo", "yesaṃ"]),
+            ("hetupaccayā? (ix) Siyā (ix, a) Avyākataṃ (g) kusalo", ["hetupaccayā", "siyā", "avyākataṃ", "kusalo"]),
+            ("I.- SAṂGAHO Dhātuk_I.1 Rūpakkhandho", ["saṃgaho", "rūpakkhandho"]),
+            ("sabbe te ab.-mūlena ekamūlā", ["sabbe", "te", "pe", "mūlena", "ekamūlā"]),
+            # Pāli words containing 'to', 'as' after a diacritic are not English
+            ("pāto ca Tāvatiṃsesu pātur ahosi || evam eva Jetavane antarahito devesu Tāvatiṃsesu",
+             ["pāto", "ca", "tāvatiṃsesu", "pātur", "ahosi", "evam", "eva", "jetavane", "antarahito",
+              "devesu", "tāvatiṃsesu"]),
+            ("Subhan t' eva hoti so. Atha. na ca. ahan. Tena", ["subhan", "t", "eva", "hoti", "so", "atha", "na", "ca", "ahan", "tena"]),
         ]
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            for g, s, v in test_cases:
-                result = classify_variant(g, s, v)
-                assert 'type' in result, f"Missing 'type' for {g}/{s}/{v}"
-                assert 'confidence' in result, f"Missing 'confidence' for {g}/{s}/{v}"
-                assert 'preferred' in result, f"Missing 'preferred' for {g}/{s}/{v}"
-                assert 'notes' in result, f"Missing 'notes' for {g}/{s}/{v}"
+        for raw, keys in cases:
+            assert cc.tokenize_witness(cn.clean_gretil_text(raw), "pts").keys == keys, raw
 
-    def test_confidence_range(self):
-        """Confidence should always be between 0 and 1."""
-        test_cases = [
-            ('dhamma', 'dhamma', 'dhamma'),
-            ('dhammo', 'dhamma', 'dhamma'),
-            ('dhamma', 'dhammo', 'dhammā'),
-            (None, 'dhamma', 'dhamma'),
-            ('dhamma', None, None),
-        ]
-        with patch('collate_nikaya.is_valid_word', mock_valid_always):
-            for g, s, v in test_cases:
-                result = classify_variant(g, s, v)
-                assert 0 <= result['confidence'] <= 1.0, \
-                    f"Confidence {result['confidence']} out of range for {g}/{s}/{v}"
+    def test_sc_headings_excluded(self):
+        import collate_nikaya as cn
+        assert cn.is_sc_heading("dn1:0.2") and cn.is_sc_heading("dn1:1.0") and cn.is_sc_heading("dn1:1.11.0")
+        assert not cn.is_sc_heading("dn1:1.1.1") and not cn.is_sc_heading("dhp1:10")
+        segs = [{"id": "dn1:1.0", "pali": "1. Paribbājakakathā"}, {"id": "dn1:1.1.1", "pali": "Evaṃ me sutaṃ"}]
+        assert cn.clean_sc_segments(segs) == "Evaṃ me sutaṃ"
+        assert cn.sc_token_segments(segs) == ["dn1:1.1.1"] * 3
+
+    def test_no_cap_anywhere(self):
+        import inspect
+        import collate_nikaya as cn
+        src = inspect.getsource(cn) + inspect.getsource(cc)
+        assert "max_variants" not in src
+
+    def test_dump_collation_roundtrip(self, tmp_path):
+        import collate_nikaya as cn
+        obj = {"schema": "collation/2", "algorithm_version": cc.ALGORITHM_VERSION, "id": "dn1",
+               "stats": {"entries": 2}, "apparatus": [{"n": 1}, {"n": 2}]}
+        p = tmp_path / "dn1_collation.json"
+        cn.dump_collation(obj, p)
+        assert json.loads(p.read_text()) == obj
+        assert cn._is_current(p)
+
+
+class TestCollatorSmoke:
+    """End-to-end on a tiny synthetic concordance tree (loader/glue errors, boundary slips)."""
+
+    def _tree(self, tmp_path):
+        def w(rel, obj):
+            f = tmp_path / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+        # unit 1 ends with "evaṃ me" in Se only (boundary slip); unit 2 = AN 8.1-like
+        vols = {
+            "gretil": "atha kho bhagavā pakkāmi. [page 150] Evam me sutaṃ ekaṃ samayaṃ bhagavā viharati",
+            "vri": "atha kho bhagavā pakkāmi. Evaṃ me sutaṃ ekaṃ samayaṃ bhagavā viharati",
+            "thai": "atha kho bhagavā pakkāmi evaṃ me [3] sutaṃ ekaṃ samayaṃ bhikkhave bhagavā viharati",
+        }
+        cut = {"gretil": vols["gretil"].index("[page"), "vri": vols["vri"].index("Evaṃ"),
+               "thai": vols["thai"].index("[3]")}
+        dirs = {"gretil": "gretil-parsed", "vri": "vri-parsed", "thai": "thai-parsed"}
+        units = {"an1.1": {}, "an1.2": {"pts": "A iv 150"}}
+        for wit, text in vols.items():
+            f = f"{dirs[wit]}/an/vol.json"
+            w(f, {"text": text})
+            units["an1.1"][wit] = {"spans": [[f, 0, cut[wit]]], "score": [0.9, 0.9]}
+            units["an1.2"][wit] = {"spans": [[f, cut[wit], len(text)]], "score": [0.9, 0.9]}
+        w("concordance/an.json", {"collection": "an", "units": units})
+        w("canonical/an/an1.json", {"suttas": [
+            {"id": "an1.1", "segments": [{"id": "an1.1:1.1", "pali": "Atha kho bhagavā pakkāmi."}]},
+            {"id": "an1.2", "segments": [{"id": "an1.2:0.1", "pali": "Aṅguttara Nikāya"},
+                                         {"id": "an1.2:1.1", "pali": "Evaṁ me sutaṁ—ekaṁ samayaṁ bhagavā viharati"}]}]})
+
+    def test_an_end_to_end(self, tmp_path, monkeypatch):
+        import collate_nikaya as cn
+        self._tree(tmp_path)
+        monkeypatch.setattr(cn, "DATA_DIR", tmp_path)
+        monkeypatch.setattr(cn, "_dpd", lambda k: None)
+        assert [j[0] for j in cn.collection_jobs("an")] == ["an1_1", "an1_2"]
+        res = cn.collate_unit("an", "an1.2")
+        assert "error" not in res, res
+        assert res["witnesses"] == ["pts", "sc", "vri", "thai"]
+        # Se lacks "evaṃ me" here because it ends Se's previous unit: suppressed
+        assert res["stats"]["boundary_slips_suppressed"] + res["stats"]["boundary_slip_readings_flagged"] >= 1
+        assert not any(e["category"] == "omission" for e in res["apparatus"])
+        assert any(e["category"] == "addition" for e in res["apparatus"])      # Se bhikkhave stays
+        assert res["apparatus"][0]["page"] == "A iv 150"
+        assert all(e.get("sc_seg", "").startswith("an1.2:1") for e in res["apparatus"])
+        out = cn.run_collection("an", out_dir=tmp_path / "out")
+        assert out["texts_collated"] == 2
+        import witness_units as wu
+        wu.DATA_DIR = cn.REPO_DIR / "data"
+        wu.concordance.cache_clear(); wu._file_text.cache_clear(); wu._sc_index.cache_clear()
+
+
+class TestBoundarySlips:
+    def test_word_held_by_previous_unit(self):
+        # AN 4.10: PTS and Ce begin "me bhikkhave"; M Be Se "Cattārome bhikkhave";
+        # "cattāro" ends PTS's and Ce's previous unit
+        toks = {"pts": T("me bhikkhave yogā", "pts"), "sc": T("Cattārome bhikkhave yogā"),
+                "bjt": T("me bhikkhave yogā")}
+        nb = {"pts": (("paribbaje", "ti", "cattāro"), ()), "bjt": (("ti", "cattāro"), ()),
+              "sc": (("paribbajeti",), ())}
+        res = cc.collate_tokens(toks, neighbours=nb)
+        assert res["apparatus"] == []
+        assert res["stats"]["boundary_slips_suppressed"] == 1
+
+    def test_real_difference_after_slip_kept(self):
+        # AN 3.79: Se's unit starts with "paññāyāti" (end of AN 3.78 in PTS), then
+        # "athakho" against PTS "Atha kho": the addition is a slip, the division is real
+        toks = {"pts": T("Atha kho āyasmā ānando", "pts"), "thai": T("paññāyāti athakho āyasmā ānando")}
+        nb = {"pts": (("samasamo", "paññāyā", "ti"), ()), "thai": (("sulabharūpo", "samasamo"), ())}
+        res = cc.collate_tokens(toks, neighbours=nb)
+        assert [e["category"] for e in res["apparatus"]] == ["word_division"]
+        assert res["stats"]["boundary_slips_suppressed"] == 1
+
+    def test_genuine_initial_omission_kept(self):
+        toks = {"pts": T("evam me sutaṃ ekaṃ", "pts"), "thai": T("sutaṃ ekaṃ")}
+        nb = {"pts": (("pakkāmi",), ()), "thai": (("pakkāmi",), ())}
+        res = cc.collate_tokens(toks, neighbours=nb)
+        assert res["apparatus"][0]["category"] == "omission"
+        assert res["stats"]["boundary_slips_suppressed"] == 0
+
+    def test_interior_not_affected(self):
+        toks = {"pts": T("a b c d e f g h", "pts"), "sc": T("a b c e f g h")}
+        nb = {"pts": ((), ()), "sc": (("d",), ("d",))}
+        res = cc.collate_tokens(toks, neighbours=nb)
+        assert res["apparatus"][0]["category"] == "omission"
+
+
+class TestPeyyalaPerReading:
+    def test_abbreviation_does_not_hide_spelling(self):
+        cat, feats = cc.classify_reading(("vacīsaṃkhārā", "pe"), ("vacīsaṅkhārā", "rūpaṃ", "aniccaṃ"))
+        assert cat == "orthographic" and "peyyala" in feats
+
+    def test_abbreviation_does_not_hide_division(self):
+        cat, _ = cc.classify_reading(("catutthajjhānaṃ", "pe"), ("catutthaṃ", "jhānaṃ", "upasampajja"))
+        assert cat == "word_division"
+
+    def test_pure_abbreviation(self):
+        assert cc.classify_reading(("pe",), ("rūpaṃ", "aniccaṃ"))[0] == "peyyala"
+        assert cc.classify_reading(("eko", "pe"), ("eko", "rūpaṃ"))[0] == "peyyala"
+
+    def test_entry_category_prefers_real_variant(self):
+        res = collate(pts="eko rūpaṃ aniccaṃ vedanā aniccā dve tayo", sc="eko pe dve tayo",
+                      bjt="eko rūpaṃ aniccaṃ vedanā aniccā dvi tayo")
+        cats = [e["category"] for e in res["apparatus"]]
+        assert "lexical" in cats or "morphological" in cats
+
+    def test_addition_not_masked_when_base_does_not_abbreviate(self):
+        # Se abbreviates, Ce adds a word Ee lacks: Ce's addition is real
+        res = collate(pts="eko dve tayo cattāro", thai="eko pe cattāro", bjt="eko dve bhikkhave tayo cattāro")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if r["wits"] == ["bjt"]}
+        assert "addition" in cats
+
+
+class TestPeyyalaRuns:
+    def test_expansion_run_is_one_entry(self):
+        res = collate(pts="eko rūpaṃ aniccaṃ vedanā aniccā dve tayo", sc="eko pe dve tayo",
+                      vri="eko pe dve tayo")
+        assert len(res["apparatus"]) <= 2
+        assert {e["category"] for e in res["apparatus"]} == {"peyyala"}
+
+    def test_written_out_against_abbreviation_is_not_addition(self):
+        res = collate(pts="eko pe dve tayo", sc="eko rūpaṃ aniccaṃ vedanā aniccā dve tayo")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"]}
+        assert "addition" not in cats and "omission" not in cats
+        assert "peyyala" in cats

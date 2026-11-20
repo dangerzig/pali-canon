@@ -163,17 +163,18 @@ Parses VRI Chaṭṭha Saṅgāyana files:
 
 #### `build_critical_edition.py` (supported critical-edition builder)
 Assembles the apparatus-bearing critical editions in `data/critical/` from the
-collation output. Each `<id>_critical.json` records, per divergent position, the
-selected reading, rejected readings, witness support, confidence, type, notes,
-and provenance. Schema: `docs/critical_edition_schema.md`. Run:
+collation output (schema v2). Each `<id>_critical.json` records every variation
+unit where the witnesses differ: each distinct reading, its witnesses, a
+descriptive category, DPD attestation, Ee page, SC segment, and provenance. No
+reading is selected. Schema: `docs/critical_edition_schema.md`; method:
+`docs/collation_method.md`. Run:
 
 ```bash
 PYTHONPATH=src python src/build_critical_edition.py
 ```
 
-> `build_critical_complete.py` is **superseded**: it emitted summary-only
-> records (id, witnesses, word_count), not an apparatus. It is retained only for
-> its witness-loading / per-nikaya configuration helpers.
+> `build_critical.py`, `build_critical_complete.py`, `align_editions.py`, and
+> `collate_variants.py` are superseded and moved to `archive/`.
 
 ### Lemmatization Layer
 
@@ -380,11 +381,16 @@ Word-level alignment between witnesses for detailed apparatus.
 ```bash
 # Parse all sources
 python src/parse_gretil_complete.py
+python src/clean_gretil_heads.py      # strip PTS running heads, GRETIL notices; page markers -> metadata
+python src/extract_jataka_gathas.py   # PTS Jātaka: canonical verses only (commentary -> gretil-parsed/kn-atthakatha/)
 python src/parse_vri_complete.py
 python src/parse_bjt.py
 python src/split_bjt.py
 python src/parse_thai.py
-python src/split_thai.py
+python src/split_thai.py              # incl. split_vinaya(): Thai Suttavibhaṅga in the PTS division
+python src/build_concordance.py       # DN/MN/SN/AN unit concordance -> data/concordance/ (load with src/witness_units.py)
+python scripts/check_witness_mapping.py --units --out OUTDIR   # content check of every witness pairing
+python scripts/build_source_manifest.py --data PATH/TO/data      # provenance + checksums -> data/sources/manifest.json
 
 # Build critical editions (apparatus, from collation output)
 python src/build_critical_edition.py
@@ -422,23 +428,12 @@ python src/generate_final_summary.py
 
 ## Algorithm Notes
 
-### Correction vs Variant Classification
+### Collation (algorithm 2, November 2026)
 
-**Status:** ✓ VERIFIED CORRECT (February 2026)
+`collation_core.py` replaces `classify_variant()` / `words_are_related()` and the
+difflib alignment: anchored Needleman–Wunsch alignment with word-division
+merges, variation units over all five witnesses, and descriptive categories
+(orthographic, word_division, morphological, lexical, omission, addition,
+peyyala). See `docs/collation_method.md`.
 
-The `classify_variant()` function in `collate_nikaya.py` correctly implements five-witness classification:
 
-1. **Error** (high confidence): SC=VRI=BJT≠PTS AND PTS reading is NOT in DPD → transcription/OCR error
-2. **Error** (standard): SC=VRI≠PTS AND PTS reading is NOT in DPD → transcription/OCR error
-3. **Variant**: Multiple witnesses differ AND all readings ARE in DPD → legitimate textual variant
-4. **Split**: SC=VRI≠PTS, BJT=PTS (2 vs 2 split) → variant with reduced confidence
-
-BJT participation raises confidence when it agrees with the SC/VRI majority (3 vs 1) and notes splits when it agrees with PTS instead (2 vs 2).
-
-### Alignment Artifact Detection
-
-**Status:** Minor improvement possible
-
-The `words_are_related()` function uses a similarity threshold of 0.5 to detect alignment artifacts. Some misaligned words slip through at exactly this boundary (e.g., `bhagavantaṃ` vs `viharanti` = 0.500 ratio). Consider raising threshold to 0.55-0.6 if cleaner variant data is needed.
-
-*Verified: February 2026*
