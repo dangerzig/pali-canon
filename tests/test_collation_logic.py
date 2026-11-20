@@ -411,6 +411,13 @@ class TestCollatorGlue:
         assert cc.tokenize_witness(cn.clean_sc_segments([{"id": "ps1.1:1.1", "pali": "<b>Kiṃ sīlan</b>ti cetanā"}]), "sc").keys == ["kiṃ", "sīlanti", "cetanā"]
         assert cc.tokenize_witness(cn.clean_gretil_text("ARIYAVAGGO CXLV. Sāvatthi CCI kho"), "pts").keys == ["ariyavaggo", "sāvatthi", "kho"]
 
+    def test_dense_abbreviation_books(self):
+        import collate_nikaya as cn
+        raw = "Y. kāma. anuseti, t. vici. anusetīti? Āmantā. tesaṃ itthind na uppajjati hoti. tassa tv eva"
+        keys = cc.tokenize_witness(cn.dense_abbreviations(cn.clean_gretil_text(raw)), "pts").keys
+        assert keys == ["pe", "anuseti", "pe", "anusetīti", "āmantā", "tesaṃ", "pe", "na", "uppajjati",
+                        "hoti", "tassa", "tv", "eva"]
+
     def test_sc_headings_excluded(self):
         import collate_nikaya as cn
         assert cn.is_sc_heading("dn1:0.2") and cn.is_sc_heading("dn1:1.0") and cn.is_sc_heading("dn1:1.11.0")
@@ -583,6 +590,16 @@ class TestHubComposition:
         assert all(r["wits"] != ["vri"] for e in res["apparatus"] for r in e["readings"])
         assert any(r["wits"] == ["bjt"] and r["text"] == "catāro" or "catāro" in r["text"]
                    for e in res["apparatus"] for r in e["readings"])
+
+
+class TestTruncation:
+    def test_cut_words_are_abbreviations(self):
+        assert cc.classify_reading(("atthipaccayena",), ("atthi",))[0] == "peyyala"
+        assert cc.classify_reading(("cittasamuṭṭhānaṃ",), ("cittasamu",))[0] == "peyyala"
+
+    def test_inflection_is_not_truncation(self):
+        assert cc.classify_reading(("dhamma",), ("dhammassa",))[0] == "morphological"
+        assert cc.classify_reading(("brahmacariyaṃ",), ("brahmacariyapariyosānaṃ",))[0] == "lexical"
 
 
 class TestPeyyalaRuns:

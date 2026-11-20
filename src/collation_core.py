@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.3.3"
+ALGORITHM_VERSION = "2.3.4"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -788,6 +788,14 @@ def build_units(base: str, toks: dict, links: dict) -> list:
 # Classification
 # ---------------------------------------------------------------------------
 
+def _truncated(x: str, y: str) -> bool:
+    """One word is the other cut short (an abbreviated word: Ce Paṭṭhāna 'atthi' for
+    'atthipaccayena', 'cittasamu' for 'cittasamuṭṭhānaṃ'): a strict prefix of at least
+    three letters, with at least five letters missing."""
+    s_, l_ = (x, y) if len(x) < len(y) else (y, x)
+    return len(s_) >= 3 and len(l_) - len(s_) >= 5 and l_.startswith(s_)
+
+
 def _morph(x: str, y: str) -> bool:
     """Same stem, different ending: shared prefix >= 3 letters and >= half the
     shorter key, and each differing tail at most 4 letters."""
@@ -821,13 +829,19 @@ def _classify_around_peyyala(base: tuple, rdg: tuple):
         c, f = classify_reading(B[a0:a1], R[b0:b1])
         if c is None:
             continue
+        jb_, jr_ = "".join(B[a0:a1]), "".join(R[b0:b1])
+        if c != "peyyala" and jb_ != jr_ and (jb_.endswith(jr_) or jr_.endswith(jb_)
+                                              or jb_.startswith(jr_) or jr_.startswith(jb_)):
+            c, f = "peyyala", ["truncation"]   # the word cut by the abbreviation
         for x in [c] + list(f):
             if x not in feats:
                 feats.append(x)
+        if c == "peyyala":
+            continue
         if worst is None or _RANK[c] < _RANK[worst]:
             worst = c
     if worst is None:
-        return "peyyala", ["expansion"]
+        return "peyyala", ["expansion"] + [x for x in feats if x == "truncation"]
     return worst, feats + ["peyyala"]
 
 
@@ -887,14 +901,22 @@ def classify_reading(base: tuple, rdg: tuple):
             ox, oy = ortho_key(x), ortho_key(y)
             if ox == oy:
                 c = "orthographic"
+            elif _truncated(x, y):
+                c = "peyyala"
             elif _morph(ox, oy):
                 c = "morphological"
             else:
                 c = "lexical"
-            if worst is None or _RANK[c] < _RANK[worst]:
-                worst = c
             if c not in feats:
                 feats.append(c)
+            if c == "peyyala":
+                continue
+            if worst is None or _RANK[c] < _RANK[worst]:
+                worst = c
+        if worst is None:
+            return "peyyala", ["truncation"]
+        if "peyyala" in feats:
+            feats = [x if x != "peyyala" else "truncation" for x in feats]
         return worst, feats
     ox, oy = ortho_key(jb), ortho_key(jr)
     c = "morphological" if _morph(ox, oy) else "lexical"
@@ -1094,7 +1116,13 @@ def _peyyala_runs(app, base="pts"):
             new_readings, changed = [], False
             for r in e["readings"]:
                 cat = r.get("category")
-                if cat == "omission":
+                if cat in ("lexical", "morphological") and base in abbrev:
+                    # a word written out where the base abbreviates it and keeps only
+                    # its ending or beginning (PTS 'cakkh. ca' / 'cakkhāyatanañca')
+                    jb = "".join(next(x for x in e["readings"] if x.get("base"))["_keys"])
+                    jr = "".join(r["_keys"])
+                    hit = list(r["wits"]) if jb and len(jr) > len(jb) and (jr.endswith(jb) or jr.startswith(jb)) else []
+                elif cat == "omission":
                     hit = [w for w in r["wits"] if w in abbrev]
                 elif cat == "addition":
                     # written out here while another witness (the base or not)
