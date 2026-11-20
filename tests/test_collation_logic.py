@@ -959,6 +959,24 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestParticlesRound9:
+    def test_elided_single_consonant(self):
+        assert cc.classify_reading(("na", "c", "attakilamatha"), ("na", "ca", "attakilamatha"))[0] == "word_division"
+
+    def test_ca_eva_fused(self):
+        assert cc.classify_reading(("adhammakamman", "ca"), ("adhammakammañceva",)) == ("addition", ["addition", "particle"])
+
+    def test_dpd_particles_and_pronouns(self, monkeypatch):
+        import collate_nikaya as cn
+        if not cn.DPD_DB.exists():
+            pytest.skip("no DPD database")
+        monkeypatch.setattr(cc, "HEADWORDS", cn.dpd_headwords)
+        monkeypatch.setattr(cc, "SPLITS", cn.dpd_splits)
+        assert cc.classify_reading(("katamaṃ", "nu"), ("katamannu",))[0] == "word_division"
+        assert cc.classify_reading(("yaṃ", "rūpā"), ("ye", "rūpā"))[0] == "morphological"
+        assert cc.classify_reading(("ca",), ("ce",))[0] == "lexical"
+
+
 class TestUniqueReadings:
     def test_same_text_one_reading(self):
         e = {"readings": [{"text": "", "wits": ["pts", "sc"], "base": True},
