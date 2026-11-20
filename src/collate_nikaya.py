@@ -462,7 +462,12 @@ def clean_bjt_text(text: str) -> str:
     text = re.sub(r'(?m)^\s*(?:Sa|Pa)\.\s+', ' ', text)
     # the same labels inside a line, without the stop ("…pe… Sa sotāpannassa",
     # "Paṭi na hevaṃ"): capitalized label words standing alone
-    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Pu|Anu|Pā|Ni|Ṭha|Vi)'
+    # Kathāvatthu Ce source citations: "[A.] Suttanipāta - nāḷakasutta", "[B]"
+    text = re.sub(r'(?m)^\s*\[[A-F]\.?\]\s*[^\n]*\s-\s[^\n]*$', ' ', text)
+    text = re.sub(r'\[[A-F]\.?\]', ' ', text)
+    # single-letter labels ("Anu. Ā:", "Sa. A:", "Paṭi. Ā.") only with their stop or colon
+    text = re.sub(r'(?<![\w\'’-])[AĀBC][.:](?=\s)', ' ', text)
+    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Ṭiññā|Paṭu|Pu|Sapu|Anu|Pā|Ni|Niga|Ṭha|Vi)'
     # chained speaker labels too: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
     text = re.sub(r'(?<![\w\'’-])' + _L + r'(?:[.:]+' + _L + r')*[.:]*(?![\w\'’-])(?=\s)', ' ', text)
     # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")
@@ -1003,6 +1008,10 @@ def sc_heading_markers(segments: list):
         if not seg.get("pali"):
             continue
         mask.extend([sid in hs] * len(core.tokenize_witness(sc_pali(seg), "sc")))
+    # the end of the unit: what the other witnesses have after M's last word is
+    # the next text's title leaking in at the unit boundary (an10.215 Ce
+    # 'Saṃsappaniyapariyāyasuttaṃ')
+    gaps.add(len(mask))
     return mask, gaps
 
 

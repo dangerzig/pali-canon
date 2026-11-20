@@ -758,6 +758,18 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestKvCeNoise:
+    def test_kv_labels_and_citations(self):
+        import collate_nikaya as cn
+        t = ("lokanti. \n\nPa. Paṭiññā: āmantā. \n\nSa. A: sveva puggalo \n\nAnu. Ā: yaṃ tattha "
+             "\n\n5. Pa. Niga: na hevaṃ \n\nPa.Ṭiññā: āmantā. \n\n2. Sapu: tathāgatabalaṃ Pa. Paṭu: na "
+             "\n\n[A.] Suttanipāta - nāḷakasutta \n\n108. iccetaṃ kusalaṃ [B] attheva")
+        out = cn.clean_bjt_text(t).split()
+        for w in ("A:", "Ā:", "Niga:", "Ṭiññā:", "Sapu:", "Paṭu:", "Paṭiññā:", "[A.]", "Suttanipāta", "[B]"):
+            assert w not in out
+        assert "sveva" in out and "attheva" in out and "āmantā." in out
+
+
 class TestApadanaSplit:
     def test_split_at_theri_heading(self):
         import collate_nikaya as cn
