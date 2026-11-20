@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.4.1"
+ALGORITHM_VERSION = "2.4.2"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -493,7 +493,7 @@ def _nw(a, a0, a1, b, b0, b1, out):
                 s = S[i - 1][j - 1] + _sub_score(A[i - 1], B[j - 1])
                 if s > best:
                     best, mv = s, (1, 1)
-            for k in (2, 3):
+            for k in (2, 3, 4, 5):
                 if i >= k and j >= 1 and S[i - k][j - 1] > NEG and _merge_ok(tuple(A[i - k:i]), B[j - 1]):
                     s = S[i - k][j - 1] + k * 1.0
                     if s > best:
@@ -670,6 +670,13 @@ def compose_links(l_bh: list, l_hw: list, nb: int, nh: int, nw: int) -> list:
         js = [(lo[h], hi[h]) for h in range(h0, h1) if lo[h] >= 0]
         if js:
             j0, j1 = min(x for x, _ in js), max(y for _, y in js)
+            if j0 < wc and out and out[-1][1] == a0 and out[-1][3] > out[-1][2] and a1 > a0:
+                # the witness joins this base word with the previous one (a hub merge:
+                # M 'satta bojjhaṅgā' / Ce 'sattabojjhaṅgā'): extend the previous link
+                pa0, _, pj0, pj1 = out.pop()
+                out.append((pa0, a1, pj0, max(pj1, j1)))
+                wc = max(wc, j1)
+                continue
             j0 = max(j0, wc)
             for j in range(wc, j0):          # witness words before: additions at gap a0
                 out.append((a0, a0, j, j + 1))
@@ -1182,7 +1189,7 @@ def _peyyala_runs(app, base="pts"):
                     # its ending or beginning (PTS 'cakkh. ca' / 'cakkhāyatanañca')
                     jb = "".join(next(x for x in e["readings"] if x.get("base"))["_keys"])
                     jr = "".join(r["_keys"])
-                    hit = list(r["wits"]) if jb and len(jr) > len(jb) and (jr.endswith(jb) or jr.startswith(jb)) else []
+                    hit = list(r["wits"]) if jb and len(jr) - len(jb) >= 4 and (jr.endswith(jb) or jr.startswith(jb)) else []
                 elif cat == "omission":
                     hit = [w for w in r["wits"] if w in abbrev]
                 elif cat == "addition":

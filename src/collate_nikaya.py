@@ -348,7 +348,9 @@ def clean_bjt_text(text: str) -> str:
     text = re.sub(r'(?m)^\s*(?:Sa|Pa)\.\s+', ' ', text)
     # the same labels inside a line, without the stop ("…pe… Sa sotāpannassa",
     # "Paṭi na hevaṃ"): capitalized label words standing alone
-    text = re.sub(r'(?<![\w\'’-])(?:Sa|Pa|Paṭi|Pu|Anu|Pā|Ni|Ṭha|Vi)\.?(?![\w\'’-])(?=\s)', ' ', text)
+    text = re.sub(r'(?<![\w\'’-])(?:Sa|Pa|Paṭi|Paṭiññā|Pu|Anu|Pā|Ni|Ṭha|Vi)[.:]*(?![\w\'’-])(?=\s)', ' ', text)
+    # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")
+    text = re.sub(r'-\s*pe\s*-?(?=[^\W\d_])', ' …pe… ', text)
     text = re.sub(r'(?m)(?:^|(?<=\s))(?:Pu|Anu|Paṭiññā|Paṭikkhepo|Ṭhapanā|Pāpanā|Ropanā|Upanayana|'
                   r'Niggaho|Nigamana|[A-ZĀ][a-zāīūṭḍṇṅñṃḷ]*paṭikammaṃ)(?:-\d+)?\s*[:.](?=\s)', ' ', text)
     return text
