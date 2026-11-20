@@ -617,6 +617,21 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestMergeBest:
+    def test_piecewise_choice(self):
+        bk = list("abcxdefg")
+        wk = list("abcydefg")
+        good = [(0, 1, 0, 1), (1, 2, 1, 2), (2, 3, 2, 3), (3, 4, 3, 4), (4, 5, 4, 5), (5, 6, 5, 6), (6, 7, 6, 7), (7, 8, 7, 8)]
+        bad = [(0, 1, 0, 1), (1, 2, 1, 2), (2, 3, 2, 3), (3, 4, 3, 3), (4, 5, 3, 4), (5, 6, 4, 6), (6, 7, 6, 7), (7, 8, 7, 8)]
+        out, taken = cc.merge_best(bad, good, bk, wk)
+        assert cc._n_ident(out, bk, wk) == 7 and taken
+        out2, taken2 = cc.merge_best(good, bad, bk, wk)
+        assert out2 == good and not taken2
+
+    def test_paragraph_starts(self):
+        assert cc.paragraph_starts(["dn1:1.1", "dn1:1.1", "dn1:1.2", "dn1:2.1"]) == [0, 3]
+
+
 class TestMarkupHeadings:
     def test_uddana_and_title_gap_by_markup(self):
         toks = {"pts": T("evaṃ me sutaṃ ekaṃ samayaṃ bhagavā viharati", "pts"),
