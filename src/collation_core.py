@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.9.1"
+ALGORITHM_VERSION = "2.9.2"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1204,6 +1204,17 @@ def merge_staggered(units: list, toks: dict, base: str,
     def key(w, lo, hi):
         return ortho_key("".join(toks[w].keys[lo:hi]))
 
+    def has_pe(i, j):
+        # the division guard does not apply inside a peyyāla window: the
+        # merged entry is a peyyāla entry, nothing is swallowed into a lexical
+        # one, and stopping there split a written-out formula into fragments
+        # with spurious pairings (MN 9 Ce, 2.9.0-2.9.1)
+        for w in all_wits:
+            sp = _window_span(units, i, j, w)
+            if sp and PEYYALA_TOKEN in toks[w].keys[sp[0]:sp[1]]:
+                return True
+        return False
+
     def varies(u):
         return len({tuple(toks[w].keys[lo:hi]) for w, (lo, hi) in u.spans.items()}) > 1
 
@@ -1218,7 +1229,7 @@ def merge_staggered(units: list, toks: dict, base: str,
                     break
                 if any(_window_span(units, i, j, w) is None for w in all_wits):
                     break
-                if division_only(v) or (j == i + 1 and division_only(u)):
+                if (division_only(v) or (j == i + 1 and division_only(u))) and not has_pe(i, j):
                     break
                 if not varies(v):
                     continue

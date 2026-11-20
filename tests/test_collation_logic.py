@@ -1040,6 +1040,23 @@ class TestStaggeredNotWithBase:
         out, n = cc.merge_staggered(units, toks, "pts")
         assert all(u.base != (0, 4) for u in out) and (0, 2) in [u.base for u in out]
 
+    def _units(self, first):
+        toks = {"pts": T(first + " sādh āvuso ti", "pts"), "sc": T("kho sādhāvusoti"),
+                "bjt": T("kho sādhāvusoti")}
+        U = cc.Unit
+        units = [U((0, 1), {"pts": (0, 1), "sc": (0, 1), "bjt": (0, 0)}),
+                 U((1, 4), {"pts": (1, 4), "sc": (1, 2), "bjt": (0, 2)})]
+        return cc.merge_staggered(units, toks, "pts")
+
+    def test_division_guard_stops_merge_outside_peyyala(self):
+        out, n = self._units("ca")
+        assert n == 0 and len(out) == 2
+
+    def test_division_guard_not_inside_peyyala_window(self):
+        # a written-out formula against Ee '…pe… Sādh' āvuso ti' stays one entry
+        out, n = self._units("…pe…")
+        assert n == 1 and len(out) == 1
+
 
 class TestNextUnitTitle:
     def test_next_title_at_unit_end_is_heading(self):
