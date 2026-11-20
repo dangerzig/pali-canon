@@ -710,6 +710,25 @@ class TestMorphologyStrict:
             assert "particle" in f
 
 
+class TestTruncationNeedsEvidence:
+    def test_prefix_without_marker_is_not_peyyala(self):
+        res = collate(pts="sā ca paññā hoti kusalā", sc="sā ca paññāpanaṃ hoti kusalā")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if not r.get("base")}
+        assert "peyyala" not in cats
+
+    def test_prefix_in_dense_book_is_truncation(self):
+        toks = {"pts": T("sā ca paññā hoti kusalā", "pts"), "sc": T("sā ca paññāpanaṃ hoti kusalā")}
+        res = cc.collate_tokens(toks, dense_abbreviation=True)
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if not r.get("base")}
+        assert cats == {"peyyala"}
+
+    def test_no_expansion_chain_far_from_any_marker(self):
+        words = " ".join(f"w{i}x" for i in range(60))
+        res = collate(pts="pe " + words + " ante", sc="ka kha ga " + words + " ante puna")
+        far = [e for e in res["apparatus"] if e["pts"][0] > 40]
+        assert far and all(e["category"] != "peyyala" for e in far)
+
+
 class TestTitleWordsOnlyAtTitles:
     def test_ordinals_in_prose_are_not_headings(self):
         res = collate(pts="vivicc' eva kāmehi paṭhamaṃ jhānaṃ upasampajja viharati dutiyaṃ pi",
