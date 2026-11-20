@@ -349,7 +349,7 @@ def fill_pages_from_sc(apparatus: list, segments: list, text_id: str) -> int:
     global _PTS_REFS
     if _PTS_REFS is None:
         f = DATA_DIR / "sc-markup" / "pts_refs.json"
-        _PTS_REFS = json.loads(f.read_text()) if f.exists() else {}
+        _PTS_REFS = json.loads(f.read_text())["refs"] if f.exists() else {}
     book, with_vol = SC_PAGE_FALLBACK[text_id]
     at, cur = {}, None
     for seg in segments:

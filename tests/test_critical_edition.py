@@ -134,3 +134,20 @@ def test_apparatus_status_per_book(tmp_path, monkeypatch):
     assert bce.apparatus_status("abhidhamma", "vibhanga") == "final"
     assert bce.apparatus_status("abhidhamma") == "provisional"
     assert bce.apparatus_status("dn", "dn1") == "final"
+
+
+def test_install_keeps_curated_status(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "install_collation", Path(__file__).parent.parent / "scripts" / "install_collation.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    run, dest = tmp_path / "run", tmp_path / "dest"
+    (run / "dn").mkdir(parents=True)
+    (run / "dn" / "dn1_collation.json").write_text("{}")
+    (run / "_apparatus_status.json").write_text('{"abhidhamma": {"status": "provisional"}}')
+    dest.mkdir()
+    (dest / "_apparatus_status.json").write_text('{"abhidhamma/kathavatthu": {"status": "final"}}')
+    assert m.install(run, dest) == 1
+    assert "kathavatthu" in (dest / "_apparatus_status.json").read_text()
+    assert (dest / "dn" / "dn1_collation.json").exists()
