@@ -28,6 +28,14 @@ except ImportError:
     HAS_SCIPY = False
 
 
+def is_editorial(token) -> bool:
+    """True for a token that marks an editorial abbreviation (pe = peyyāla)
+    rather than a word of the text (lemmatizer v2 sets "editorial")."""
+    if isinstance(token, dict):
+        return bool(token.get("editorial"))
+    return bool(getattr(token, "editorial", None))
+
+
 @dataclass
 class VocabularyStats:
     """Vocabulary statistics for a sutta or collection."""
@@ -44,12 +52,16 @@ class VocabularyStats:
 class Vocabulary:
     """Vocabulary analysis for the Pāli Canon."""
 
-    def __init__(self, data_dir: Path):
+    def __init__(self, data_dir: Path, include_editorial: bool = False):
         """Initialize vocabulary analyzer.
 
         Args:
             data_dir: Path to data directory
+            include_editorial: If False (default), tokens flagged as editorial
+                abbreviations (pe, lemma peyyāla) are left out of every count,
+                matrix, and export built from tokens.
         """
+        self.include_editorial = include_editorial
         self.data_dir = data_dir
         self.lemmatized_dir = data_dir / "lemmatized"
         self._store = Store(data_dir)
@@ -140,6 +152,8 @@ class Vocabulary:
             for segment in sutta.segments:
                 if segment.tokens:
                     for token in segment.tokens:
+                        if not self.include_editorial and is_editorial(token):
+                            continue
                         token_stats["total"] += 1
                         if token.lemma:
                             token_stats["with_lemma"] += 1
@@ -173,6 +187,8 @@ class Vocabulary:
         """Count lemmas in a list of segments."""
         for segment in segments:
             for token in segment.get("tokens", []):
+                if not self.include_editorial and is_editorial(token):
+                    continue
                 token_stats["total"] += 1
                 lemma = token.get("lemma")
                 if lemma:
@@ -315,6 +331,8 @@ class Vocabulary:
         seen_terms = set()
         for segment in segments:
             for token in segment.get("tokens", []):
+                if not self.include_editorial and is_editorial(token):
+                    continue
                 if terms == "lemmas":
                     term = token.get("lemma")
                     if term:
@@ -663,6 +681,8 @@ class Vocabulary:
                     lemma_words = []
                     for segment in segments:
                         for token in segment.get("tokens", []):
+                            if not self.include_editorial and is_editorial(token):
+                                continue
                             word = token.get("word", "")
                             lemma = token.get("lemma", "")
                             if word:
@@ -710,6 +730,8 @@ class Vocabulary:
         def count_segments(segments: list, target_counter: Counter) -> None:
             for segment in segments:
                 for token in segment.get("tokens", []):
+                    if not self.include_editorial and is_editorial(token):
+                        continue
                     if use_lemmas:
                         term = token.get("lemma")
                         if term:

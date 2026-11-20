@@ -28,7 +28,7 @@ What was needed, we concluded, was "a more refined corpus" with proper lemmatiza
 
 This paper describes the creation of a fully lemmatized critical edition of the complete Pāli Canon, with the following contributions:
 
-1. **Comprehensive lemmatization** using the Digital Pāli Dictionary (DPD), achieving 99.90% token-level coverage across the corpus through a combination of direct lookup, sandhi decomposition, orthographic normalization, sandhi-aware compound splitting, negative prefix handling, and a custom lemma database for words not in DPD.
+1. **Comprehensive lemmatization** using the Digital Pāli Dictionary (DPD), achieving 99.90% token-level coverage across the corpus through a combination of direct lookup, sandhi decomposition, orthographic normalization, sandhi-aware compound splitting, negative prefix handling, and a custom lemma database for words not in DPD. Where DPD allows several lemmas for a form, the lemmatizer (version 2) resolves DPD's form headwords to their lemmas, sets aside readings that cannot stand as free words, and chooses among the rest with corpus-estimated priors, recording the other candidates on each ambiguous token (§5.7).
 
 2. **Five-witness critical apparatus** collating the PTS, SuttaCentral, VRI, BJT, and Thai (Syām Raṭṭha) editions, with systematic classification of differences as orthographic variants, textual errors, or genuine readings.
 
@@ -62,13 +62,15 @@ For digital processing, we use the GRETIL transcriptions as our source for PTS t
 
 Morphological analysis was performed using the Digital Pāli Dictionary (DPD), a comprehensive lexical database developed specifically for computational applications to Pāli texts. The DPD provides what earlier work identified as the critical missing resource for Pāli computational linguistics: a complete mapping from inflected surface forms to dictionary headwords (lemmas).
 
-The version used in this project (0.3.20260202) includes:
+The version used in this project (v0.4.20261026, released 26 October 2026; DOI 10.5281/zenodo.22979413) includes:
 
 | Resource | Count |
 |----------|-------|
-| Dictionary headwords | 88,350 |
-| Inflected form lookups | 1,275,089 |
-| Verbal roots | 754 |
+| Dictionary headwords | 89,763 |
+| Inflected form lookups | 1,283,232 |
+| Verbal roots | 753 |
+
+(The first version of this corpus used DPD v0.3.20260202, with 88,350 headwords, 1,275,089 lookups, and 754 roots.)
 
 The DPD's lookup table maps attested inflected forms to their dictionary headwords, enabling automated lemmatization without the need to develop custom stemming algorithms. The deconstructor module provides analysis of sandhi compounds, where multiple words have been combined through euphonic processes into a single orthographic unit—a pervasive feature of Pāli that poses significant challenges for computational analysis.
 
@@ -234,7 +236,7 @@ For each token, the following process was applied:
 
 1. **Direct lookup**: Query the DPD lookup table for the word form
 2. **Sandhi check**: If the deconstructor field contains data, the word is a sandhi compound
-3. **Headword retrieval**: For non-sandhi words, retrieve the first matching headword entry
+3. **Headword choice**: For non-sandhi words, choose among the matching headword entries (§5.7; version 1 took the first entry)
 4. **Component analysis**: For sandhi words, recursively lemmatize each component
 
 ### 5.4 Sandhi Handling
@@ -306,6 +308,19 @@ Token fields:
 - `root`: Verbal root with √ prefix (where applicable)
 - `sandhi`: Component words (only for sandhi compounds)
 - `components`: Lemma information for each sandhi component
+- `lemma_alternatives`: The other lemmas DPD allows for the form (only on ambiguous tokens; version 2), e.g. `{"word": "arahaṃ", "lemma": "arahant", "pos": "masc", "lemma_alternatives": ["araha"]}`
+- `editorial`: Set (`"peyyala"`) on the repetition marker *pe*, which is an editorial abbreviation rather than a word of the text; vocabulary statistics, document-term matrices, and exports leave these tokens out by default (version 2)
+
+### 5.7 Choosing Among DPD Readings (Lemmatizer Version 2)
+
+A Pāli form often has several DPD headwords. Version 1 of the lemmatizer took the first. Version 2 (frozen for evaluation in November 2026; documented in `docs/lemmatizer_v2_report.md`) collects every reading and applies four rules, in order:
+
+1. **Form headwords resolve to their lemma.** DPD lists 1,197 inflected forms as headwords of their own (marked by a stem beginning "!", with grammar such as "masc, voc pl of bhikkhu"). The lemmatizer reads the lemma from the grammar, or from the stem and inflection pattern, and uses it instead: *bhikkhave* → *bhikkhu*, *bhagavato* → *bhagavant*, *arahaṃ* → *arahant*. 1,181 of the 1,197 resolve; the rest name compounds DPD does not list.
+2. **Readings that cannot be free words are set aside** for free-standing tokens: DPD entries marked "in comps" (*pañña* adj, *sañña* adj) and letters, prefixes, suffixes, roots, conjugational signs, and verbal endings (*va* the letter for *vā*). They remain available inside sandhi and compound splits.
+3. **Corpus priors choose among the rest.** Lemma priors are estimated over the whole canon by expectation maximization: each free-standing word form shares its token count among the lemmas it may be, in proportion to their current estimated frequency, and unambiguous forms anchor their lemma. A reading whose headword is spelled exactly like the form is weighted threefold (following the Pālifinder stemmer's citation prior), which favours, for example, the indeclinable *sayaṃ* over the participle *sayanta*. A form moves away from DPD's first remaining reading only if the winner's weighted frequency is at least twice as high; ties go to DPD's order. The estimated table is saved with a checksum, so that the lemmatization is reproducible.
+4. **A short override list** covers forms that counts cannot settle, each with its reason: the quotative clitic *ti* is lemmatized *iti* everywhere (whether the tokenizer separated it at a closing quotation mark or it was split off in sandhi); the repetition marker *pe* is *peyyāla*, and its tokens are flagged as editorial so that frequency counts and exports omit them by default; *sato* is *sata* ("mindful"); every reading of *chandas* is merged into *chanda*, so that the word "desire" has one lemma; the particle *ve* is *ve*; and *sati*, *satiṃ*, and *satiyā* keep the reading "mindfulness", because every form of *sati* is also a form of the participle *santa* and only context can tell them apart.
+
+The choice remains type-level and context-free. Coverage is unaffected (it changes which lemma a form receives, not whether it receives one). About 11.6% of tokens receive a different lemma than under version 1, most of them in a few very frequent forms (*ti*, *pe*, *vā*, *bhikkhave*). On the UD Pāli treebank (DN 14, which served as development data for these rules), agreement with the manual lemmas rose from 57.2% to 75.5% of compared words, and the share where the corpus had chosen a different DPD reading from the treebank's fell from 17.1% to 1.4%; most remaining disagreements are differences of lemma convention (verbs lemmatized to the present tense, pronoun citation stems). About 17% of tokens are ambiguous among DPD's readings and carry `lemma_alternatives`.
 
 ## 6. Results
 
@@ -315,26 +330,29 @@ Token fields:
 |--------|-------|
 | Total word tokens | 2,847,446 |
 | Unique word forms | 153,715 |
-| Forms found | 151,878 |
-| Forms not found | 1,837 |
-| Sandhi compounds (DPD) | 52,715 |
-| Particle splits | 245 |
-| Metrical normalizations (final) | 2,919 |
-| Metrical normalizations (internal) | 88 |
-| Orthographic variants (-n→-ṃ) | 2,241 |
-| Pronoun-verb splits | 40 |
-| Enhanced compound splits | 1,624 |
-| Negative prefix splits | 124 |
-| DPPN proper nouns | 21 |
-| Custom lemmas | 156 |
+| Forms found | 151,913 |
+| Forms not found | 1,802 |
+| Sandhi compounds (DPD) | 52,594 |
+| Particle splits | 195 |
+| Metrical normalizations (final) | 2,917 |
+| Metrical normalizations (internal) | 78 |
+| Orthographic variants (-n→-ṃ) | 2,243 |
+| Pronoun-verb splits | 36 |
+| Enhanced compound splits | 1,207 |
+| Negative prefix splits | 116 |
+| DPPN proper nouns | 18 |
+| Custom lemmas | 127 |
+| DPD spelling corrections | 71 |
 | **Unique word coverage** | **98.8%** |
 | **Token-level coverage** | **99.90%** |
+
+(DPD v0.4.20261026, lemmatizer version 2. The coverage figures are the same under lemmatizer versions 1 and 2.)
 
 Note: These statistics cover the complete Tipiṭaka (Sutta, Vinaya, and Abhidhamma piṭakas). Token-level coverage (99.90%) measures what percentage of all word occurrences in the corpus are lemmatized. Unique word coverage (98.8%) measures what percentage of distinct word forms are resolved. The difference arises because high-frequency words (particles, pronouns, common verbs) are well-covered by DPD, while the remaining unresolved forms are predominantly rare words (hapax legomena) from verse texts.
 
 ### 6.2 Analysis of Unknown Words
 
-The remaining 1,837 unique word forms (1.2%) not resolved by the lemmatizer represent a small fraction of token occurrences (approximately 0.10% of the corpus), since the vast majority are hapax legomena. These fall into several categories:
+The remaining 1,802 unique word forms (1.2%) not resolved by the lemmatizer represent a small fraction of token occurrences (approximately 0.10% of the corpus), since the vast majority are hapax legomena. These fall into several categories:
 
 1. **Hapax legomena**: Rare words occurring only once in the canon, predominantly from verse texts (Apadāna, Jātaka gāthās, Theragāthā/Therīgāthā)
 2. **Complex compounds**: Multi-word compounds not in the DPD deconstructor
@@ -346,15 +364,16 @@ The following categories were successfully handled by the lemmatizer:
 
 | Category | Words Resolved | Method |
 |----------|---------------|--------|
-| Metrical lengthening (final) | 2,919 | Normalize final long vowels (ā→a, ī→i, ū→u) |
-| Orthographic variants | 2,241 | Normalize -n to -ṃ |
-| Enhanced compound splitting | 1,624 | Sandhi-aware recursive splitting using 626 DPD rules |
-| Particle sandhi | 245 | Split trailing ca, api, ti, va, tu |
-| Custom lemmas | 156 | Manual mappings for words not in DPD |
-| Negative prefix splitting | 124 | Split Pali negation prefixes (no-, na-, an-, a-) |
-| Internal metrical | 88 | Normalize all long vowels in word |
-| Pronoun-verb sandhi | 40 | Split aham-, -osmi, -omhi patterns |
-| DPPN proper nouns | 21 | Match against DPPN with inflection handling |
+| Metrical lengthening (final) | 2,917 | Normalize final long vowels (ā→a, ī→i, ū→u) |
+| Orthographic variants | 2,243 | Normalize -n to -ṃ |
+| Enhanced compound splitting | 1,207 | Sandhi-aware recursive splitting using 626 DPD rules |
+| Particle sandhi | 195 | Split trailing ca, api, ti, va, tu |
+| Custom lemmas | 127 | Manual mappings for words not in DPD |
+| Negative prefix splitting | 116 | Split Pali negation prefixes (no-, na-, an-, a-) |
+| Internal metrical | 78 | Normalize all long vowels in word |
+| DPD spelling corrections | 71 | Follow DPD's table of known misspellings |
+| Pronoun-verb sandhi | 36 | Split aham-, -osmi, -omhi patterns |
+| DPPN proper nouns | 18 | Match against DPPN with inflection handling |
 
 The high token-level coverage (99.90%) despite lower unique-word coverage (98.8%) reflects the Zipfian distribution of vocabulary: a small number of high-frequency words account for most tokens, while the "long tail" of rare words contributes minimally to overall coverage.
 
@@ -362,7 +381,7 @@ The high token-level coverage (99.90%) despite lower unique-word coverage (98.8%
 
 The most frequently occurring lemmas reflect the doctrinal and narrative content of the texts. Common categories include:
 
-- **Grammatical particles**: ca, ti, eva, kho, api
+- **Grammatical particles**: ca, iti, eva, kho, api
 - **Pronouns**: ta, ya, ima, eta, ahaṃ
 - **Common verbs**: hoti, bhavati, karoti, vadati, passati
 - **Doctrinal terms**: dhamma, bhikkhu, buddha, saṅgha, nibbāna
@@ -469,7 +488,7 @@ data/
 
 ### 8.2 Current Limitations
 
-1. **Ambiguity resolution**: When multiple lemmas are possible for a given surface form, the current implementation selects the first DPD entry. Context-aware disambiguation would improve accuracy for polysemous forms.
+1. **Ambiguity resolution**: When multiple lemmas are possible for a given surface form, the lemmatizer chooses one per form from corpus-wide evidence (§5.7), without regard to context. Forms whose readings are all common, such as *sati* ("mindfulness", or the locative of the participle *santa* in "imasmiṃ sati"), *no* (pronoun or negative), and *sato* ("mindful" or "of one who is"), are therefore wrong in some contexts; about 17% of tokens are ambiguous in this way and are marked with `lemma_alternatives`. Context-aware disambiguation would improve accuracy for these forms.
 
 2. **Alignment artifacts**: Some spurious variants arise from structural differences between editions (e.g., different section breaks, paragraph divisions). Manual review is required to distinguish genuine textual variants from alignment errors.
 
