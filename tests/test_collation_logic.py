@@ -630,6 +630,18 @@ class TestStaggeredAdditions:
         assert out[1].spans == {"pts": (1, 1), "sc": (1, 4), "vri": (1, 4), "bjt": (1, 3)}
 
 
+class TestPeyyalaWindowPerEntry:
+    def test_no_chaining_away_from_the_marker(self):
+        words = "dhammā rūpaṃ vedanā saññā saṅkhārā viññāṇaṃ cakkhu sotaṃ ghānaṃ jivhā kāyo mano rūpā saddā gandhā rasā".split()
+        b = ["pe"] + words
+        w = ["rūpaṃ"] + words[:]          # w writes out where the base abbreviates
+        w[7] = "cakkhuṃ"                     # a variant 6 words on (chains the run)
+        w.insert(14, "puna")                 # an addition 14 words after the marker
+        res = cc.collate_tokens({"pts": T(" ".join(b).replace("pe", "…pe…"), "pts"), "sc": T(" ".join(w))})
+        add = [e for e in res["apparatus"] if any(r["text"] == "puna" for r in e["readings"])]
+        assert add and add[0]["category"] == "addition"
+
+
 class TestSplitWords:
     def test_compound_divided_differently_is_one_unit(self):
         toks = {"pts": T("na ca hetu-dhammehi", "pts"), "sc": T("na ca hetūhi dhammehi")}

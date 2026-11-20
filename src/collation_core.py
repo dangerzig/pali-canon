@@ -1446,36 +1446,50 @@ def _primary(cats):
 PEYYALA_WINDOW = 8   # entries at most this many base words apart belong to one run
 
 
+def _base_mark_adjacent(e, marks, base, reach=2):
+    """The base has its abbreviation marker within `reach` words of the entry
+    (the 'cakkh. …pe… ca' / 'cakkhāyatanañca' case), not merely somewhere in
+    the window (sn22.85 Ee 'ham āvuso' / Se 'ahamāvuso' is a word division)."""
+    return any(base in ws and m0 - e["pts"][1] <= reach and e["pts"][0] - m1 <= reach
+               for m0, m1, ws in marks)
+
+
 def _peyyala_runs(app, base="pts"):
     """Abbreviation against written-out text is not an omission or addition.
 
-    Entries at most PEYYALA_WINDOW base words apart form a run. The
-    abbreviating witnesses of a run are those with the abbreviation marker in
-    any of its readings. An omission by a witness that abbreviates in the run,
-    and an addition by a witness while some other witness abbreviates in the
-    run, are the two sides of one abbreviation: they are
+    The abbreviating witnesses for an entry are those with the abbreviation
+    marker in an entry at most PEYYALA_WINDOW base words away. An omission by
+    a witness that abbreviates there, and an addition by a witness while some
+    other witness abbreviates there, are the two sides of one abbreviation: they are
     recategorized as peyyala (feature 'expansion'). Other readings keep their
     category, so an abbreviation never hides a real difference."""
-    runs, cur = [], []
+    # the abbreviating witnesses for an entry are those with the marker in an
+    # entry at most PEYYALA_WINDOW base words away from it (not anywhere in a
+    # chain of nearby entries: sn22.85, sn48.10, an10.195 had no marker near)
+    import bisect
+    marks = [(e["pts"][0], e["pts"][1], {w for r in e["readings"] if PEYYALA_TOKEN in r["_keys"]
+                                         for w in r["wits"]}) for e in app]
+    marks = [m for m in marks if m[2]]
+    starts = [m[0] for m in marks]
+    longest = max((m[1] - m[0] for m in marks), default=0)
+    runs = []
     for e in app:
-        if cur and e["pts"][0] - cur[-1]["pts"][1] <= PEYYALA_WINDOW:
-            cur.append(e)
-        else:
-            if cur:
-                runs.append(cur)
-            cur = [e]
-    if cur:
-        runs.append(cur)
-    for run in runs:
-        abbrev = {w for e in run for r in e["readings"] if PEYYALA_TOKEN in r["_keys"]
-                  for w in r["wits"]}
+        lo = bisect.bisect_left(starts, e["pts"][0] - PEYYALA_WINDOW - longest)
+        ab = set()
+        for m0, m1, ws in marks[lo:]:
+            if m0 - e["pts"][1] > PEYYALA_WINDOW:
+                break
+            if e["pts"][0] - m1 <= PEYYALA_WINDOW:
+                ab |= ws
+        runs.append(([e], ab))
+    for run, abbrev in runs:
         if not abbrev:
             continue
         for e in run:
             new_readings, changed = [], False
             for r in e["readings"]:
                 cat = r.get("category")
-                if cat in ("lexical", "morphological") and base in abbrev:
+                if cat in ("lexical", "morphological") and base in abbrev and _base_mark_adjacent(e, marks, base):
                     # a word written out where the base abbreviates it and keeps only
                     # its ending or beginning (PTS 'cakkh. ca' / 'cakkhāyatanañca')
                     jb = "".join(next(x for x in e["readings"] if x.get("base"))["_keys"])
