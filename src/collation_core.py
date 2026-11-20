@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.3.2"
+ALGORITHM_VERSION = "2.3.3"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -172,6 +172,8 @@ def tokenize_witness(text: str, witness: str = "", offsets: bool = False) -> Tok
         if not k:
             continue
         f = 0
+        if k in ("pa", "la"):          # bare abbreviation words (Ce "pa", PTS "la"): not Pāli words
+            k = PEYYALA_TOKEN
         if k == PEYYALA_TOKEN:
             f |= FLAG_PEYYALA
             if keys and flags[-1] & FLAG_PEYYALA and (not pbs or pbs[-1][0] != len(keys)):
