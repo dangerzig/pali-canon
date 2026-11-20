@@ -251,6 +251,61 @@ def test_stats_categories_equal_recount_of_critical(collations):
     assert dict(count) == got
 
 
+def test_per_witness_stats_equal_recount_of_critical(collations):
+    """readings_by_witness and tokens_by_witness in _stats.json (scope all)
+    equal a recount from data/critical in which a witness listed in a
+    reading's expansion_wits counts as peyyāla and one in slip_wits is not
+    counted (the duplicate-reading merge keeps per-witness status, R3-1)."""
+    from collections import Counter, defaultdict
+    if not CRIT.exists():
+        pytest.skip("no critical output")
+    stats = json.loads((COLL / "_stats.json").read_text())
+    excluded = {(x["collection"], x["id"]) for x in stats["excluded_texts"]}
+    rbw, tbw = defaultdict(Counter), defaultdict(Counter)
+    for f in collations:
+        coll, cid = f.parent.name, f.name.replace("_collation.json", "")
+        if (coll, cid) in excluded:
+            continue
+        ed = json.loads((CRIT / coll / f"{cid}_critical.json").read_text(encoding="utf-8"))
+        for e in ed["apparatus"]:
+            if e.get("heading"):
+                continue
+            for r in e["readings"]:
+                if r.get("boundary_slip") or r.get("heading"):
+                    continue
+                for w in r["wits"]:
+                    if w == "pts" or w in r.get("slip_wits", ()):
+                        continue
+                    if r.get("base"):
+                        rbw[w]["agrees_with_base"] += 1
+                        continue
+                    cat = "peyyala" if w in r.get("expansion_wits", ()) else r["category"]
+                    rbw[w][cat] += 1
+                    if cat == "omission":
+                        tbw[w]["omitted_base_tokens"] += e["pts"][1] - e["pts"][0]
+                    elif cat == "addition":
+                        tbw[w]["added_tokens"] += len(r["text"].split())
+    al = stats["scopes"]["all"]["ALL"]
+    assert {w: dict(c) for w, c in rbw.items()} == al["readings_by_witness"]
+    assert {w: dict(c) for w, c in tbw.items()} == al["tokens_by_witness"]
+
+
+def test_merged_readings_keep_witness_status(collations):
+    """expansion_wits and slip_wits are subsets of the reading's witnesses,
+    disjoint, never the base; a reading whose witnesses all slipped is
+    boundary_slip, not slip_wits."""
+    for f in collations:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        for e in d["apparatus"]:
+            for r in e["readings"]:
+                exp, sl = set(r.get("expansion_wits", ())), set(r.get("slip_wits", ()))
+                if not (exp or sl):
+                    continue
+                assert not r.get("base") and not (exp & sl), (d["id"], e["n"])
+                assert (exp | sl) <= set(r["wits"]) and sl != set(r["wits"]), (d["id"], e["n"])
+                assert not (exp and r["category"] == "peyyala"), (d["id"], e["n"])
+
+
 def test_no_page_dominates_a_long_text(collations):
     """A text spanning at least 100 PTS pages has no page cited by more than 5%
     of its entries (a stuck page sequence: 2.7.4 Jātaka 'Ja iv 440' had 62%).
