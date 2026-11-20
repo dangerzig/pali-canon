@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.3.4)
+# Five-witness collation: method (algorithm 2.4.5)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -226,7 +226,7 @@ without them (`all`, `reliable`).
 - The base is Ee; readings are classified relative to Ee, and the statistics
   are Ee-relative. A reading shared by M, Be, Ce, and Se against Ee is one
   entry with one non-base reading.
-- Word-division merges are limited to two or three words against one.
+- Word-division merges are limited to five words against one.
   Sandhi that changes consonants beyond nasal assimilation (*iti evaṃ* /
   *iccevaṃ*; *tumhaṃ yev' assa* / *tumhaññevassa*) is aligned word by word and
   appears as a lexical reading plus an omission.
@@ -234,3 +234,14 @@ without them (`all`, `reliable`).
   vowels (*dakkhinti*/*dakkhanti*) are lexical.
 - The aligner cannot repair a wrong file mapping; it reports it
   (`identical_rate`, `unanchored_base_tokens`).
+- Where one witness gives a repeated block once and the others twice
+  (Ce SN 35.246), the two placements of the shorter text cost the same, and
+  the aligner may place the omission at either copy. Both are correct
+  collations of the same text; the apparatus records one of them.
+- Apparatus quality is set per collection or per book in
+  `data/collation/_apparatus_status.json`. After the 2.4.x review the
+  Abhidhamma is provisional except the Kathāvatthu and Dhātukathā. The PTS
+  Paṭṭhāna has no text for most of the later divisions, so Paṭṭhāna entries
+  there have an arbitrary base position; the Yamaka base is placed inside
+  dense …pe… abbreviations; and the Ce Vibhaṅga and Puggalapaññatti are
+  misaligned over some stretches.
