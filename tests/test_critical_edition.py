@@ -121,3 +121,16 @@ class TestBuildWritesFiles:
         assert not (crit / "dn" / "dn99_critical.json").exists()
         summ = json.loads((crit / "_critical_summary.json").read_text())
         assert summ["total_apparatus_entries"] == len(synth["apparatus"])
+
+
+def test_apparatus_status_per_book(tmp_path, monkeypatch):
+    import json as _json
+    import build_critical_edition as bce
+    (tmp_path / "_apparatus_status.json").write_text(_json.dumps({
+        "abhidhamma": {"status": "provisional"},
+        "abhidhamma/vibhanga": {"status": "final"}}))
+    monkeypatch.setattr(bce, "COLLATION_DIR", tmp_path)
+    assert bce.apparatus_status("abhidhamma", "patthana") == "provisional"
+    assert bce.apparatus_status("abhidhamma", "vibhanga") == "final"
+    assert bce.apparatus_status("abhidhamma") == "provisional"
+    assert bce.apparatus_status("dn", "dn1") == "final"

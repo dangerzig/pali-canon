@@ -42,13 +42,17 @@ def _rel(path: Path) -> str:
         return str(path)
 
 
-def apparatus_status(collection: str) -> str:
-    """'provisional' for collections listed in data/collation/_apparatus_status.json
-    (alignment quality below the review targets), else 'final'."""
+def apparatus_status(collection: str, text_id: str = None) -> str:
+    """'provisional' or 'final' from data/collation/_apparatus_status.json, else
+    'final'. Keys are a collection ('abhidhamma') or one text in it
+    ('abhidhamma/patthana'); a text's own entry overrides its collection's."""
     f = COLLATION_DIR / "_apparatus_status.json"
-    if f.exists():
-        return json.loads(f.read_text()).get(collection, {}).get("status", "final")
-    return "final"
+    if not f.exists():
+        return "final"
+    status = json.loads(f.read_text())
+    if text_id and f"{collection}/{text_id}" in status:
+        return status[f"{collection}/{text_id}"].get("status", "final")
+    return status.get(collection, {}).get("status", "final")
 
 
 def build_sutta_critical(collation: dict, edition_id: str, source_path: Path,
@@ -63,7 +67,7 @@ def build_sutta_critical(collation: dict, edition_id: str, source_path: Path,
         "schema_version": SCHEMA_VERSION,
         "collection": collation.get("collection"),
         "base": collation.get("base", "pts"),
-        "apparatus_status": apparatus_status(collation.get("collection")),
+        "apparatus_status": apparatus_status(collation.get("collection"), collation.get("id")),
         "witnesses": witnesses,
         "sigla": {w: core.SIGLA[w] for w in witnesses},
         "witness_names": {w: core.WITNESS_NAMES[w] for w in witnesses},

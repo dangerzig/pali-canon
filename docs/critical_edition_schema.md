@@ -34,7 +34,7 @@ listed does not exist for it and is never counted as agreeing or differing.
 | `schema_version` | int | `2` |
 | `collection` | string | `dn`, `mn`, `sn`, `an`, `kn`, `vinaya`, `abhidhamma` |
 | `base` | string | base witness key (`pts`) |
-| `apparatus_status` | string | `final`, or `provisional` where alignment quality is below the review targets (the Abhidhamma; see `data/collation/_apparatus_status.json`) |
+| `apparatus_status` | string | `final`, or `provisional` where alignment quality is below the review targets. Set per collection or per book in `data/collation/_apparatus_status.json` (keys `abhidhamma` or `abhidhamma/patthana`; a book's entry overrides its collection's) |
 | `witnesses` | string[] | witnesses present for this text, in key order |
 | `sigla`, `witness_names` | object | key → siglum / full name |
 | `word_counts` | object | tokens per witness |
