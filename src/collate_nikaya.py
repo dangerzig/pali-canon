@@ -403,12 +403,31 @@ def fill_pages_from_sc(apparatus: list, segments: list, text_id: str) -> int:
             at[sid] = cur
     n = 0
     for e in apparatus:
-        if e.get("page") is None and e.get("sc_seg") in at:
-            vol, page = at[e["sc_seg"]]
+        if e.get("sc_seg") not in at:
+            continue
+        vol, page = at[e["sc_seg"]]
+        ref = (vol if with_vol else 0, page)
+        # the SC reference wins when the GRETIL page sequence has stopped or
+        # lags behind (the GRETIL Jātaka verses carry no breaks after Ja iv 440)
+        if e.get("page") is None or _page_tuple(e["page"], with_vol) < ref:
             e["page"] = f"{book} {roman(vol)} {page}" if with_vol else f"{book} {page}"
             e["page_source"] = "sc_reference"
             n += 1
     return n
+
+
+_ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7}
+
+
+def _page_tuple(label: str, with_vol: bool):
+    """('Ja iv 440', True) -> (4, 440); ('Ap 515', False) -> (0, 515)."""
+    parts = label.split()
+    try:
+        page = int(parts[-1])
+    except (ValueError, IndexError):
+        return (0, 0)
+    vol = _ROMAN.get(parts[-2].lower(), 0) if with_vol and len(parts) >= 3 else 0
+    return (vol, page)
 
 
 def label_pages(text: str, gretil_stem: str) -> str:
@@ -510,13 +529,13 @@ def clean_vri_text(text: str) -> str:
     return text
 
 
-def clean_bjt_text(text: str) -> str:
-    """Remove BJT-specific markers (section/sutta numbers)."""
+def clean_bjt_text(text: str, kathavatthu: bool = False) -> str:
+    """Remove BJT-specific markers (section/sutta numbers). The speaker and
+    section labels of the Kathāvatthu are removed only for the Kathāvatthu
+    (kathavatthu=True): elsewhere 'Sa' is the pronoun and 'Anuyogo' a noun."""
     text = strip_title_lines(text)
     # speaker labels in parentheses: "(Devatā:)", "(Bhagavā:)"
     text = re.sub(r"\(\s*[^\s()]{2,20}\s*:\s*\)", " ", text)
-    # Kathāvatthu section labels after the speaker: "Pa. Anuyogo:", "Sa. Paṭikammaṃ:"
-    text = re.sub(r"(?m)^\s*(?:\d+\.\s*)?(?:Sa|Pa)\.?\s*[A-ZĀĪŪṬḌṆÑṄ][^\s:]{1,20}:", " ", text)
     # transcribers' notes in English ("[Page 24 of BJT is Missing]", "[Two and
     # half pages missing 2.]", "[Para missing 3.]", "[a. PTS Page 258]") and the
     # filler typed over missing pages ("kakakaka…", "aaaaaa")
@@ -525,23 +544,29 @@ def clean_bjt_text(text: str) -> str:
     text = re.sub(r'(?<![^\W\d_])(?:ka){3,}(?![^\W\d_])|(?<![^\W\d_])a{4,}(?![^\W\d_])', ' ', text)
     text = re.sub(r'^\s*\d+\.\s*$', '', text, flags=re.MULTILINE)
     text = re.sub(r'^\d+\.[ ]+\d+\.[ ]+\d+(?:\.[ ]+\d+)?\.?\s*$', '', text, flags=re.MULTILINE)
-    # Kathāvatthu speaker and section labels: "Sa." (sakavādī), "Pa." (paravādī),
-    # "Pu:", "Anu:", "Paṭiññā:", "Paṭikkhepo:", "Paravādipaṭikammaṃ:", "Nigamana-1."
+    if kathavatthu:
+        text = _clean_kathavatthu_labels(text)
+    # stray single Latin letters (Kv "ārakā'ti a attheva"): no Pāli word is one letter
+    text = re.sub(r"(?<![\w'’-])[A-Za-z](?![\w'’-])", " ", text)
+    # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")
+    text = re.sub(r'-\s*pe\s*-?(?=[^\W\d_])', ' …pe… ', text)
+    return text
+
+
+def _clean_kathavatthu_labels(text: str) -> str:
+    """The Ce Kathāvatthu's speaker and section labels and source citations."""
+    # section labels after the speaker: "Pa. Anuyogo:", "Sa. Paṭikammaṃ:"
+    text = re.sub(r"(?m)^\s*(?:\d+\.\s*)?(?:Sa|Pa)\.?\s*[A-ZĀĪŪṬḌṆÑṄ][^\s:]{1,20}:", " ", text)
+    # speaker labels: "Sa." (sakavādī), "Pa." (paravādī)
     text = re.sub(r'(?m)^\s*(?:Sa|Pa)\.\s+', ' ', text)
-    # the same labels inside a line, without the stop ("…pe… Sa sotāpannassa",
-    # "Paṭi na hevaṃ"): capitalized label words standing alone
-    # Kathāvatthu Ce source citations: "[A.] Suttanipāta - nāḷakasutta", "[B]"
+    # source citations: "[A.] Suttanipāta - nāḷakasutta", "[B]"
     text = re.sub(r'(?m)^\s*\[[A-F]\.?\]\s*[^\n]*\s-\s[^\n]*$', ' ', text)
     text = re.sub(r'\[[A-F]\.?\]', ' ', text)
     # single-letter labels ("Anu. Ā:", "Sa. A:", "Paṭi. Ā.") only with their stop or colon
     text = re.sub(r'(?<![\w\'’-])[AĀBC][.:](?=\s)', ' ', text)
-    # stray single Latin letters (Kv "ārakā'ti a attheva"): no Pāli word is one letter
-    text = re.sub(r"(?<![\w'’-])[A-Za-z](?![\w'’-])", " ", text)
     _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Ṭiññā|Paṭu|Pu|Sapu|Anu|Anuyogo|Pā|Ni|Niga|Ṭha|Vi)'
-    # chained speaker labels too: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
+    # labels standing alone, also chained: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
     text = re.sub(r'(?<![\w\'’-])' + _L + r'(?:[.:]+' + _L + r')*[.:]*(?![\w\'’-])(?=\s)', ' ', text)
-    # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")
-    text = re.sub(r'-\s*pe\s*-?(?=[^\W\d_])', ' …pe… ', text)
     text = re.sub(r'(?m)(?:^|(?<=\s))(?:Pu|Anu|Paṭiññā|Paṭikkhepo|Ṭhapanā|Pāpanā|Ropanā|Upanayana|'
                   r'Niggaho|Nigamana|[A-ZĀ][a-zāīūṭḍṇṅñṃḷ]*paṭikammaṃ)(?:-\d+)?\s*[:.](?=\s)', ' ', text)
     return text
@@ -1015,7 +1040,7 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
         if bjt_texts:
             raw_text = ' '.join(bjt_texts)
             data['bjt'] = {
-                'text': clean_bjt_text(raw_text),
+                'text': clean_bjt_text(raw_text, kathavatthu=(name == 'kathavatthu')),
                 'raw_text': raw_text,
             }
 
