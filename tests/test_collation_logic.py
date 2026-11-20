@@ -601,6 +601,15 @@ class TestHubComposition:
                    for e in res["apparatus"] for r in e["readings"])
 
 
+class TestUnitAnchoring:
+    def test_unit_anchored_covers_and_aligns(self):
+        h = "eko dve tayo cattāro pañca cha satta aṭṭha nava dasa ekādasa dvādasa".split()
+        w = "eko dve tayo cattāro pañca cha satta aṭṭha nava dasa ekādasa dvādasa".split()
+        L = cc.unit_anchored_align(h, [0, 6], w)
+        _check_cover(L, len(h), len(w))
+        assert all(h[a0] == w[b0] for a0, a1, b0, b1 in L)
+
+
 class TestTruncation:
     def test_cut_words_are_abbreviations(self):
         assert cc.classify_reading(("atthipaccayena",), ("atthi",))[0] == "peyyala"
