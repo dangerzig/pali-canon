@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.8.1)
+# Five-witness collation: method (algorithm 2.9.0)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -389,3 +389,18 @@ files.
 - `_stats.json` counts entries by their stored category (§7).
 - A failed rerun removes the stale output and keeps the failure in the
   collection summary. Provenance records the DPD release and dpd.db sha256.
+
+## 14. Changes in 2.9 (after the fourth blind evaluation)
+
+Every change is a general rule with a test in `tests/test_collation_logic.py`.
+
+- **Page-break hyphens.** A GRETIL word broken across a page (`pathamā- [page 104] bhisambuddho`) is joined into one word, the page marker kept after it (37 such breaks: SN 34, MN 1, Abhidhamma 2; now 0).
+- **One reading per text.** Readings of an entry with the same text are merged (9,974 entries at 2.8.1 had two); witnesses whose copy is a peyyāla expansion are listed in `expansion_wits`. A corpus test checks the schema invariants of every entry.
+- **Particles and elision.** nu, su, tu, hi, and kho attached to a word are split off only where the DPD deconstructor analyses the word so (katamannu = katamaṃ + nu); fused ca + eva (-ñceva) is two particles; a one-letter elided form (c', v', t') before a vowel is word division with `elision`; with the DPD, short forms of one headword (yaṃ / ye) are morphological, particles never.
+- **Long boundary differences.** A run of four or more base words a witness lacks at the unit's start (end) that the witness's previous (next) unit has, verbatim or at its adjoining end with similarity >= 0.85, is a boundary slip, as are words a witness adds that the base's neighbouring unit has. Neighbour context is 80 words.
+- **The next unit's title** printed at the end of a unit (up to four base words M lacks, similar >= 0.8 to M's next title without -sutta/-vagga) is a heading.
+- **Staggered merge** looks only at pairs of non-base witnesses, so a base / witness word division is not swallowed into a multi-word lexical entry.
+- **Nidāna abbreviation.** In Be, Ce, and Se a place name followed by `nidānaṃ` (Sāvatthi nidānaṃ) stands for the written-out opening: `nidānaṃ` becomes the peyyāla marker.
+- **Displaced additions.** The displaced-formula repair also runs in each witness's view, so an expansion placed at the wrong copy of a formula is re-aligned when that pairs more identical words; runs of one to three words are tried against a verbatim copy of at least eight letters.
+- **Non-text in witness files.** Ce Sinhala page labels (`Piṭuva: 22`, `Piṭu aṃka:112`; 17), Se's -tata for word-final -tuṃ (437, unless the DPD knows the -tata form), and Se's stray `h` after a full stop (26) are cleaned.
+- **Base gaps.** Where the base does not print text the other witnesses have (zero-width entries at one point, each in three or more non-base witnesses, totalling 500+ words), the entries get `base_gap: true`; Ee stays the base. The Paṭṭhāna remains provisional.

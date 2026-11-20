@@ -324,3 +324,16 @@ def test_apparatus_schema_invariants(collations):
             assert 0 <= lo <= hi <= wc["pts"], (d["id"], e["n"])
             for w, (a, b) in e.get("loc", {}).items():
                 assert 0 <= a <= b <= wc[w], (d["id"], e["n"], w)
+
+
+def test_base_gap_entries_zero_width_and_in_patthana(collations):
+    """base_gap marks only zero-width entries, and the Paṭṭhāna (whose later
+    divisions Ee does not print) has them."""
+    seen = False
+    for f in collations:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        for e in d["apparatus"]:
+            if e.get("base_gap"):
+                assert e["pts"][0] == e["pts"][1], (d["id"], e["n"])
+                seen = seen or d["id"].startswith("patthana")
+    assert seen
