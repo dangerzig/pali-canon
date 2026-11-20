@@ -285,6 +285,38 @@ def dense_abbreviations(text: str) -> str:
     return _DENSE_STUB_RE.sub(" …pe… ", text)
 
 
+# English words of the PTS editors' notes (never Pāli words as written here)
+_EN_NOTE_WORD = (r"(?:above|instead|repeat|repeated|repeating|repetitions?|substitute|substituting|"
+                 r"same|see|comp|continue|continued|preceding|foregoing|following|follows?|similar|"
+                 r"identical|answer|opposite|omitting|mutatis|mutandis|viz|etc|except|exception|"
+                 r"questions?|categories|catagories|varying|paragraph|paragarph|the|of|and|as|read|"
+                 r"reading|with|is|here|cases?|line|vol|chap|ch|pp|exactly|exacky|now|times|over|"
+                 r"verses?|down|from|to|for|in|this|that|only|twice|thrice|full|text|given)")
+_EN_NOTE_RE = re.compile(r"(?<![^\W\d_'’])" + _EN_NOTE_WORD + r"(?![^\W\d_'’])", re.IGNORECASE)
+_PTS_GROUP_RE = re.compile(r"\([^()\n]{1,400}\)|\[[^\[\]\n]{1,400}\]")
+# instructions whose opening bracket is lost: "repeat from Vol. I p.167 1.31 to p.173 1.6;
+# for bhikkhave substitute rājakumāra)" (MN 85)
+_PTS_REPEAT_RE = re.compile(r"\brepeat\s+from\b[^)\]\n]{0,240}[)\]]", re.IGNORECASE)
+_PTS_SUBST_RE = re.compile(r"(?:\bfor\s+)?\S+\s+substitut\w*\s+\S+?(?=[\s)\].;,]|$)", re.IGNORECASE)
+
+
+def strip_pts_instructions(text: str):
+    """Remove the PTS editors' English notes from the text: a parenthesized or
+    bracketed group containing an English word ('(= ch. 2-5. Instead of
+    tajjaniyakammaṃ read niyassakammaṃ)', '(as above)', '[Similar Suttas
+    follow of]', '(Answer as opposite, substituting akusala-.)'), a
+    'repeat from … p. … to p. …' instruction, and 'X substitute Y'. Each stands
+    for text the edition abbreviates, so it becomes the peyyāla marker. The
+    Pāli words inside such a note (the words to substitute) are part of the
+    instruction, not of the text."""
+    def group(m):
+        return " …pe… " if _EN_NOTE_RE.search(m.group(0)) else m.group(0)
+    text = _PTS_GROUP_RE.sub(group, text)
+    text = _PTS_REPEAT_RE.sub(" …pe… ", text)
+    text = _PTS_SUBST_RE.sub(" …pe… ", text)
+    return text
+
+
 def clean_gretil_text(text: str) -> str:
     """Clean a GRETIL (PTS) text.
 
@@ -304,6 +336,7 @@ def clean_gretil_text(text: str) -> str:
     text = _RECTO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _VERSO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _strip_repeated_heads(text)
+    text = strip_pts_instructions(text)
     # PTS editorial abbreviations stand for repeated text: mark them as peyyāla
     text = _PTS_ABBREV_RE.sub(" …pe… ", text)
     text = _PTS_REF_RE.sub(" ", text)
@@ -313,6 +346,12 @@ def clean_gretil_text(text: str) -> str:
     # ('the', 'of', 'also', 'see', ...) are remnants of notes. None is a Pāli word.
     text = re.sub(r"(?<![^\W\d_])(?:[Rr]eading|[Rr]ead)(?![^\W\d_])", " …pe… ", text)
     text = re.sub(r"(?<![^\W\d_'’-])(?:[Tt]he|of|[Aa]lso|see|for|and|omits?|adds?)(?![^\W\d_'’-])", " ", text)
+    # note words left after the notes themselves were cut (strip_pts_instructions):
+    # instructions stand for abbreviated text, the rest are dropped
+    text = re.sub(r"(?<![^\W\d_'’-])(?:[Aa]bove|[Ii]nstead|[Oo]mitting|[Aa]nswer|[Oo]pposite|[Cc]ontinue|"
+                  r"[Ff]ollows?|[Ss]imilar(?:ly)?|[Pp]receding|[Ff]oregoing|[Ss]ubstituting|[Rr]epeated|"
+                  r"[Ss]ame)(?![^\W\d_'’-])", " …pe… ", text)
+    text = re.sub(r"(?<![^\W\d_'’-])(?:as|to|in|with|chap|ch|line|verses|categories|paragraph)(?![^\W\d_'’.-])", " ", text)
     text = _PTS_TABLE_RE.sub(" …pe… ", text)
     text = _PTS_WORD_ABBREV_RE.sub(_abbrev_word, text)
     text = _PTS_TRUNC_RE.sub(_trunc, text)

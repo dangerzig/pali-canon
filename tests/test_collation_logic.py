@@ -388,7 +388,7 @@ class TestCollatorGlue:
             ("I. Tena samayena", ["tena", "samayena"]),
             ("kho II Tena samayena V hoti (iii) so ii. ca", ["kho", "tena", "samayena", "hoti", "so", "ca"]),
             ("V 1 M 1 Avg 2 Āh 2 Na-Ās 9 Na-hetupaccayā", ["pe", "nahetupaccayā"]),
-            ("(The text of this Sutta is identical with that of Sutta No. 35.) Evam", ["evam"]),
+            ("(The text of this Sutta is identical with that of Sutta No. 35.) Evam", ["pe", "evam"]),
             ("muñjamhā tv eva, Kathañ c Ānanda", ["muñjamhā", "tv", "eva", "kathañ", "c", "ānanda"]),
             ("paccayo. 5. The cases where samanantarapaccayo obtains are the same as in 4. Yesaṃ",
              ["paccayo", "yesaṃ"]),
@@ -729,6 +729,18 @@ class TestPtsEnglishRemnants:
         toks = cn.clean_gretil_text("rūpaṃ reading itthindriyaṃ the also dhammā").split()
         assert "reading" not in toks and "the" not in toks and "also" not in toks
         assert "…pe…" in toks and "dhammā" in toks
+
+
+class TestPtsInstructions:
+    def test_notes_become_peyyala(self):
+        import collate_nikaya as cn
+        t = ("Adhigato kho repeat from p.167 1.31 to p.173 1.6; bhikkhave substitute rājakumāra) āharanti "
+             "aṅgehi (=ch. 2-5. Instead of tajjaniyakammaṃ read niyassakammaṃ) idha "
+             "akusalā ti? (Answer as opposite, substituting akusala-.) Ye keci (Sāriputta) ca")
+        toks = cn.clean_gretil_text(t).split()
+        for w in ("repeat", "substitute", "rājakumāra)", "Instead", "tajjaniyakammaṃ", "Answer", "opposite", "ch."):
+            assert w not in toks
+        assert "(Sāriputta)" in toks and "āharanti" in toks and toks.count("…pe…") >= 3
 
 
 class TestCeEnglishNotes:
