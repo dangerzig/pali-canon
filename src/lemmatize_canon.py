@@ -177,7 +177,7 @@ CASE_ENDINGS = ['assa', 'ānaṃ', 'ena', 'āya', 'ssa', 'aṃ', 'ehi', 'āsu', 
 #
 # Lemmatizer(rules=frozenset()) reproduces v1 exactly.
 
-LEMMATIZER_VERSION = "2.1"
+LEMMATIZER_VERSION = "2.2"
 V2_RULES = frozenset({"forms", "free", "priors", "overrides"})
 # Lemmatizer v2.1 (code review of 20 Nov 2026, FIX-LIST section B). Each fix
 # is a rule so its effect can be measured; Lemmatizer(rules=V2_RULES) still
@@ -196,26 +196,45 @@ V2_RULES = frozenset({"forms", "free", "priors", "overrides"})
 V21_FIXES = frozenset({"splits", "function_words", "comp_overrides", "comp_free",
                        "copula", "low"})
 V21_RULES = V2_RULES | V21_FIXES
-ALL_RULES = V21_RULES
+# Lemmatizer v2.2 (ROUND9 review items 1-6). V22_RULES is the default.
+#   "context"        token-level rules after type-level lemmatization (see
+#                    Lemmatizer._apply_context_rules): sati as the locative
+#                    absolute of atthi; te as the 2nd person pronoun.
+#   "v22_overrides"  assaṃ -> atthi (optative 1st sg "I would be").
+#   "splits2"        choosing among DPD's splits compares every candidate
+#                    with DPD's first (not greedily), prefers the candidate
+#                    sharing most parts with it, and counts na + X rebuilt as
+#                    anX (X vowel-initial) as a reconstruction (anajjavo =
+#                    na + ajjava).
+V22_FIXES = frozenset({"context", "v22_overrides", "splits2"})
+V22_RULES = V21_RULES | V22_FIXES
+ALL_RULES = V22_RULES
 # Root of the copula atthi (B5), as DPD gives it for atthi 1.1.
 COPULA_ROOT = "√as 1"  # _root_of() spelling of DPD root key "√as 1"
 # B1 exceptions: forms that are DPD headwords but in this corpus are mostly
 # the split (filled in from concordance checks; see the v2.1 report).
 KEEP_SPLIT: dict[str, str] = {
-    "vāti": "vā + iti ('or', quoted): ~all tokens in a concordance check "
-            "('sallapeyya vāti', 'antarikā vāti'); vāti 'blows' is rare.",
-    "kodha": "ko + idha 'who here' in every token (kodha santusito loke); "
-             "kodha 'anger' occurs inflected, not as a bare stem.",
-    "yodha": "yo + idha 'whoever here' (yodha kāme accatari saṅgaṃ); not "
-             "yodha 'warrior'.",
-    "mañca": "maṃ + ca 'and me' (tañca mañca, parisaṃ mañca toseti); not "
-             "mañca 'bed'.",
-    "kañca": "kaṃ + ca (kañca pana sāvakā); not kañca 'armour'.",
-    "neso": "na + eso 'this is not'; DPD's pronoun neta (= na + eta) hides the "
-            "negation the split records.",
-    "nesā": "na + esā; as for neso.",
-    "nete": "na + ete; as for neso.",
-    "chāpi": "cha + api 'six also'.",
+    # Each entry: the DPD evidence, then a concordance check (corpus contexts
+    # of the type, read by hand; not the held-out set). 414 tokens in all.
+    "vāti": "DPD lists vāti 2.1 (sandhi, 'or + quote') beside the verb; 18 of "
+            "20 random tokens are vā + iti (sallapeyya vāti, sotāpannassa "
+            "vāti). 214 tokens.",
+    "kodha": "DPD lists kodha 2.1 (sandhi, 'who here'); all 13 tokens are ko + "
+             "idha (kodha santusito loke, kodha tarati aṇṇavaṃ).",
+    "yodha": "DPD lists yodha 2.1 (sandhi, 'whoever here'); all 8 sampled of 32 "
+             "tokens are yo + idha (yodha kāme accatari saṅgaṃ).",
+    "mañca": "DPD's lookup lists ahaṃ (maṃ) first and deconstructs maṃ + ca; "
+             "mañca 'bed' does not occur as a bare stem in the 8 sampled of 16 "
+             "tokens (tañca mañca, parisaṃ mañca toseti).",
+    "kañca": "DPD deconstructs kaṃ + ca and lists ka first; the 1 token is "
+             "kañca pana sāvakā ('and whom').",
+    "neso": "DPD's own grammar for neso is 'masc nom sg of neta', and neta is "
+            "'from na eta': DPD analyses the form as na + eso. The split keeps "
+            "the negation, which the pronoun neta hides. 87 tokens.",
+    "nesā": "As for neso (DPD: 'fem nom sg of neta'). 35 tokens.",
+    "nete": "As for neso (DPD: 'masc nom & acc pl of na eta'). 14 tokens.",
+    "chāpi": "DPD's headword chāpi (fem) has no meaning recorded; the "
+             "deconstruction cha + api 'six also' fits both tokens.",
 }
 # DPD compounds that are phrases rather than words: compound verbs ("comp vb",
 # pāsādamāruyha, dukkhamanveti) and adverbial phrase compounds ("ind ...
@@ -229,6 +248,14 @@ def is_phrase_compound(pos: Optional[str], grammar: Optional[str]) -> bool:
 # at least PRIOR_MARGIN x max(first's weakest, MIN_SPLIT_MASS) tokens of prior
 # mass, so splits are not switched on a handful of tokens (gamissāmā).
 MIN_SPLIT_MASS = 100.0
+# v2.2 context rules: DPD analysis pos values ignored, finite tenses, and the
+# relative pronoun forms that make te a correlative ("ye ... te").
+CONTEXT_JUNK_POS = frozenset({"letter", "ve", "root", "cs", "prefix", "suffix"})
+CONTEXT_FINITE = frozenset({"pr", "imp", "opt", "aor", "fut", "cond", "imperf", "perf"})
+CONTEXT_RELATIVES = frozenset({"ye", "yā", "yāni"})
+# Enclitic particles skipped when looking for the locative before sati
+# ("jātiyā kho sati", "kimhi nu kho sati").
+CONTEXT_ENCLITICS = frozenset({"kho", "nu", "pana", "hi", "ca", "pi", "api", "tu", "kira", "ve"})
 # Parts of speech never right as a component lemma (B4). "in comps" readings
 # and prefixes stay available in components.
 COMPONENT_NON_FREE_POS = frozenset({"letter", "ve", "cs", "root", "suffix"})
@@ -295,6 +322,13 @@ READING_OVERRIDES: dict[str, tuple[str, str, str]] = {
            "vāti 'blows', which is never right. Which of the three it stands "
            "for depends on context, so the lemma stays va with eva, iva, and "
            "vā as alternatives."),
+    "assaṃ": ("atthi", "pr",
+              "v2.2 (ROUND9 item 3): assaṃ is DPD's assa 3.1 'opt of atthi' "
+              "(lookup grammar 'opt 1st sg'), 'I would be' (piyo ca assaṃ, "
+              "sotāpanno assaṃ); a concordance check found it in 19 of 20 random "
+              "tokens (the other: assa 'horse', acc). Rule 3 had chosen ima "
+              "(fem loc sg), never right in the check. ima and assa stay as "
+              "alternatives."),
     "ve": ("ve", "ind",
            "The emphatic particle ve has no other form, so its only evidence "
            "is its own count, which ties with the verb vāti 'blows' (ve is "
@@ -325,7 +359,9 @@ READING_OVERRIDES: dict[str, tuple[str, str, str]] = {
 # Overrides that settle a genuinely context-dependent form: the other DPD
 # readings are kept in lemma_alternatives (for ti, pe, and ve they are not
 # real alternatives and are dropped).
-CONTEXT_DEPENDENT_OVERRIDES = frozenset({"sato", "sati", "satiṃ", "satiyā", "no"})
+CONTEXT_DEPENDENT_OVERRIDES = frozenset({"sato", "sati", "satiṃ", "satiyā", "no", "assaṃ"})
+# Overrides belonging to the v2.2 "v22_overrides" rule.
+V22_OVERRIDES = frozenset({"assaṃ"})
 # Overrides whose alternatives are fixed rather than taken from DPD's pool.
 OVERRIDE_ALTERNATIVES: dict[str, list[str]] = {"va": ["eva", "iva", "vā"]}
 # Overrides belonging to the v2.1 "function_words" rule (B2).
@@ -1264,7 +1300,7 @@ class Lemmatizer:
 
     def __init__(self, db_path: Path = DPD_DB, dppn_path: Path = DPPN_FILE,
                  sandhi_rules_path: Path = SANDHI_RULES_FILE,
-                 rules: frozenset = V21_RULES, priors: Optional[dict] = None,
+                 rules: frozenset = V22_RULES, priors: Optional[dict] = None,
                  priors_path: Path = PRIORS_FILE):
         """rules: the v2 rules to apply (frozenset() reproduces v1).
         priors: a prior table ({lemma: mass}); if None and "priors" is in
@@ -1288,6 +1324,7 @@ class Lemmatizer:
         self.reading_pools = {}
         self.decisions = {}
         self.word_freq = Counter()  # corpus token count per surface form
+        self._grammar_cache = {}    # word -> DPD lookup grammar analyses
         self.cache = {}  # word -> TokenInfo
         self._valid_word_cache = {}  # word -> bool (for _is_valid_word)
         self._finite_verb_cache = {}  # word -> bool (for _is_finite_verb)
@@ -1325,6 +1362,8 @@ class Lemmatizer:
             "english_words": 0,
             "custom_lemmas": 0,
             "spelling_corrections": 0,
+            "context_sati": 0,
+            "context_te": 0,
         }
 
         # Load DPPN proper names
@@ -1856,6 +1895,8 @@ class Lemmatizer:
             return None
         if word in FUNCTION_WORD_OVERRIDES and "function_words" not in self.rules:
             return None
+        if word in V22_OVERRIDES and "v22_overrides" not in self.rules:
+            return None
         lemma, pos, _reason = READING_OVERRIDES[word]
         root = None
         for hid in self._headwords_for_lemma(lemma):
@@ -1978,6 +2019,15 @@ class Lemmatizer:
         (not checked)."""
         if len(parts) != 2:
             return True
+        if "splits2" in self.rules and parts[0] == 'na' and parts[1][:1] in 'aāiīuūeo':
+            # The negative prefix before a vowel: na + X surfaces as anX
+            # (anajjava: na + ajjava; anabhinibbatta). Before a consonant
+            # (aX, geminated aXX) it is not counted: it would make na + pañca
+            # rebuild appañca and na + gīvā rebuild aggīva, where DPD lists
+            # those negated readings first but appaṃ + ca and aggi + iva are
+            # meant.
+            if word == 'an' + parts[1]:
+                return True
         target = tuple(parts)
         for pos in range(1, len(word)):
             for left, right, _w in self.sandhi_engine.apply_at_boundary(word, pos):
@@ -2004,6 +2054,35 @@ class Lemmatizer:
         neg = [c in ('a' + f, 'an' + f) for f, c in zip(first, cand)]
         return any(neg) and all(n or strip(c) == strip(f) for n, f, c in zip(neg, first, cand))
 
+    def _best_split_v22(self, splits: list, word: str) -> list:
+        """v2.2: compare every later split with DPD's FIRST split (v2.1
+        compared each with the current best, so an early weak switch could
+        block a better later one: saccaṭṭhena went to sati + aṭṭha because sati
+        came before sacca + aṭṭha). A candidate qualifies if it rebuilds the
+        form and the first does not, or both rebuild and its weakest part's
+        prior mass is at least PRIOR_MARGIN x max(first's, MIN_SPLIT_MASS),
+        and it is not a negation variant of the first. Among qualifying
+        candidates, the one sharing most parts with the first split wins
+        (the smallest departure from DPD's analysis), then the higher
+        weakest-part mass, then DPD order. (DPD order as the second key was
+        tried and lost more than it gained: it fixed aggīva, 13 tokens, but
+        broke ahañcamhi = ahaṃ + ca + amhi, 39 tokens.)"""
+        first = splits[0]
+        f_score = self._split_score(word, first)
+        qualified = []
+        for idx, cand in enumerate(splits[1:], 1):
+            if f_score[0] and self._negation_variant(first, cand):
+                continue
+            score = self._split_score(word, cand)
+            if (score[0] and not f_score[0]) or (
+                    score[0] == f_score[0]
+                    and score[1] >= PRIOR_MARGIN * max(f_score[1], MIN_SPLIT_MASS)):
+                shared = sum(1 for p in cand if p in first)
+                qualified.append((shared, score[1], -idx, cand))
+        if not qualified:
+            return first
+        return max(qualified)[-1]
+
     def _best_split(self, deconstructions: list, word: str) -> Optional[list]:
         """B1: choose among DPD's deconstructions instead of taking the first.
 
@@ -2018,6 +2097,8 @@ class Lemmatizer:
         if not splits:
             return None
         first = splits[0]
+        if "splits2" in self.rules:
+            return self._best_split_v22(splits, word)
         best, best_score = first, self._split_score(word, first)
         for cand in splits[1:]:
             if best_score[0] and self._negation_variant(best, cand):
@@ -2337,11 +2418,121 @@ class Lemmatizer:
             token_info = self.lookup_word(word, strategies=strategies)
             token_infos.append(token_info.to_dict())
 
+        if "context" in self.rules:
+            self._apply_context_rules(token_infos)
+
         return {
             "id": segment["id"],
             "pali": pali_text,
             "tokens": token_infos
         }
+
+    # ------------------------------------------------------------------
+    # v2.2 context rules (token level)
+    # ------------------------------------------------------------------
+
+    def _lookup_grammar(self, word: str) -> list:
+        """DPD's inflection analyses of a form, [(lemma, pos, analysis)],
+        without letters, verbal endings, roots, and other non-words; for a
+        metrically lengthened final vowel the short spelling is added."""
+        if word in self._grammar_cache:
+            return self._grammar_cache[word]
+        out = []
+        spellings = [word]
+        if word and word[-1] in METRICAL_NORMALIZATIONS:
+            spellings.append(word[:-1] + METRICAL_NORMALIZATIONS[word[-1]])
+        for w in spellings:
+            row = self.conn.execute("SELECT grammar FROM lookup WHERE lookup_key = ?",
+                                    (w,)).fetchone()
+            if row and row['grammar']:
+                try:
+                    out += [tuple(g[:3]) for g in json.loads(row['grammar'])
+                            if len(g) >= 3 and g[1] not in CONTEXT_JUNK_POS]
+                except (json.JSONDecodeError, TypeError):
+                    pass
+        self._grammar_cache[word] = out
+        return out
+
+    def _token_analyses(self, tok: dict) -> list:
+        """Analyses of a token: of its surface, or of its sandhi parts."""
+        out = list(self._lookup_grammar(tok['word']))
+        for part in tok.get('sandhi') or []:
+            out += self._lookup_grammar(part)
+        return out
+
+    def _last_part_analyses(self, tok: dict) -> list:
+        """Analyses of the final word of a token (its last sandhi part)."""
+        parts = tok.get('sandhi') or [tok['word']]
+        return self._lookup_grammar(parts[-1])
+
+    @staticmethod
+    def _is_finite(analysis: str) -> bool:
+        return analysis.split()[0] in CONTEXT_FINITE
+
+    def _is_sg_vocative(self, tok: dict) -> bool:
+        """Every DPD analysis is a vocative, and one is singular (āvuso,
+        mahārāja, ānanda, bhante; not bhikkhave, which is plural only)."""
+        g = self._lookup_grammar(tok['word'])
+        return bool(g) and all(' voc ' in f" {a[2]} " for a in g) and any(
+            'voc sg' in a[2] for a in g)
+
+    def _is_2sg_verb(self, tok: dict) -> bool:
+        fin = [a for a in self._lookup_grammar(tok['word']) if self._is_finite(a[2])]
+        return bool(fin) and any('2nd sg' in a[2] for a in fin) and not any(
+            '3rd' in a[2] for a in fin)
+
+    def _apply_context_rules(self, toks: list) -> None:
+        """v2.2 token-level rules, applied after type-level lemmatization.
+
+        sati (locative absolute): a free sati right after a word whose last
+        part DPD analyses as a locative, skipping up to three enclitics
+        (CONTEXT_ENCLITICS: imasmiṃ sati, avijjāya sati, jātiyā kho sati,
+        kimhi nu kho sati) is santa, the participle of atthi, in the locative
+        absolute ("when there is ..."), as DPD analyses sati 2.1 (prp, masc
+        loc sg of santa). Exception: after samaye, a temporal locative, sati
+        is the noun (Abhidhamma "tasmiṃ samaye sati hoti").
+
+        te (2nd person): a free te is tvaṃ ("to you, your") if (a) the
+        segment has a singular vocative (every DPD analysis vocative, one
+        singular), or (b) one of the next two words is a 2nd sg finite verb;
+        AND nothing marks te as the plural pronoun: no word within one before
+        and three after (vocatives aside) with a nom/acc plural analysis, no
+        3rd plural verb anywhere in the segment (including inside sandhi
+        tokens), and no relative ye/yā/yāni before te (the correlative "ye
+        ... te"). Otherwise te stays ta, with tvaṃ as an alternative.
+        """
+        for i, tok in enumerate(toks):
+            word = tok.get('word')
+            if word == 'sati' and tok.get('lemma') == 'sati' and i > 0:
+                j = i - 1
+                while j > 0 and toks[j]['word'] in CONTEXT_ENCLITICS and i - j <= 3:
+                    j -= 1
+                prev = toks[j]
+                if prev['word'] not in CONTEXT_ENCLITICS and prev['word'] != 'samaye' and any(
+                        ' loc ' in f" {a[2]} " for a in self._last_part_analyses(prev)):
+                    alts = ['sati'] + [a for a in (tok.get('lemma_alternatives') or [])
+                                       if a not in ('santa', 'sati')]
+                    tok.update({'lemma': 'santa', 'pos': 'prp', 'root': COPULA_ROOT,
+                                'lemma_alternatives': alts})
+                    self.stats['context_sati'] += 1
+            elif word == 'te' and tok.get('lemma') == 'ta':
+                voc = any(self._is_sg_vocative(t) for t in toks)
+                verb = any(self._is_2sg_verb(t) for t in toks[i + 1:i + 3])
+                if not (voc or verb):
+                    continue
+                near = [t for t in toks[max(0, i - 1):i + 4]
+                        if t is not tok and not self._is_sg_vocative(t)]
+                plural = any(re.search(r'\b(nom|acc) pl\b', a[2])
+                             for t in near for a in self._token_analyses(t))
+                third_pl = any('3rd pl' in a[2] for t in toks for a in self._token_analyses(t))
+                relative = any(t['word'] in CONTEXT_RELATIVES for t in toks[:i])
+                if plural or third_pl or relative:
+                    continue
+                alts = ['ta'] + [a for a in (tok.get('lemma_alternatives') or [])
+                                 if a not in ('ta', 'tvaṃ')]
+                tok.update({'lemma': 'tvaṃ', 'pos': 'pron', 'lemma_alternatives': alts})
+                tok.pop('root', None)
+                self.stats['context_te'] += 1
 
     def get_stats(self) -> dict:
         """Get current statistics.
@@ -2374,7 +2565,8 @@ class Lemmatizer:
         num_unique = len(unique)
         result = {
             "dpd_version": self.dpd_version,
-            "lemmatizer_version": ("1" if not self.rules else "2.0" if self.rules == V2_RULES else LEMMATIZER_VERSION),
+            "lemmatizer_version": ("1" if not self.rules else "2.0" if self.rules == V2_RULES
+                                   else "2.1" if self.rules == V21_RULES else LEMMATIZER_VERSION),
             "lemmatizer_rules": sorted(self.rules),
             "lemma_priors_sha256": priors_checksum(self.priors) if self.priors else None,
             "total_words": self.stats["total_words"],
@@ -2400,6 +2592,8 @@ class Lemmatizer:
             "sandhi_nca": self.stats["sandhi_nca"],
             "custom_lemmas": self.stats["custom_lemmas"],
             "spelling_corrections": self.stats["spelling_corrections"],
+            "context_sati_tokens": self.stats["context_sati"],
+            "context_te_tokens": self.stats["context_te"],
             "unknown_dpd_variant_readings": known_variants,
             "english_words": self.stats["english_words"],
             "coverage": f"{words_found / max(1, num_unique) * 100:.1f}%",
@@ -2527,7 +2721,7 @@ def collect_reading_observations(rules: frozenset, counts: Counter,
     return dict(observations), lem
 
 
-def build_prior_table(rules: frozenset = V21_RULES, collections: list = ALL_COLLECTIONS,
+def build_prior_table(rules: frozenset = V22_RULES, collections: list = ALL_COLLECTIONS,
                       counts: Counter = None) -> dict:
     """Run the EM estimation over the canon and return the prior-file payload."""
     with Lemmatizer(rules=rules, priors={}) as tmp:
@@ -2580,12 +2774,15 @@ def main() -> None:
     parser.add_argument('--v2', action='store_true',
                         help='Reproduce lemmatizer v2.0 (no v2.1 fixes); with the v2.0 '
                              'prior table this gives the frozen v2 corpus')
+    parser.add_argument('--v21', action='store_true',
+                        help='Reproduce lemmatizer v2.1 (no v2.2 fixes)')
     parser.add_argument('--estimate-priors', action='store_true',
                         help=f'Re-estimate the Rule 3 prior table over the WHOLE canon '
                              f'and write {PRIORS_FILE.relative_to(DATA_DIR.parent)} '
                              f'before lemmatizing')
     args = parser.parse_args()
-    rules = frozenset() if args.v1 else (V2_RULES if args.v2 else V21_RULES)
+    rules = (frozenset() if args.v1 else V2_RULES if args.v2
+             else V21_RULES if args.v21 else V22_RULES)
 
     if args.estimate_priors and not args.v1:
         print("Estimating lemma priors over the whole canon...")
@@ -2607,7 +2804,8 @@ def main() -> None:
 
     with Lemmatizer(rules=rules) as lemmatizer:
         print(f"DPD release: {lemmatizer.dpd_version}")
-        label = 'v1' if not rules else ('v2.0' if rules == V2_RULES else 'v' + LEMMATIZER_VERSION)
+        label = ('v1' if not rules else 'v2.0' if rules == V2_RULES
+                 else 'v2.1' if rules == V21_RULES else 'v' + LEMMATIZER_VERSION)
         print(f"Lemmatizer: {label} "
               f"rules={sorted(rules)}")
         lemmatizer._active_strategies = strategies
@@ -2648,6 +2846,8 @@ def main() -> None:
         print(f"Sandhi -ñcā:         {stats['sandhi_nca']:,}")
         print(f"Custom lemmas:       {stats['custom_lemmas']:,}")
         print(f"Spelling corrected:  {stats['spelling_corrections']:,}")
+        print(f"Context sati->santa: {stats['context_sati_tokens']:,}")
+        print(f"Context te->tvaṃ:    {stats['context_te_tokens']:,}")
         print(f"Unknown, DPD variant:{stats['unknown_dpd_variant_readings']:,}")
         print(f"Coverage:            {stats['coverage']}")
         print(f"\nOutput saved to: {LEMMATIZED_DIR}")
