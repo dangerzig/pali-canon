@@ -177,8 +177,64 @@ CASE_ENDINGS = ['assa', 'ānaṃ', 'ena', 'āya', 'ssa', 'aṃ', 'ehi', 'āsu', 
 #
 # Lemmatizer(rules=frozenset()) reproduces v1 exactly.
 
-LEMMATIZER_VERSION = "2.0"
+LEMMATIZER_VERSION = "2.1"
 V2_RULES = frozenset({"forms", "free", "priors", "overrides"})
+# Lemmatizer v2.1 (code review of 20 Nov 2026, FIX-LIST section B). Each fix
+# is a rule so its effect can be measured; Lemmatizer(rules=V2_RULES) still
+# reproduces v2 (given v2's prior table) and rules=frozenset() reproduces v1.
+#   "splits"          B1: a whole-word DPD headword spelled like the form
+#                     beats a deconstruction; among several deconstructions,
+#                     prefer one the sandhi rules reconstruct, then the one
+#                     whose weakest part has the most prior mass (margin 2).
+#   "function_words"  B2: overrides for no (particle) and va.
+#   "comp_overrides"  B3: READING_OVERRIDES apply to components too.
+#   "comp_free"       B4: letters, verbal endings, conjugational signs,
+#                     roots, and suffixes are demoted inside components.
+#   "copula"          B5: fused -asmi/-amhi/-osmi/-omhi is the copula atthi.
+#   "low"             B6: a free token whose only readings are non-free tries
+#                     its metrical base (cā -> ca ind).
+V21_FIXES = frozenset({"splits", "function_words", "comp_overrides", "comp_free",
+                       "copula", "low"})
+V21_RULES = V2_RULES | V21_FIXES
+ALL_RULES = V21_RULES
+# Root of the copula atthi (B5), as DPD gives it for atthi 1.1.
+COPULA_ROOT = "√as 1"  # _root_of() spelling of DPD root key "√as 1"
+# B1 exceptions: forms that are DPD headwords but in this corpus are mostly
+# the split (filled in from concordance checks; see the v2.1 report).
+KEEP_SPLIT: dict[str, str] = {
+    "vāti": "vā + iti ('or', quoted): ~all tokens in a concordance check "
+            "('sallapeyya vāti', 'antarikā vāti'); vāti 'blows' is rare.",
+    "kodha": "ko + idha 'who here' in every token (kodha santusito loke); "
+             "kodha 'anger' occurs inflected, not as a bare stem.",
+    "yodha": "yo + idha 'whoever here' (yodha kāme accatari saṅgaṃ); not "
+             "yodha 'warrior'.",
+    "mañca": "maṃ + ca 'and me' (tañca mañca, parisaṃ mañca toseti); not "
+             "mañca 'bed'.",
+    "kañca": "kaṃ + ca (kañca pana sāvakā); not kañca 'armour'.",
+    "neso": "na + eso 'this is not'; DPD's pronoun neta (= na + eta) hides the "
+            "negation the split records.",
+    "nesā": "na + esā; as for neso.",
+    "nete": "na + ete; as for neso.",
+    "chāpi": "cha + api 'six also'.",
+}
+# DPD compounds that are phrases rather than words: compound verbs ("comp vb",
+# pāsādamāruyha, dukkhamanveti) and adverbial phrase compounds ("ind ...
+# comp", yaṃatthāya). Their split is the analysis. Ordinary compounds such as
+# the numeral asīti ("card, fem sg, comp") stay whole words.
+def is_phrase_compound(pos: Optional[str], grammar: Optional[str]) -> bool:
+    grammar = grammar or ''
+    return bool(re.search(r'\bcomp vb\b', grammar)
+                or (pos == 'ind' and re.search(r'\bcomp\b', grammar)))
+# B1: a later split replaces DPD's first only if its weakest part's lemma has
+# at least PRIOR_MARGIN x max(first's weakest, MIN_SPLIT_MASS) tokens of prior
+# mass, so splits are not switched on a handful of tokens (gamissāmā).
+MIN_SPLIT_MASS = 100.0
+# Parts of speech never right as a component lemma (B4). "in comps" readings
+# and prefixes stay available in components.
+COMPONENT_NON_FREE_POS = frozenset({"letter", "ve", "cs", "root", "suffix"})
+# Parts of speech of DPD headwords that are themselves sandhi/idiom entries,
+# never a whole-word reading for B1.
+MULTIWORD_POS = frozenset({"sandhi", "idiom"})
 
 PRIORS_DIR = DATA_DIR / "lemmatizer"
 PRIORS_FILE = PRIORS_DIR / "lemma_priors_v2.json"
@@ -226,6 +282,19 @@ READING_OVERRIDES: dict[str, tuple[str, str, str]] = {
            "for host + ti splits, so iti keeps the two paths consistent."),
     "tī": ("iti", "ind",
            "Metrically lengthened quotative clitic; as for ti."),
+    "no": ("no", "ind",
+           "B2 (code review L-2): DPD's no 1.x (negative/interrogative "
+           "particle) is listed before the pronoun forms, but EM gives it zero "
+           "mass because the particle never occurs unambiguously. The "
+           "reviewer's samples found the particle in 16-17 of 20 tokens across "
+           "the canon and 13-15 of 20 in the suttas alone; ahaṃ (1st pl "
+           "acc/instr/dat/gen) stays in lemma_alternatives."),
+    "va": ("va", "ind",
+           "B2 (code review L-3): free-standing va is DPD's abbreviation of "
+           "eva, iva, or vā (va 1.1-3.1); Rule 3 had moved all 132 tokens to "
+           "vāti 'blows', which is never right. Which of the three it stands "
+           "for depends on context, so the lemma stays va with eva, iva, and "
+           "vā as alternatives."),
     "ve": ("ve", "ind",
            "The emphatic particle ve has no other form, so its only evidence "
            "is its own count, which ties with the verb vāti 'blows' (ve is "
@@ -256,7 +325,11 @@ READING_OVERRIDES: dict[str, tuple[str, str, str]] = {
 # Overrides that settle a genuinely context-dependent form: the other DPD
 # readings are kept in lemma_alternatives (for ti, pe, and ve they are not
 # real alternatives and are dropped).
-CONTEXT_DEPENDENT_OVERRIDES = frozenset({"sato", "sati", "satiṃ", "satiyā"})
+CONTEXT_DEPENDENT_OVERRIDES = frozenset({"sato", "sati", "satiṃ", "satiyā", "no"})
+# Overrides whose alternatives are fixed rather than taken from DPD's pool.
+OVERRIDE_ALTERNATIVES: dict[str, list[str]] = {"va": ["eva", "iva", "vā"]}
+# Overrides belonging to the v2.1 "function_words" rule (B2).
+FUNCTION_WORD_OVERRIDES = frozenset({"no", "va"})
 
 # Free-standing marks of editorial abbreviation rather than words of the text.
 # Such tokens keep their lemma but carry {"editorial": <marker>}, and the
@@ -630,6 +703,16 @@ class DPDLookupStrategy(LookupStrategy):
                 if ctx._has_useful_data(met_row):
                     row = met_row
                     ctx.stats["metrical_normalizations"] += 1
+
+        # B6 (L-8): a form whose only DPD readings cannot be free words (cā:
+        # the letter ca) is a metrically lengthened word; use its base.
+        if ("low" in ctx.rules and ctx._has_useful_data(row) and not row['deconstructor']
+                and ctx._only_non_free(row)):
+            metrical_base = ctx._try_metrical_normalization(word)
+            met_row = ctx._lookup_dpd(metrical_base) if metrical_base else None
+            if ctx._has_useful_data(met_row) and not ctx._only_non_free(met_row):
+                row = met_row
+                ctx.stats["metrical_normalizations"] += 1
 
         if ctx._has_useful_data(row):
             ctx._process_dpd_result(token, row)
@@ -1181,7 +1264,7 @@ class Lemmatizer:
 
     def __init__(self, db_path: Path = DPD_DB, dppn_path: Path = DPPN_FILE,
                  sandhi_rules_path: Path = SANDHI_RULES_FILE,
-                 rules: frozenset = V2_RULES, priors: Optional[dict] = None,
+                 rules: frozenset = V21_RULES, priors: Optional[dict] = None,
                  priors_path: Path = PRIORS_FILE):
         """rules: the v2 rules to apply (frozenset() reproduces v1).
         priors: a prior table ({lemma: mass}); if None and "priors" is in
@@ -1190,7 +1273,7 @@ class Lemmatizer:
             raise FileNotFoundError(f"DPD database not found: {db_path}")
         self.conn = sqlite3.connect(db_path)
         self.conn.row_factory = sqlite3.Row
-        unknown = set(rules) - V2_RULES
+        unknown = set(rules) - ALL_RULES
         if unknown:
             raise ValueError(f"Unknown lemmatizer rules: {sorted(unknown)}")
         self.rules = frozenset(rules)
@@ -1204,6 +1287,7 @@ class Lemmatizer:
         # among DPD readings (the EM observations), and the rule that decided.
         self.reading_pools = {}
         self.decisions = {}
+        self.word_freq = Counter()  # corpus token count per surface form
         self.cache = {}  # word -> TokenInfo
         self._valid_word_cache = {}  # word -> bool (for _is_valid_word)
         self._finite_verb_cache = {}  # word -> bool (for _is_finite_verb)
@@ -1447,6 +1531,11 @@ class Lemmatizer:
                 else:
                     base = base + 'a'
                 verb_lemma = 'asmi' if 'sm' in suffix else 'amhi'
+                if "copula" in self.rules:
+                    # B5: the fused first-person copula is atthi (DPD: asmi,
+                    # amhi "pr 1st sg of atthi"), not the pronoun attā.
+                    info = {'lemma': 'atthi', 'pos': 'pr', 'root': COPULA_ROOT}
+                    return (base, suffix, info, False)
                 return (base, suffix, {'lemma': 'attā', 'pos': 'pron', 'verb': verb_lemma}, False)
 
         return None
@@ -1710,6 +1799,10 @@ class Lemmatizer:
             for src, via_form in sources:
                 demoted = (free_standing and "free" in self.rules
                            and (non_free or is_non_free(src['pos'], src['grammar'])))
+                if (not free_standing and "comp_free" in self.rules
+                        and (row['pos'] in COMPONENT_NON_FREE_POS
+                             or src['pos'] in COMPONENT_NON_FREE_POS)):
+                    demoted = True
                 lemma, pos, root = clean_lemma(src['lemma_1']), src['pos'], self._root_of(src)
                 if "overrides" in self.rules and lemma in LEMMA_MERGES:
                     lemma, pos = LEMMA_MERGES[lemma][0], LEMMA_MERGES[lemma][1]
@@ -1761,6 +1854,8 @@ class Lemmatizer:
         """An entry of READING_OVERRIDES as a Reading (None if not listed)."""
         if "overrides" not in self.rules or word not in READING_OVERRIDES:
             return None
+        if word in FUNCTION_WORD_OVERRIDES and "function_words" not in self.rules:
+            return None
         lemma, pos, _reason = READING_OVERRIDES[word]
         root = None
         for hid in self._headwords_for_lemma(lemma):
@@ -1787,16 +1882,30 @@ class Lemmatizer:
                     return hid
         return None
 
-    def _apply_reading_v2(self, token: TokenInfo, headword_ids: list) -> bool:
-        """v2 counterpart of _apply_headword_to_token for a free-standing token."""
+    def _apply_reading_v2(self, token: TokenInfo, headword_ids: list,
+                          whole_ids: Optional[list] = None) -> bool:
+        """v2 counterpart of _apply_headword_to_token for a free-standing token.
+
+        whole_ids (B1): choose only among the readings of these whole-word
+        headwords (see _whole_word_ids); the other readings stay as
+        alternatives."""
         word = token.word
         readings = self._readings(headword_ids, free_standing=True, word=word)
         if not readings:
             return False
+        restricted = None
+        if whole_ids:
+            restricted = [r for r in self._readings(whole_ids, free_standing=True, word=word)
+                          if not r.demoted] or None
         override = self._override_reading(word)
-        bug_b = None if override else self._bug_b_choice(word, headword_ids)
-        chosen, pool, rule = self._choose_reading(readings)
-        em_pool = pool
+        bug_b = None if (override or restricted) else self._bug_b_choice(word, headword_ids)
+        if restricted:
+            chosen, em_pool, rule = self._choose_reading(restricted)
+            pool = [r for r in readings if not r.demoted] or list(readings)
+            rule = "whole_word"
+        else:
+            chosen, pool, rule = self._choose_reading(readings)
+            em_pool = pool
         if override:
             chosen, rule = override, "override"
             em_pool = [override]  # an override anchors its reading
@@ -1821,10 +1930,108 @@ class Lemmatizer:
         for r in pool:
             if r.lemma != chosen.lemma and r.lemma not in alts:
                 alts.append(r.lemma)
+        if override and word in OVERRIDE_ALTERNATIVES:
+            alts = [a for a in OVERRIDE_ALTERNATIVES[word] if a != chosen.lemma]
         token.lemma_alternatives = alts or None
         if "overrides" in self.rules and word in EDITORIAL_MARKERS:
             token.editorial = EDITORIAL_MARKERS[word]
         return True
+
+    def _only_non_free(self, row) -> bool:
+        """True if a lookup row has headwords and every one is non-free."""
+        try:
+            ids = json.loads(row['headwords']) if row['headwords'] else []
+        except (json.JSONDecodeError, TypeError):
+            return False
+        rows = [self._headword_row(i) for i in ids]
+        return bool(rows) and all(r and is_non_free(r['pos'], r['grammar']) for r in rows)
+
+    def _whole_word_ids(self, word: str, headword_ids: list) -> list:
+        """B1: DPD headwords that make the form a whole word, in DPD order.
+
+        A headword qualifies if it is spelled like the form (or is a form
+        headword spelled like it, yassa 1/2), can stand free, and is not
+        itself a sandhi, idiom, or phrase-compound entry (is_phrase_compound;
+        those are analysed by their split, as elsewhere in the corpus); tense/mood headwords do not
+        count (nāssa opt). If DPD lists a sandhi headword spelled like the
+        form BEFORE any such word (kinti, tissa, nayidaṃ, yāyaṃ, hesā, kosi),
+        DPD itself ranks the split first, so none qualifies."""
+        spellings = {word, self._normalize_variant(word)}
+        out = []
+        for hid in headword_ids:
+            row = self._headword_row(hid)
+            if not row or clean_lemma(row['lemma_1']) not in spellings:
+                continue
+            if row['pos'] in MULTIWORD_POS:
+                if not out:
+                    return []
+                continue
+            if (row['pos'] in NO_CITATION_POS or is_non_free(row['pos'], row['grammar'])
+                    or is_phrase_compound(row['pos'], row['grammar'])):
+                continue
+            out.append(hid)
+        return out
+
+    def _split_reconstructs(self, word: str, parts: list) -> bool:
+        """True if DPD's sandhi rules rebuild `word` from a two-part split
+        (tu + eva -> tveva yes; iti + eva -> tveva no). Longer splits: True
+        (not checked)."""
+        if len(parts) != 2:
+            return True
+        target = tuple(parts)
+        for pos in range(1, len(word)):
+            for left, right, _w in self.sandhi_engine.apply_at_boundary(word, pos):
+                if (left, right) == target:
+                    return True
+        return False
+
+    def _split_score(self, word: str, parts: list) -> tuple:
+        """(reconstructs, mass of the weakest part's lemma) for a split."""
+        masses = []
+        for part in parts:
+            info = self._get_headword_info(part)
+            masses.append(self.priors.get(prior_key(info['lemma'], info.get('pos')), 0.0)
+                          if info else 0.0)
+        return (self._split_reconstructs(word, parts), min(masses) if masses else 0.0)
+
+    @staticmethod
+    def _negation_variant(first: list, cand: list) -> bool:
+        """True if cand is first with one or more parts read as their a-/an-
+        negation (magga + pariyāpanna vs magga + apariyāpanna)."""
+        if len(first) != len(cand) or first == cand:
+            return False
+        strip = lambda x: x[:-1] if x.endswith('ṃ') else x  # noqa: E731
+        neg = [c in ('a' + f, 'an' + f) for f, c in zip(first, cand)]
+        return any(neg) and all(n or strip(c) == strip(f) for n, f, c in zip(neg, first, cand))
+
+    def _best_split(self, deconstructions: list, word: str) -> Optional[list]:
+        """B1: choose among DPD's deconstructions instead of taking the first.
+
+        A split the sandhi rules reconstruct beats one they do not (tveva: tu +
+        eva, not iti + eva; vāpi: vā + api, not ve + api). Among equals, a
+        later split replaces the first only if its weakest part's lemma has at
+        least PRIOR_MARGIN times the prior mass of the first split's weakest
+        part, and at least PRIOR_MARGIN x MIN_SPLIT_MASS (katamañca: katamaṃ +
+        ca, not kata + mañca), and is not a negation variant of it."""
+        splits = [[p for p in d.replace(' ', '').split('+') if p] for d in deconstructions]
+        splits = [s for s in splits if s]
+        if not splits:
+            return None
+        first = splits[0]
+        best, best_score = first, self._split_score(word, first)
+        for cand in splits[1:]:
+            if best_score[0] and self._negation_variant(best, cand):
+                # X + aY for X + Y: the boundary vowel hides the negation, and
+                # the plain reading reconstructs, so prior mass must not flip
+                # it (pahātabbahetuka is not pahātabba + ahetuka).
+                continue
+            score = self._split_score(word, cand)
+            if score[0] and not best_score[0]:
+                best, best_score = cand, score
+            elif (score[0] == best_score[0]
+                  and score[1] >= PRIOR_MARGIN * max(best_score[1], MIN_SPLIT_MASS)):
+                best, best_score = cand, score
+        return best
 
     def _apply_headword_to_token(self, token: TokenInfo, row) -> bool:
         """Apply headword info from a DPD row to a token. Returns True if successful.
@@ -1969,6 +2176,15 @@ class Lemmatizer:
             try:
                 deconstructions = json.loads(row['deconstructor'])
                 parts = self._select_deconstruction(deconstructions, token.word)
+                if parts and "splits" in self.rules and row['headwords']:
+                    # B1: a whole-word headword spelled like the form beats
+                    # the split (yassa, sudaṃ, asīti), unless listed in
+                    # KEEP_SPLIT.
+                    ids = json.loads(row['headwords'])
+                    whole = ([] if token.word in KEEP_SPLIT
+                             else self._whole_word_ids(token.word, ids))
+                    if whole and self._apply_reading_v2(token, ids, whole_ids=whole):
+                        return
                 if parts:
                     token.sandhi = parts
                     token.components = []
@@ -2032,6 +2248,8 @@ class Lemmatizer:
                             and word in self._iti_surface_forms(parts[0])
                             and not self._is_finite_verb(word)):
                         return parts
+            if "splits" in self.rules and len(deconstructions) > 1 and first:
+                return self._best_split(deconstructions, word)
             return first or None
         candidates = []
         for dec in deconstructions:
@@ -2060,6 +2278,16 @@ class Lemmatizer:
         if row and row['headwords']:
             try:
                 headword_ids = json.loads(row['headwords'])
+                if ("comp_overrides" in self.rules and word in READING_OVERRIDES
+                        and word not in EDITORIAL_MARKERS):
+                    # B3: overrides hold inside split words too (satova ->
+                    # sata + eva; subhantveva -> ... + iti + eva).
+                    o = self._override_reading(word)
+                    if o:
+                        info = {"lemma": o.lemma, "pos": o.pos}
+                        if o.root:
+                            info["root"] = o.root
+                        return info
                 if headword_ids and self.rules:
                     # v2: Rules 1 and 3 for components; no free-standing
                     # demotion (a comps-only reading is right in a compound).
@@ -2104,6 +2332,7 @@ class Lemmatizer:
         token_infos = []
         for word in tokens:
             self.stats["total_words"] += 1
+            self.word_freq[word] += 1
             self.stats["unique_words"].add(word)
             token_info = self.lookup_word(word, strategies=strategies)
             token_infos.append(token_info.to_dict())
@@ -2133,7 +2362,8 @@ class Lemmatizer:
             if token and (token.lemma or token.sandhi):
                 words_found += 1
                 if token.lemma and not getattr(token, 'editorial', None):
-                    lemma_counts[token.lemma] += 1
+                    # B6 (L-7): token counts (v2 counted surface forms).
+                    lemma_counts[token.lemma] += self.word_freq.get(word, 1)
             else:
                 words_not_found += 1
                 unknown_words[word] += 1
@@ -2144,7 +2374,7 @@ class Lemmatizer:
         num_unique = len(unique)
         result = {
             "dpd_version": self.dpd_version,
-            "lemmatizer_version": LEMMATIZER_VERSION if self.rules else "1",
+            "lemmatizer_version": ("1" if not self.rules else "2.0" if self.rules == V2_RULES else LEMMATIZER_VERSION),
             "lemmatizer_rules": sorted(self.rules),
             "lemma_priors_sha256": priors_checksum(self.priors) if self.priors else None,
             "total_words": self.stats["total_words"],
@@ -2173,6 +2403,8 @@ class Lemmatizer:
             "unknown_dpd_variant_readings": known_variants,
             "english_words": self.stats["english_words"],
             "coverage": f"{words_found / max(1, num_unique) * 100:.1f}%",
+            # Free-standing tokens per lemma (sandhi components and editorial
+            # tokens not counted); v2 and earlier counted distinct forms here.
             "top_lemmas": lemma_counts.most_common(100),
             "unknown_words": unknown_words.most_common(500),
         }
@@ -2295,7 +2527,7 @@ def collect_reading_observations(rules: frozenset, counts: Counter,
     return dict(observations), lem
 
 
-def build_prior_table(rules: frozenset = V2_RULES, collections: list = ALL_COLLECTIONS,
+def build_prior_table(rules: frozenset = V21_RULES, collections: list = ALL_COLLECTIONS,
                       counts: Counter = None) -> dict:
     """Run the EM estimation over the canon and return the prior-file payload."""
     with Lemmatizer(rules=rules, priors={}) as tmp:
@@ -2345,12 +2577,15 @@ def main() -> None:
                         help='Collections to process (default: all)')
     parser.add_argument('--v1', action='store_true',
                         help='Reproduce lemmatizer v1 (DPD first reading; no v2 rules)')
+    parser.add_argument('--v2', action='store_true',
+                        help='Reproduce lemmatizer v2.0 (no v2.1 fixes); with the v2.0 '
+                             'prior table this gives the frozen v2 corpus')
     parser.add_argument('--estimate-priors', action='store_true',
                         help=f'Re-estimate the Rule 3 prior table over the WHOLE canon '
                              f'and write {PRIORS_FILE.relative_to(DATA_DIR.parent)} '
                              f'before lemmatizing')
     args = parser.parse_args()
-    rules = frozenset() if args.v1 else V2_RULES
+    rules = frozenset() if args.v1 else (V2_RULES if args.v2 else V21_RULES)
 
     if args.estimate_priors and not args.v1:
         print("Estimating lemma priors over the whole canon...")
@@ -2372,7 +2607,8 @@ def main() -> None:
 
     with Lemmatizer(rules=rules) as lemmatizer:
         print(f"DPD release: {lemmatizer.dpd_version}")
-        print(f"Lemmatizer: {'v1' if not rules else 'v' + LEMMATIZER_VERSION} "
+        label = 'v1' if not rules else ('v2.0' if rules == V2_RULES else 'v' + LEMMATIZER_VERSION)
+        print(f"Lemmatizer: {label} "
               f"rules={sorted(rules)}")
         lemmatizer._active_strategies = strategies
         for collection in args.collections:

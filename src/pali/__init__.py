@@ -502,7 +502,7 @@ class Canon:
     # Tipitaka R package export methods
     # -------------------------------------------------------------------------
 
-    def export_tipitaka_raw(self, output_path: str, use_lemmas: bool = True) -> None:
+    def export_tipitaka_raw(self, output_path: str, use_lemmas: bool = False) -> None:
         """Export data in tipitaka_raw format for R package.
 
         Creates CSV with columns: book, book_name, text
@@ -510,14 +510,16 @@ class Canon:
 
         Args:
             output_path: Output CSV path
-            use_lemmas: If True, use lemmatized text source
+            use_lemmas: If False (default), raw Pāli text with editorial
+                …pe… marks removed; if True, lemmatized text (one lemma per
+                token)
 
         Example:
             canon.export_tipitaka_raw("data-raw/tipitaka_raw.csv")
         """
         self._get_vocab().export_tipitaka_raw(output_path, use_lemmas)
 
-    def export_tipitaka_suttas_raw(self, output_path: str, use_lemmas: bool = True) -> None:
+    def export_tipitaka_suttas_raw(self, output_path: str, use_lemmas: bool = False) -> None:
         """Export per-sutta raw text for R package.
 
         Creates CSV with columns: sutta, nikaya, text
@@ -525,7 +527,7 @@ class Canon:
 
         Args:
             output_path: Output CSV path
-            use_lemmas: If True, use lemmatized text source
+            use_lemmas: as for export_tipitaka_raw
 
         Example:
             canon.export_tipitaka_suttas_raw("data-raw/tipitaka_suttas_raw.csv")

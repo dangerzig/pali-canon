@@ -320,6 +320,16 @@ A Pāli form often has several DPD headwords. Version 1 of the lemmatizer took t
 3. **Corpus priors choose among the rest.** Lemma priors are estimated over the whole canon by expectation maximization: each free-standing word form shares its token count among the lemmas it may be, in proportion to their current estimated frequency, and unambiguous forms anchor their lemma. A reading whose headword is spelled exactly like the form is weighted threefold (following the Pālifinder stemmer's citation prior), which favours, for example, the indeclinable *sayaṃ* over the participle *sayanta*. A form moves away from DPD's first remaining reading only if the winner's weighted frequency is at least twice as high; ties go to DPD's order. The estimated table is saved with a checksum, so that the lemmatization is reproducible.
 4. **A short override list** covers forms that counts cannot settle, each with its reason: the quotative clitic *ti* is lemmatized *iti* everywhere (whether the tokenizer separated it at a closing quotation mark or it was split off in sandhi); the repetition marker *pe* is *peyyāla*, and its tokens are flagged as editorial so that frequency counts and exports omit them by default; *sato* is *sata* ("mindful"); every reading of *chandas* is merged into *chanda*, so that the word "desire" has one lemma; the particle *ve* is *ve*; and *sati*, *satiṃ*, and *satiyā* keep the reading "mindfulness", because every form of *sati* is also a form of the participle *santa* and only context can tell them apart.
 
+Version 2.1 (November 2026, after a code review) adds six refinements:
+- a whole-word DPD headword spelled like the form is preferred to a sandhi split (*yassa* is the relative pronoun, not *yo* + *assa*), unless DPD itself ranks the split first;
+- among several DPD deconstructions, one that the sandhi rules reconstruct is preferred, then one whose parts are better attested (*tveva* = *tu* + *eva*; *vāpi* = *vā* + *api*), but never a reading that inserts a hidden negation;
+- *no* is the negative or interrogative particle and *va* the abbreviated particle, with the pronoun and the full particles as alternatives;
+- the overrides also apply inside split words;
+- letters, verbal endings, and roots are not used as component lemmas (*cepi* = *ce* + *api*);
+- the fused first-person copula (-*asmi*, -*amhi*) is lemmatized *atthi*.
+
+These change about 1.1% of tokens.
+
 The choice remains type-level and context-free. Coverage is unaffected (it changes which lemma a form receives, not whether it receives one). About 11.6% of tokens receive a different lemma than under version 1, most of them in a few very frequent forms (*ti*, *pe*, *vā*, *bhikkhave*). On the UD Pāli treebank (DN 14, which served as development data for these rules), agreement with the manual lemmas rose from 57.2% to 75.5% of compared words, and the share where the corpus had chosen a different DPD reading from the treebank's fell from 17.1% to 1.4%; most remaining disagreements are differences of lemma convention (verbs lemmatized to the present tense, pronoun citation stems). About 17% of tokens are ambiguous among DPD's readings and carry `lemma_alternatives`.
 
 ## 6. Results

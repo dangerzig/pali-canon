@@ -676,24 +676,6 @@ project_specific:
     pos: nt
     note: story of Lāḷudāyī
 
-  # -asa compounds (X + asa "desire")
-  gandhāsā:
-    lemma: gandhāsa
-    pos: masc
-    note: scent-desire
-  rasāsā:
-    lemma: rasāsa
-    pos: masc
-    note: taste-desire
-  phoṭṭhabbāsā:
-    lemma: phoṭṭhabbāsa
-    pos: masc
-    note: touch-desire
-  puttāsā:
-    lemma: puttāsa
-    pos: masc
-    note: child-desire
-
   # Miscellaneous rare forms
   anācaraṃ:
     lemma: anācāra
@@ -711,6 +693,28 @@ project_specific:
 # Complex sandhi that DPD doesn't decompose.
 
 sandhi_decompositions:
+  # X + āsā "longing" (v2.1, code review L-10: these were invented masc
+  # lemmas gandhāsa etc.; DPD has āsā fem but not the compounds)
+  gandhāsā:
+    parts: [gandha, āsā]
+    components:
+      - {lemma: gandha, pos: masc}
+      - {lemma: āsā, pos: fem}
+  rasāsā:
+    parts: [rasa, āsā]
+    components:
+      - {lemma: rasa, pos: masc}
+      - {lemma: āsā, pos: fem}
+  phoṭṭhabbāsā:
+    parts: [phoṭṭhabba, āsā]
+    components:
+      - {lemma: phoṭṭhabba, pos: nt}
+      - {lemma: āsā, pos: fem}
+  puttāsā:
+    parts: [putta, āsā]
+    components:
+      - {lemma: putta, pos: masc}
+      - {lemma: āsā, pos: fem}
   # X + iti (quotative marker)
   akkusaloti:
     parts: [akusalo, iti]
