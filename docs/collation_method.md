@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.4.5)
+# Five-witness collation: method (algorithm 2.5.1)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -245,3 +245,24 @@ without them (`all`, `reliable`).
   there have an arbitrary base position; the Yamaka base is placed inside
   dense …pe… abbreviations; and the Ce Vibhaṅga and Puggalapaññatti are
   misaligned over some stretches.
+
+## 9. Headings and uddāna by markup; drift repair (2.5)
+
+- Headings and uddāna come from the SuttaCentral HTML templates
+  (`scripts/extract_sc_heading_segments.py` → `data/sc-markup/heading_segments.json`):
+  `<header>`, `<h1>`–`<h6>`, end-of-text paragraphs (endsutta, endvagga,
+  endsection, endkanda, endbook, end, namo), uddāna-intro and uddāna verse
+  blocks. An entry is a heading when its M span lies wholly in such segments,
+  or when M has nothing at a place where an uncollated SC title stood or
+  between two heading words; where the base has text at a title position only
+  the inserted readings are flagged. Other entries fall back to the title-word
+  list. Entries record `heading_by` (`markup` or `title_words`). Variants inside
+  uddāna verses are thereby left out of the counts with the titles.
+- Drift repair: each witness is also aligned with M piecewise between M's
+  paragraphs, composed with base↔M; the two alignments are cut at the
+  identical pairs both make and the better one is kept piece by piece
+  (`merge_best`). `alignment.<w>.reanchored_units` and
+  `stats.low_identity_units` record where it helped.
+- `agrees_with_base` counts witnesses that agree with Ee only inside entries
+  that vary and are not headings, so it falls when headings are recognized or
+  when a witness is re-aligned so that a unit stops varying.
