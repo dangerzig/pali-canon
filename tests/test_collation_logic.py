@@ -617,6 +617,16 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestSuspectWitnesses:
+    def test_absolute_and_relative_screen(self):
+        al = {"sc": {"identical_rate": 0.6}, "vri": {"identical_rate": 0.62},
+              "bjt": {"identical_rate": 0.19}, "thai": {"identical_rate": 0.05}}
+        s = cc.suspect_witnesses(al)
+        assert set(s) == {"bjt", "thai"}
+        al["sc"]["identical_rate"] = 0.40   # M itself low: abbreviated base, not a wrong text
+        assert set(cc.suspect_witnesses(al)) == {"thai"}
+
+
 class TestDocumentedFolds:
     def test_retroflex_dental_and_vy_by_are_orthographic(self):
         # docs/critical_edition_schema.md and docs/collation_method.md §5
