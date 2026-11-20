@@ -29,7 +29,7 @@
   "pts": 66,
   "sc": 60,
   "vri": 62,
-  "bjt": 62,
+  "bjt": 61,
   "thai": 62
  },
  "suspect_witnesses": {},
@@ -56,8 +56,8 @@
   "entries_by_category": {
    "orthographic": 1,
    "word_division": 4,
-   "morphological": 0,
-   "lexical": 1,
+   "morphological": 1,
+   "lexical": 0,
    "omission": 0,
    "addition": 0,
    "peyyala": 0
@@ -66,13 +66,13 @@
    "sc": {
     "word_division": 4,
     "orthographic": 1,
-    "lexical": 1
+    "morphological": 1
    },
    "vri": {
     "word_division": 3,
     "orthographic": 1,
     "agrees_with_base": 1,
-    "lexical": 1
+    "morphological": 1
    },
    "bjt": {
     "word_division": 3,
@@ -105,9 +105,11 @@
   "weak_pairings": {},
   "boundary_slips_suppressed": 0,
   "staggered_units_merged": 0,
+  "peyyala_contiguous_readings": 0,
   "displaced_formula_repairs": 0,
   "split_word_units_merged": 0,
-  "boundary_slip_readings_flagged": 0
+  "line_units_merged": 0,
+  "boundary_slip_readings_flagged": 1
  },
  "alignment_quality": {
   "sc": {
@@ -122,7 +124,7 @@
   },
   "bjt": {
    "identical_rate": 0.8636,
-   "low_similarity_pairs": 1,
+   "low_similarity_pairs": 0,
    "unanchored_base_tokens": 0
   },
   "thai": {
@@ -132,10 +134,10 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T07:35:18.585914+00:00",
+  "generated_at": "2026-11-20T10:09:23.558737+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/an/an4_15_collation.json",
-  "collation_algorithm_version": "2.6.1",
+  "collation_algorithm_version": "2.7.4",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
@@ -144,7 +146,7 @@
 {"pts":[43,45],"base":"Rāh' aggaṃ","category":"word_division","categories":["word_division"],"readings":[{"text":"Rāh' aggaṃ","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"Rāhuggaṃ","wits":["sc","vri","thai"],"category":"word_division","features":["word_division","sandhi"],"dpd":["sandhi"]},{"text":"Rāhaggaṃ","wits":["bjt"],"category":"word_division","singular":true,"dpd":["sandhi"]}],"loc":{"sc":[41,42],"vri":[41,42],"bjt":[41,42],"thai":[41,42]},"page":"A ii 17","sc_seg":"an4.15:2.1","n":3},
 {"pts":[47,48],"base":"kāmabhogīnaṃ","category":"orthographic","categories":["orthographic"],"readings":[{"text":"kāmabhogīnaṃ","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"kāmabhoginaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["vowel_length"],"dpd":["form"]}],"loc":{"sc":[44,45],"vri":[44,45],"bjt":[44,45],"thai":[44,45]},"page":"A ii 17","sc_seg":"an4.15:2.2","n":4},
 {"pts":[56,59],"base":"yāvatā jagato gati","category":"word_division","categories":["word_division"],"readings":[{"text":"yāvatā jagato gati","wits":["pts","vri","bjt","thai"],"base":true,"dpd":["form","form","form"]},{"text":"yāvatājagatogati","wits":["sc"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[53,54],"vri":[53,56],"bjt":[53,56],"thai":[53,56]},"page":"A ii 17","sc_seg":"an4.15:3.2","n":5},
-{"pts":[62,63],"base":"aggaṃ","category":"lexical","categories":["lexical"],"readings":[{"text":"aggaṃ","wits":["pts","bjt","thai"],"base":true,"dpd":["form"]},{"text":"aggo","wits":["sc","vri"],"category":"lexical","sim":0.5,"dpd":["form"]}],"loc":{"sc":[57,58],"vri":[59,60],"bjt":[59,60],"thai":[59,60]},"page":"A ii 17","sc_seg":"an4.15:3.4","n":6},
-{"pts":[64,66],"base":"Cattār' imāni","category":"lexical","categories":["lexical","word_division"],"readings":[{"text":"Cattār' imāni","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"Pañcamaṃ","wits":["sc","vri"],"category":"lexical","features":["lexical","word_division"],"sim":0.3,"weak_pairing":true,"dpd":["form"]},{"text":"Sokhummasuttaṃ","wits":["bjt"],"category":"lexical","features":["lexical","word_division"],"sim":0.083,"weak_pairing":true,"singular":true,"dpd":["form"]},{"text":"cattāramāni","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["sandhi"]}],"loc":{"sc":[59,60],"vri":[61,62],"bjt":[61,62],"thai":[61,62]},"page":"A ii 17","sc_seg":"an4.15:3.5","heading":true,"heading_by":"markup","n":7}
+{"pts":[62,63],"base":"aggaṃ","category":"morphological","categories":["morphological"],"readings":[{"text":"aggaṃ","wits":["pts","bjt","thai"],"base":true,"dpd":["form"]},{"text":"aggo","wits":["sc","vri"],"category":"morphological","dpd":["form"]}],"loc":{"sc":[57,58],"vri":[59,60],"bjt":[59,60],"thai":[59,60]},"page":"A ii 17","sc_seg":"an4.15:3.4","n":6},
+{"pts":[64,66],"base":"Cattār' imāni","category":"lexical","categories":["lexical","word_division"],"readings":[{"text":"Cattār' imāni","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"Pañcamaṃ","wits":["sc","vri"],"category":"lexical","features":["lexical","word_division"],"sim":0.3,"weak_pairing":true,"dpd":["form"]},{"text":"","wits":["bjt"],"category":"omission","singular":true,"boundary_slip":true},{"text":"cattāramāni","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["sandhi"]}],"loc":{"sc":[59,60],"vri":[61,62],"bjt":[61,61],"thai":[61,62]},"page":"A ii 17","sc_seg":"an4.15:3.5","heading":true,"heading_by":"markup","n":7}
  ]
 }

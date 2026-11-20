@@ -1,6 +1,6 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.6.1",
+ "algorithm_version": "2.7.4",
  "id": "an7_93",
  "collection": "an",
  "base": "pts",
@@ -22,7 +22,7 @@
   "pts": 26,
   "sc": 25,
   "vri": 25,
-  "bjt": 25,
+  "bjt": 24,
   "thai": 24
  },
  "pts_page_breaks": 1,
@@ -50,13 +50,13 @@
    "unanchored_base_tokens": 0
   },
   "bjt": {
-   "tokens": 25,
+   "tokens": 24,
    "identical_rate": 0.8462,
-   "pairs": 25,
+   "pairs": 24,
    "identical": 22,
    "merges": 0,
-   "low_similarity_pairs": 1,
-   "base_unpaired": 1,
+   "low_similarity_pairs": 0,
+   "base_unpaired": 2,
    "witness_unpaired": 0,
    "unanchored_base_tokens": 0
   },
@@ -87,9 +87,9 @@
   "entries_by_category": {
    "orthographic": 1,
    "word_division": 0,
-   "morphological": 1,
+   "morphological": 0,
    "lexical": 0,
-   "omission": 0,
+   "omission": 1,
    "addition": 0,
    "peyyala": 0
   },
@@ -104,11 +104,11 @@
    },
    "bjt": {
     "orthographic": 1,
-    "morphological": 1
+    "omission": 1
    },
    "thai": {
     "agrees_with_base": 1,
-    "morphological": 1
+    "omission": 1
    }
   },
   "singular_readings": {
@@ -122,14 +122,20 @@
   "tokens_by_witness": {
    "sc": {},
    "vri": {},
-   "bjt": {},
-   "thai": {}
+   "bjt": {
+    "omitted_base_tokens": 2
+   },
+   "thai": {
+    "omitted_base_tokens": 2
+   }
   },
   "weak_pairings": {},
   "boundary_slips_suppressed": 1,
   "staggered_units_merged": 0,
+  "peyyala_contiguous_readings": 0,
   "displaced_formula_repairs": 0,
   "split_word_units_merged": 0,
+  "line_units_merged": 0,
   "boundary_slip_readings_flagged": 0
  },
  "boundary_slips": [
@@ -212,7 +218,7 @@
  },
  "apparatus": [
 {"pts":[9,10],"base":"anottappī","category":"orthographic","categories":["orthographic"],"readings":[{"text":"anottappī","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"anottāpī","wits":["bjt"],"category":"orthographic","features":["vowel_length","gemination"],"singular":true,"dpd":["form"]}],"loc":{"sc":[9,10],"vri":[9,10],"bjt":[9,10],"thai":[9,10]},"page":"A iv 145","sc_seg":"an7.93:1.3","n":1},
-{"pts":[23,25],"base":"asaddhammā ti","category":"morphological","categories":["morphological","word_division"],"readings":[{"text":"asaddhammā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"asaddhammā”ti","wits":["sc","vri"],"category":"word_division","dpd":["form"]},{"text":"asaddhammā","wits":["bjt","thai"],"category":"morphological","features":["morphological","word_division"],"dpd":["form"]}],"loc":{"sc":[23,24],"vri":[23,24],"bjt":[23,24],"thai":[23,24]},"page":"A iv 145","sc_seg":"an7.93:1.4","n":2},
-{"pts":[25,26],"base":"Satt'","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Satt'","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Navamaṃ","wits":["sc","vri"],"category":"lexical","sim":0.143,"weak_pairing":true,"dpd":["form"]},{"text":"Saddhammasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.25,"weak_pairing":true,"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[24,25],"vri":[24,25],"bjt":[24,25],"thai":[24,24]},"page":"A iv 145","sc_seg":"an7.93:1.5","heading":true,"heading_by":"markup","n":3}
+{"pts":[23,25],"base":"asaddhammā ti","category":"omission","categories":["omission","word_division"],"readings":[{"text":"asaddhammā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"asaddhammā”ti","wits":["sc","vri"],"category":"word_division","dpd":["form"]},{"text":"asaddhammā","wits":["bjt","thai"],"category":"omission","features":["omission","particle"],"dpd":["form"]}],"loc":{"sc":[23,24],"vri":[23,24],"bjt":[23,24],"thai":[23,24]},"page":"A iv 145","sc_seg":"an7.93:1.4","n":2},
+{"pts":[25,26],"base":"Satt'","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Satt'","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Navamaṃ","wits":["sc","vri"],"category":"lexical","sim":0.143,"weak_pairing":true,"dpd":["form"]},{"text":"","wits":["bjt","thai"],"category":"omission"}],"loc":{"sc":[24,25],"vri":[24,25],"bjt":[24,24],"thai":[24,24]},"page":"A iv 145","sc_seg":"an7.93:1.5","heading":true,"heading_by":"markup","n":3}
  ]
 }

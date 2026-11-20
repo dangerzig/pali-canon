@@ -1,6 +1,6 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.6.1",
+ "algorithm_version": "2.7.4",
  "id": "sn56_104",
  "collection": "sn",
  "base": "pts",
@@ -22,7 +22,7 @@
   "pts": 24,
   "sc": 23,
   "vri": 24,
-  "bjt": 25,
+  "bjt": 24,
   "thai": 6
  },
  "pts_page_breaks": 1,
@@ -50,13 +50,13 @@
    "unanchored_base_tokens": 0
   },
   "bjt": {
-   "tokens": 25,
+   "tokens": 24,
    "identical_rate": 0.75,
-   "pairs": 22,
+   "pairs": 21,
    "identical": 18,
    "merges": 1,
-   "low_similarity_pairs": 3,
-   "base_unpaired": 0,
+   "low_similarity_pairs": 2,
+   "base_unpaired": 1,
    "witness_unpaired": 2,
    "unanchored_base_tokens": 0
   },
@@ -92,8 +92,8 @@
    "morphological": 0,
    "lexical": 2,
    "omission": 4,
-   "addition": 1,
-   "peyyala": 0
+   "addition": 0,
+   "peyyala": 1
   },
   "readings_by_witness": {
    "sc": {
@@ -112,7 +112,7 @@
     "agrees_with_base": 3,
     "word_division": 1,
     "lexical": 2,
-    "addition": 1
+    "peyyala": 1
    },
    "thai": {
     "omission": 6,
@@ -124,7 +124,7 @@
     "base_reading": 3
    },
    "bjt": {
-    "addition": 1,
+    "peyyala": 1,
     "lexical": 1
    },
    "thai": {
@@ -134,9 +134,7 @@
   "tokens_by_witness": {
    "sc": {},
    "vri": {},
-   "bjt": {
-    "added_tokens": 2
-   },
+   "bjt": {},
    "thai": {
     "omitted_base_tokens": 17
    }
@@ -146,8 +144,10 @@
   },
   "boundary_slips_suppressed": 1,
   "staggered_units_merged": 0,
+  "peyyala_contiguous_readings": 1,
   "displaced_formula_repairs": 0,
   "split_word_units_merged": 0,
+  "line_units_merged": 0,
   "boundary_slip_readings_flagged": 0
  },
  "boundary_slips": [
@@ -179,7 +179,9 @@
       "bjt",
       "thai"
      ],
-     "category": "morphological",
+     "category": "lexical",
+     "sim": 0.429,
+     "weak_pairing": true,
      "dpd": [
       "form"
      ],
@@ -233,9 +235,9 @@
 {"pts":[15,20],"base":"bahutarā sattā ye manussā cutā","category":"omission","categories":["omission"],"readings":[{"text":"bahutarā sattā ye manussā cutā","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form","form","form","form","form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[14,19],"vri":[14,19],"bjt":[14,19],"thai":[6,6]},"page":"S v 475","sc_seg":"sn56.104:1.1","n":3},
 {"pts":[20,21],"base":"pittivisaye","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"pittivisaye","wits":["pts"],"base":true,"singular":true,"dpd":["variant"]},{"text":"pettivisaye","wits":["sc","vri","bjt"],"category":"lexical","sim":0.9,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[19,20],"vri":[19,20],"bjt":[19,20],"thai":[6,6]},"page":"S v 475","sc_seg":"sn56.104:1.1","n":4},
 {"pts":[21,22],"base":"paccājāyanti","category":"omission","categories":["omission"],"readings":[{"text":"paccājāyanti","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[20,21],"vri":[20,21],"bjt":[20,21],"thai":[6,6]},"page":"S v 475","sc_seg":"sn56.104:1.1","n":5},
-{"pts":[22,22],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"…pe… yogo","wits":["bjt"],"category":"addition","features":["addition","peyyala"],"singular":true,"dpd":["form","form"]}],"loc":{"sc":[21,21],"vri":[21,21],"bjt":[21,23],"thai":[6,6]},"page":"S v 475","sc_seg":"sn56.104:1.1","n":6},
+{"pts":[22,22],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"…pe… yogo","wits":["bjt"],"category":"peyyala","features":["addition","expansion"],"singular":true,"dpd":["form","form"]}],"loc":{"sc":[21,21],"vri":[21,21],"bjt":[21,23],"thai":[6,6]},"page":"S v 475","sc_seg":"sn56.104:1.1","n":6},
 {"pts":[22,23],"base":"Pañcagati","category":"lexical","categories":["lexical","omission","peyyala"],"readings":[{"text":"Pañcagati","wits":["pts"],"base":true,"singular":true,"dpd":["sandhi"]},{"text":"…pe…","wits":["sc","vri"],"category":"peyyala","features":["expansion"],"dpd":["form"]},{"text":"karaṇīyoti","wits":["bjt"],"category":"lexical","sim":0.3,"weak_pairing":true,"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[21,22],"vri":[21,22],"bjt":[23,24],"thai":[6,6]},"page":"S v 475","sc_seg":"sn56.104:1.1","n":7},
-{"pts":[23,24],"base":"Evam","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Evam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Tatiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.286,"weak_pairing":true,"dpd":["form"]},{"text":"Catutthamanussacutisuttaṃ","wits":["bjt"],"category":"lexical","sim":0.091,"weak_pairing":true,"singular":true,"dpd":["sandhi"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[22,23],"vri":[22,23],"bjt":[24,25],"thai":[6,6]},"page":"S v 475","sc_seg":"sn56.104:1.2","heading":true,"heading_by":"markup","n":8},
-{"pts":[24,24],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","bjt","thai"],"base":true},{"text":"…pe…","wits":["vri"],"category":"peyyala","singular":true,"dpd":["form"]}],"loc":{"sc":[23,23],"vri":[23,24],"bjt":[25,25],"thai":[6,6]},"page":"S v 475","sc_seg":"sn56.104:1.2","heading":true,"heading_by":"markup","n":9}
+{"pts":[23,24],"base":"Evam","category":"lexical","categories":["lexical","omission","peyyala"],"readings":[{"text":"Evam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Tatiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.286,"weak_pairing":true,"dpd":["form"]},{"text":"","wits":["bjt"],"category":"peyyala","features":["omission","expansion"]},{"text":"","wits":["thai"],"category":"omission"}],"loc":{"sc":[22,23],"vri":[22,23],"bjt":[24,24],"thai":[6,6]},"page":"S v 475","sc_seg":"sn56.104:1.2","heading":true,"heading_by":"markup","n":8},
+{"pts":[24,24],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","bjt","thai"],"base":true},{"text":"…pe…","wits":["vri"],"category":"peyyala","singular":true,"dpd":["form"]}],"loc":{"sc":[23,23],"vri":[23,24],"bjt":[24,24],"thai":[6,6]},"page":"S v 475","sc_seg":"sn56.104:1.2","heading":true,"heading_by":"markup","n":9}
  ]
 }

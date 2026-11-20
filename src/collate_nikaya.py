@@ -25,6 +25,7 @@ the current algorithm version are skipped unless --force.
 """
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -136,7 +137,28 @@ def get_dpd() -> "core.DpdAnnotator":
     global _dpd
     if _dpd is None:
         _dpd = core.DpdAnnotator(DPD_DB)
+        core.HEADWORDS = dpd_headwords
     return _dpd
+
+
+_hw_conn = None
+
+
+@functools.lru_cache(maxsize=1 << 18)
+def dpd_headwords(key: str):
+    """DPD headword ids of an inflected form (lookup.headwords), or None."""
+    global _hw_conn
+    if _hw_conn is None:
+        import sqlite3
+        _hw_conn = sqlite3.connect(f"file:{DPD_DB}?mode=ro", uri=True, check_same_thread=False)
+    row = _hw_conn.execute("SELECT headwords FROM lookup WHERE lookup_key = ?", (key,)).fetchone()
+    if not row or not row[0] or row[0] == "[]":
+        return None
+    try:
+        ids = json.loads(row[0])
+    except ValueError:
+        return None
+    return frozenset(ids) or None
 
 
 def get_dpd_validation_source() -> str:
@@ -399,6 +421,8 @@ def clean_gretil_text(text: str) -> str:
     text = _VERSO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _strip_repeated_heads(text)
     text = strip_pts_instructions(text)
+    # the PTS marker fused to the quotative: 'loko tipe' = 'loko ti pe'
+    text = re.sub(r"(?<![^\W\d_])([^\W\d_]*?)tipe(?![^\W\d_])", r"\1ti …pe… ", text)
     # PTS editorial abbreviations stand for repeated text: mark them as peyyāla
     text = _PTS_ABBREV_RE.sub(" …pe… ", text)
     text = _PTS_REF_RE.sub(" ", text)
@@ -440,8 +464,26 @@ def roman(n) -> str:
     return out
 
 
+# A line that is only a title: one to three words, the last ending in a title
+# word (Pañcamasikkhāpadaṃ, Kaṇṭakīsuttaṃ, Pacchājātapaccayādi, Upāsakavaggo,
+# Dhammakathā, ... niṭṭhitaṃ). Titles are not collated (M's own titles are
+# excluded the same way), so a witness's title is never paired with text.
+_TITLE_SUFFIX = (r"(?:sikkhāpadaṃ|vaggo|vaggā|suttaṃ|suttāni|suttanto|kathā|kaṇḍaṃ|vāro|vārā|"
+                 r"niṭṭhitaṃ|niṭṭhito|niṭṭhitā|samattaṃ|samatto|samattā|paccayādi|ādi|uddeso|"
+                 r"niddeso|bhāṇavāro|peyyālo|nipāto|saṃyuttaṃ|paṇṇāsako|jātakaṃ|apadānaṃ|"
+                 r"dukaṃ|tikaṃ|catukkaṃ|ṭhapanā)")
+_TITLE_LINE_RE = re.compile(r"(?m)^[ \t]*[\d.()\s-]*((?:[^\s\d]+[ \t]+){0,2}[^\s\d]*" + _TITLE_SUFFIX +
+                            r")[ \t]*[.,;:)\]-]*[ \t]*$")
+
+
+def strip_title_lines(text: str) -> str:
+    """Remove title-only lines (see _TITLE_LINE_RE)."""
+    return _TITLE_LINE_RE.sub(" ", text)
+
+
 def clean_vri_text(text: str) -> str:
     """Remove VRI-specific markers."""
+    text = strip_title_lines(text)
     text = re.sub(r'^\d+\s+\.', '', text, flags=re.MULTILINE)
     text = re.sub(r'^.*suttaṃ\s*$', '', text, flags=re.MULTILINE | re.IGNORECASE)
     # editorial question labels of the Yamaka and similar: (Ka) (Kha) (Ga) (Gha) (Ṅa)
@@ -451,6 +493,11 @@ def clean_vri_text(text: str) -> str:
 
 def clean_bjt_text(text: str) -> str:
     """Remove BJT-specific markers (section/sutta numbers)."""
+    text = strip_title_lines(text)
+    # speaker labels in parentheses: "(Devatā:)", "(Bhagavā:)"
+    text = re.sub(r"\(\s*[^\s()]{2,20}\s*:\s*\)", " ", text)
+    # Kathāvatthu section labels after the speaker: "Pa. Anuyogo:", "Sa. Paṭikammaṃ:"
+    text = re.sub(r"(?m)^\s*(?:\d+\.\s*)?(?:Sa|Pa)\.?\s*[A-ZĀĪŪṬḌṆÑṄ][^\s:]{1,20}:", " ", text)
     # transcribers' notes in English ("[Page 24 of BJT is Missing]", "[Two and
     # half pages missing 2.]", "[Para missing 3.]", "[a. PTS Page 258]") and the
     # filler typed over missing pages ("kakakaka…", "aaaaaa")
@@ -469,7 +516,9 @@ def clean_bjt_text(text: str) -> str:
     text = re.sub(r'\[[A-F]\.?\]', ' ', text)
     # single-letter labels ("Anu. Ā:", "Sa. A:", "Paṭi. Ā.") only with their stop or colon
     text = re.sub(r'(?<![\w\'’-])[AĀBC][.:](?=\s)', ' ', text)
-    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Ṭiññā|Paṭu|Pu|Sapu|Anu|Pā|Ni|Niga|Ṭha|Vi)'
+    # stray single Latin letters (Kv "ārakā'ti a attheva"): no Pāli word is one letter
+    text = re.sub(r"(?<![\w'’-])[A-Za-z](?![\w'’-])", " ", text)
+    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Ṭiññā|Paṭu|Pu|Sapu|Anu|Anuyogo|Pā|Ni|Niga|Ṭha|Vi)'
     # chained speaker labels too: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
     text = re.sub(r'(?<![\w\'’-])' + _L + r'(?:[.:]+' + _L + r')*[.:]*(?![\w\'’-])(?=\s)', ' ', text)
     # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")

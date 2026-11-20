@@ -20,6 +20,12 @@ def T(text, w="sc"):
     return cc.tokenize_witness(text, w)
 
 
+@pytest.fixture(autouse=True)
+def _no_dpd_lexicon(monkeypatch):
+    """Logic tests use the ending list, not the DPD lexicon, unless they ask."""
+    monkeypatch.setattr(cc, "HEADWORDS", None)
+
+
 def collate(**texts):
     toks = {w: T(t, w) for w, t in texts.items() if t is not None}
     return cc.collate_tokens(toks)
@@ -81,12 +87,12 @@ class TestOrthoKey:
         ("nāḷandaṃ", "nālandaṃ"),         # ḷ/l
         ("paṭhavī", "pathavī"),           # retroflex/dental
         ("vyākaroti", "byākaroti"),       # vy/by
+        ("udāyi", "udāyī"),               # final vowel length (since 2.7.3)
     ])
     def test_equal(self, a, b):
         assert cc.ortho_key(a) == cc.ortho_key(b)
 
     @pytest.mark.parametrize("a,b", [
-        ("bhikkhu", "bhikkhū"),           # final vowel length is morphology
         ("dhamma", "dhammaṃ"),            # presence of a nasal ending
         ("pāṭika", "pāthika"),            # aspiration kept
         ("nādika", "nātika"),             # voicing kept
@@ -201,7 +207,7 @@ class TestClassifyReading:
         (("bhikkhusaṃghañ", "ca"), ("bhikkhusaṃghañca",), "word_division"),
         (("ten", "upasaṃkami"), ("tenupasaṅkami",), "word_division"),
         (("tumhe",), ("tumhehi",), "morphological"),
-        (("bhikkhu",), ("bhikkhū",), "morphological"),
+        (("bhikkhu",), ("bhikkhū",), "orthographic"),     # final length folded (2.7.3)
         (("ubbillāvitā",), ("ubbilāvino",), "morphological"),
         (("āha",), ("avoca",), "lexical"),
         ((), ("bhikkhave",), "addition"),
@@ -615,6 +621,122 @@ class TestCeChainedLabels:
         import collate_nikaya as cn
         out = cn.clean_bjt_text("okkameyyā'ti. Sa.Paṭiññā: āmantā. Pa.Anu: nanu taṃ Anu.Ṭha: hañci")
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
+
+
+class TestDifferentLine:
+    def test_other_line_is_one_reading(self):
+        res = collate(pts="dāyakato visujjhati Sā dakkhiṇā n' ev' ubhato visujjhati Yo vītarāgo",
+                      sc="dāyakato visujjhati Na taṃ dānaṃ vipulapphalanti brūmi Yo vītarāgo")
+        app = [e for e in res["apparatus"] if not e.get("heading")]
+        assert len(app) == 1 and app[0]["category"] == "lexical"
+        assert app[0]["base"] == "Sā dakkhiṇā n' ev' ubhato visujjhati"
+
+    def test_similar_line_keeps_word_entries(self):
+        res = collate(pts="evaṃ me sutaṃ ekaṃ samayaṃ bhagavā", sc="evam me sutaṃ ekaṃ samayam bhagavā")
+        assert len(res["apparatus"]) == 2
+
+
+class TestUddanaAtTitlePosition:
+    def test_base_uddana_m_lacks_is_heading(self):
+        toks = {"pts": T("bhikkhave ti yodhā parisā mitto vaggo", "pts"),
+                "sc": T("bhikkhave ti tatiyo paṇṇāsako niṭṭhito"),
+                "bjt": T("bhikkhave ti yodhā parisāmitto vaggo")}
+        mask = [False, False, True, True, True]
+        res = cc.collate_tokens(toks, sc_heading=(mask, {5}))
+        assert all(e.get("heading") for e in res["apparatus"]), [(e["base"], e.get("heading")) for e in res["apparatus"]]
+
+
+class TestWitnessLabelsAndTitles:
+    def test_bjt_titles_labels_letters(self):
+        import collate_nikaya as cn
+        t = ("ādikammikassāti. \n\nPañcamasikkhāpadaṃ\n\n1. Tena samayena\n\n(Devatā:)\n\nKathañca bhikkhu"
+             "\n\nPa. Anuyogo: nanu vuttaṃ ārakā'ti a attheva\n\nKaṇṭakīsuttaṃ\n\nevaṃ vutte")
+        out = cn.clean_bjt_text(t).split()
+        for w in ("Pañcamasikkhāpadaṃ", "(Devatā:)", "Devatā", "Anuyogo:", "a", "Kaṇṭakīsuttaṃ"):
+            assert w not in out
+        assert out[-2:] == ["evaṃ", "vutte"] and "attheva" in out
+
+    def test_vri_section_heading_line(self):
+        import collate_nikaya as cn
+        assert "Pacchājātapaccayādi" not in cn.clean_vri_text("paccayo. \n\nPacchājātapaccayādi \n\n162 . Sappītiko").split()
+
+
+class TestPeyyalaOwnMarker:
+    def test_omission_next_to_the_witness_own_marker(self):
+        # Ee writes out a long list; M abbreviates with pe right where it lacks
+        # the words, far (> 8 base words) from any marker in the base
+        b = "ime diṭṭhiṭṭhānā evaṃgahitā evaṃparāmaṭṭhā evaṃgatikā bhavissanti evaṃabhisamparāyā ti tañca tathāgato pajānāti tato ca uttaritaraṃ pajānāti"
+        m = "ime diṭṭhiṭṭhānā pe tato ca uttaritaraṃ pajānāti"
+        res = collate(pts=b, sc=m)
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if not r.get("base")}
+        assert "omission" not in cats and "peyyala" in cats
+
+    def test_fused_pts_marker(self):
+        import collate_nikaya as cn
+        assert cn.clean_gretil_text("sassato loko tipe asassato").split() == ["sassato", "loko", "ti", "…pe…", "asassato"]
+
+
+class TestExpansionBesideMarker:
+    def test_written_out_where_another_has_only_the_marker(self):
+        res = collate(pts="pāpabhikkhu ahosi sattamaṃ",
+                      sc="pāpabhikkhu ahosi pe sattamaṃ",
+                      bjt="pāpabhikkhu ahosi so tassa kammassa vipākena sattamaṃ")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if r["wits"] == ["bjt"]}
+        assert cats == {"peyyala"}
+
+
+class TestMorphologyStrict:
+    @pytest.mark.parametrize("b,r,cat", [
+        (("mayaṃ",), ("mayampi",), "addition"),            # enclitic pi added
+        (("musā", "ti"), ("musā",), "omission"),            # quotative ti dropped
+        (("ajānīye", "ca"), ("ājānīyeva",), "lexical"),     # ca exchanged for va
+        (("tassa",), ("tasseva",), "addition"),             # eva attached
+        (("santuṭṭo",), ("santuṭṭho",), "lexical"),         # stem-internal aspiration
+        (("parisandeti",), ("parisanneti",), "lexical"),    # stem-internal nd/nn
+        (("tatrūpapatti",), ("tatruppatti",), "lexical"),   # different stem
+        (("vattababo",), ("vattabbo",), "lexical"),         # misspelling
+        (("pariññeyayaṃ",), ("pariññeyyaṃ",), "lexical"),   # misspelling
+        (("kaṇikārā",), ("kaṇṇikārā",), "orthographic"),    # gemination, also of nasals
+        (("tumhe",), ("tumhehi",), "morphological"),
+        (("paṭijāgaronti",), ("paṭijāgarenti",), "morphological"),
+        (("ubbillāvitā",), ("ubbilāvino",), "morphological"),
+        (("bhagavā",), ("bhagavato",), "morphological"),
+    ])
+    def test_categories(self, b, r, cat):
+        c, f = cc.classify_reading(b, r)
+        assert c == cat, (b, r, c, f)
+        if cat in ("addition", "omission") or b == ("ajānīye", "ca"):
+            assert "particle" in f
+
+
+class TestMorphology7b:
+    @pytest.mark.parametrize("b,r,cat", [
+        (("udāyi",), ("udāyī",), "orthographic"),                 # final vowel length
+        (("paṇḍakasaññī",), ("paṇḍakasaññi",), "orthographic"),
+        (("saddhammaṃ",), ("saddhammanti",), "addition"),         # fused ti, ṃ -> n
+        (("buddhānasāsananti",), ("buddhānasāsanaṃ",), "omission"),
+        (("sakkosi",), ("sakkoti",), "addition"),                 # sakko'ti: ti with elision
+        (("taṃ",), ("taññeva",), "addition"),
+        (("bhīto",), ("bhītova",), "addition"),
+        (("ām", "ayya"), ("āma", "ayya"), "word_division"),       # elided vowel
+        (("evam", "eva"), ("evamevaṃ",), "word_division"),        # niggahīta + division
+        (("metaṃ",), ("me",), "lexical"),                          # me + etaṃ
+        (("vedanā",), ("vedanaṃ",), "morphological"),
+        (("cavanadhammaṃ", "yeva"), ("cavanadhammaññeva",), "word_division"),  # same particle
+        (("khippaṃ", "yeva"), ("khippameva",), "word_division"),
+        (("desissāmi",), ("desessāmi",), "lexical"),                # e/i spelling, not an ending
+    ])
+    def test_categories(self, b, r, cat):
+        assert cc.classify_reading(b, r)[0] == cat
+
+    def test_dpd_decides_morphology(self, monkeypatch):
+        import collate_nikaya as cn
+        if not cn.DPD_DB.exists():
+            pytest.skip("no DPD database")
+        monkeypatch.setattr(cc, "HEADWORDS", cn.dpd_headwords)
+        assert cc.classify_reading(("paṭicca",), ("paṭicci",))[0] == "lexical"     # paṭicci: not a DPD form
+        assert cc.classify_reading(("tathāgato",), ("tathāgatā",))[0] == "morphological"
+        assert cc.classify_reading(("samāpajjissasi",), ("samāpajjasi",))[0] == "morphological"
 
 
 class TestDisplacedFormula:

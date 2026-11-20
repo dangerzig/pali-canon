@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.6.1"
+ALGORITHM_VERSION = "2.7.4"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -210,17 +210,19 @@ def ortho_key(k: str) -> str:
     Folds: (a) nasals: ṃ ṅ ñ ṇ n m before a consonant or word-finally -> 'm', and
     ṃ before a vowel -> 'm' (anusvāra/homorganic nasal conventions, evaṃ/evam,
     saṃgha/saṅgha); (b) vowel length except word-final (word-final length is
-    morphological: bhikkhu/bhikkhū); (c) geminate consonants (incl. aspirates,
+    (b) vowel length, also word-finally (udāyi/udāyī; editions differ in final
+    length, so it is not taken as an ending); (c) geminate consonants (incl. aspirates,
     kkh/kh); (d) ḷ/l; (e) retroflex/dental ṭ/t, ḍ/d, ṇ/n (paṭhavī/pathavī,
     Pāṭika/Pāthika); (f) vy/by (vyākaroti/byākaroti). Everything else (b/p, d/t,
     jj/ññ, ...) is kept.
     """
     if not k:
         return k
-    k = re.sub(r"[ṃṅñṇnm](?=[^aāiīuūeo]|$)", "M", k)
+    # a nasal before the same nasal is a geminate (kaṇṇikārā), not assimilation
+    k = re.sub(r"([ṃṅñṇnm])(?!\1)(?=[^aāiīuūeo]|$)", "M", k)
     k = k.replace("ṃ", "m").replace("M", "m")
     if len(k) > 1:
-        k = re.sub(r"[āīū](?!$)", lambda m: _SHORT[m.group(0)], k)
+        k = re.sub(r"[āīū]", lambda m: _SHORT[m.group(0)], k)
     k = k.replace("ḷ", "l")
     k = k.replace("ṭ", "t").replace("ḍ", "d").replace("ṇ", "n")
     k = k.replace("by", "vy")
@@ -230,7 +232,7 @@ def ortho_key(k: str) -> str:
 
 # individual folds, used only to name which spelling conventions differ
 def _fold_nasal(k):
-    k = re.sub(r"[ṃṅñṇnm](?=[^aāiīuūeo]|$)", "M", k)
+    k = re.sub(r"([ṃṅñṇnm])(?!\1)(?=[^aāiīuūeo]|$)", "M", k)
     return k.replace("ṃ", "m").replace("M", "m")
 
 
@@ -254,7 +256,12 @@ def _fold_vb(k):
     return k.replace("by", "vy")
 
 
+def _fold_final_length(k):
+    return re.sub(r"[āīū]$", lambda m: _SHORT[m.group(0)], k) if len(k) > 1 else k
+
+
 _FOLDS = (("nasal", _fold_nasal), ("vowel_length", _fold_length),
+          ("final_vowel_length", _fold_final_length),
           ("gemination", _fold_gem), ("l_retroflex", _fold_l),
           ("retroflex_dental", _fold_retroflex), ("vy_by", _fold_vb))
 
@@ -718,7 +725,7 @@ def _low_identity_units(toks, base, links, links_pre, sc_segments, min_tokens=30
 
 
 DISPLACED_MIN_RUN = 4
-DISPLACED_WINDOW = 400
+DISPLACED_WINDOW = 600
 
 
 def _insertion_runs(links, min_run):
@@ -737,16 +744,37 @@ def _insertion_runs(links, min_run):
 
 def repair_displaced(links: list, bk: list, wk: list,
                      min_run: int = DISPLACED_MIN_RUN, window: int = DISPLACED_WINDOW):
-    """Repeated formula paired with the wrong copy (sn40.10, Mahāvagga
-    kaṭhina): a run of base words the witness is recorded as omitting, and an
-    unpaired stretch of the witness a little way off. The stretch from the one
-    to the other is re-aligned on its own (between identical pairs on either
-    side) and kept if it pairs more identical words. Returns (links, number
-    of repairs)."""
-    def ident(i):
-        a0, a1, b0, b1 = links[i]
+    """A run of base words the witness is recorded as omitting, while the
+    witness has the words a little way off: an unpaired stretch of the witness
+    (repeated formula paired with the wrong copy: sn40.10, Mahāvagga kaṭhina),
+    or the same words verbatim, not identically paired (a long repetitive or
+    written-out stretch where the global alignment drifted: MN 149 Ce, Kv
+    Ce). The stretch from the run to that place is re-aligned on its own
+    (between identical pairs on either side) and kept if it pairs more
+    identical words. Returns (links, number of repairs)."""
+    from bisect import bisect_left as _bl, bisect_right as _br
+
+    def ident(q):
+        a0, a1, b0, b1 = links[q]
         return a1 - a0 == 1 and b1 - b0 == 1 and bk[a0] == wk[b0]
-    repairs, i, ins_runs, ins_y = 0, 0, None, []
+
+    def try_window(i, r, k):
+        s_i, e_i = min(i, k), max(r - 1, k)
+        s_i = next((q for q in range(s_i - 1, -1, -1) if ident(q) and links[s_i][0] - links[q][0] >= 3), -1)
+        e_i = next((q for q in range(e_i + 1, len(links)) if ident(q) and links[q][0] - links[e_i][1] >= 3), len(links))
+        bs = links[s_i][1] if s_i >= 0 else 0
+        ws = links[s_i][3] if s_i >= 0 else 0
+        be = links[e_i][0] if e_i < len(links) else len(bk)
+        we = links[e_i][2] if e_i < len(links) else len(wk)
+        if be - bs > 3 * window or we - ws > 3 * window or we < ws:
+            return None
+        old = links[s_i + 1:e_i]
+        new = [(x0 + bs, x1 + bs, y0 + ws, y1 + ws) for x0, x1, y0, y1 in align_pair(bk[bs:be], wk[ws:we])]
+        if _n_ident(new, bk, wk) > _n_ident(old, bk, wk):
+            return s_i, e_i, new
+        return None
+
+    repairs, i, ins_runs, ins_y, idw, starts = 0, 0, None, [], None, None
     while i < len(links):
         a0, a1, b0, b1 = links[i]
         # a run of consecutive base-only links
@@ -756,38 +784,48 @@ def repair_displaced(links: list, bk: list, wk: list,
         if r == i or links[r - 1][1] - a0 < min_run:
             i = max(r, i + 1)
             continue
-        # an unpaired stretch of the witness (an insertion of at least min_run
-        # words) nearby: the other half of a displaced pairing
         lo, hi = max(0, b0 - window), min(len(wk), b0 + window)
         if ins_runs is None:
             ins_runs = _insertion_runs(links, min_run)
             ins_y = [y for _, _, y in ins_runs]
-        from bisect import bisect_left as _bl
-        c0, c1 = _bl(ins_y, lo), _bl(ins_y, hi + 1)
-        ins = [(q, t) for q, t, _ in ins_runs[c0:c1]]
-        if not ins:
-            i = r
-            continue
-        kq = min(ins, key=lambda qt: abs(links[qt[0]][2] - b0))
-        k = kq[1] if kq[0] > i else kq[0]
-        s_i, e_i = min(i, k), max(r - 1, k)
-        s_i = next((q for q in range(s_i - 1, -1, -1) if ident(q) and links[s_i][0] - links[q][0] >= 3), -1)
-        e_i = next((q for q in range(e_i + 1, len(links)) if ident(q) and links[q][0] - links[e_i][1] >= 3), len(links))
-        bs = links[s_i][1] if s_i >= 0 else 0
-        ws = links[s_i][3] if s_i >= 0 else 0
-        be = links[e_i][0] if e_i < len(links) else len(bk)
-        we = links[e_i][2] if e_i < len(links) else len(wk)
-        if be - bs > 3 * window or we - ws > 3 * window:
-            i = r
-            continue
-        old = links[s_i + 1:e_i]
-        new = [(x0 + bs, x1 + bs, y0 + ws, y1 + ws) for x0, x1, y0, y1 in align_pair(bk[bs:be], wk[ws:we])]
-        if _n_ident(new, bk, wk) > _n_ident(old, bk, wk):
-            links = links[:s_i + 1] + new + links[e_i:]
-            repairs += 1
-            ins_runs = None
-            i = s_i + 1 + len(new)
-        else:
+            idw = {links[q][2] for q in range(len(links)) if ident(q)}
+            starts = [ln[2] for ln in links]
+        cands = []
+        # (a) the nearest unpaired stretch of the witness
+        ins = [(q, t) for q, t, _ in ins_runs[_bl(ins_y, lo):_bl(ins_y, hi + 1)]]
+        if ins:
+            kq = min(ins, key=lambda qt: abs(links[qt[0]][2] - b0))
+            cands.append(kq[1] if kq[0] > i else kq[0])
+        # (b) the run's words verbatim in the witness, not identically paired
+        probe = ortho_key("".join(bk[a0:a0 + min_run]))
+        chars, owner = [], []
+        for t in range(lo, hi):
+            o = ortho_key(wk[t])
+            chars.append(o)
+            owner.extend([t] * len(o))
+        wstr, hits, pos = "".join(chars), [], -1
+        pos = wstr.find(probe)
+        while pos >= 0 and len(hits) < 3:
+            j = owner[pos]
+            if (pos == 0 or owner[pos - 1] != j) and j not in idw:
+                hits.append(j)
+            pos = wstr.find(probe, pos + 1)
+        for j in sorted(hits, key=lambda x: abs(x - b0)):
+            k = max(0, _br(starts, j) - 1)
+            if k not in cands:
+                cands.append(k)
+        done = False
+        for k in cands:
+            res = try_window(i, r, k)
+            if res:
+                s_i, e_i, new = res
+                links = links[:s_i + 1] + new + links[e_i:]
+                repairs += 1
+                ins_runs = None
+                i = s_i + 1 + len(new)
+                done = True
+                break
+        if not done:
             i = r
     return links, repairs
 
@@ -1032,6 +1070,82 @@ def _window_span(units, i, j, w):
     return (full[0][0], full[-1][1])
 
 
+LINE_MIN_BASE = 3
+LINE_MAX_BASE = 12
+LINE_MAX_SIM = 0.5          # the run as a whole
+LINE_UNIT_MAX_SIM = 0.6     # each substitution in it
+
+
+def merge_dissimilar_runs(units: list, toks: dict, base: str):
+    """A different line or clause aligned word by word (MN 142: Ee 'Sā
+    dakkhiṇā n' ev' ubhato visujjhati' against 'Na taṃ dānaṃ vipulapphalanti
+    brūmi'): a run of adjacent units in which some witness has other,
+    dissimilar words (similarity < 0.5) in at least two units, with no more
+    additions or omissions than such substitutions, and whose text as a whole
+    is not similar to the base, is one unit, so the line is one reading
+    instead of word-level pieces. Runs cover 3 to 12 base words.
+    Returns (units, number of merges)."""
+    wits = [w for w in (units[0].spans if units else {}) if w != base]
+
+    def keys(w, sp):
+        return tuple(toks[w].keys[sp[0]:sp[1]])
+
+    def joined(w, sp):
+        return ortho_key("".join(toks[w].keys[sp[0]:sp[1]]))
+
+    out, i, merges = [], 0, 0
+    while i < len(units):
+        best = None
+        for w in wits:
+            # units that are substitutions of dissimilar words, with at most one
+            # gap (an addition or omission) for every two substitutions
+            j, subs, gaps, last_sub = i, 0, 0, None
+            while j < len(units) and units[j].base[1] - units[i].base[0] <= LINE_MAX_BASE:
+                kb, kw = keys(base, units[j].spans[base]), keys(w, units[j].spans[w])
+                if kb == kw:
+                    break
+                if kb and kw:
+                    if similarity(ortho_key("".join(kb)), ortho_key("".join(kw))) >= LINE_UNIT_MAX_SIM:
+                        break
+                    subs += 1
+                    last_sub = j
+                else:
+                    gaps += 1
+                j += 1
+            if last_sub is None or subs < 2 or gaps > subs:
+                continue
+            # a trailing gap belongs to the line only if it is the last unit
+            j = j - 1 if j - 1 > last_sub and gaps else last_sub
+            if units[j].base[1] - units[i].base[0] < LINE_MIN_BASE:
+                continue
+            sw = _window_span(units, i, j, w)
+            if sw is None:
+                continue
+            jb = ortho_key("".join(toks[base].keys[units[i].base[0]:units[j].base[1]]))
+            if similarity(jb, joined(w, sw)) < LINE_MAX_SIM and (best is None or j > best):
+                best = j
+        if best is None:
+            out.append(units[i])
+            i += 1
+            continue
+        spans = {base: (units[i].base[0], units[best].base[1])}
+        ok = True
+        for w in wits:
+            sp = _window_span(units, i, best, w)
+            if sp is None:
+                ok = False
+                break
+            spans[w] = sp
+        if not ok:
+            out.append(units[i])
+            i += 1
+            continue
+        out.append(Unit((units[i].base[0], units[best].base[1]), spans))
+        merges += 1
+        i = best + 1
+    return out, merges
+
+
 STAGGER_MAX_UNITS = 6
 STAGGER_MAX_BASE = 6
 
@@ -1166,16 +1280,187 @@ def _truncated(x: str, y: str) -> bool:
     return len(s_) >= 3 and len(l_) - len(s_) >= 5 and l_.startswith(s_)
 
 
-def _morph(x: str, y: str) -> bool:
-    """Same stem, different ending: shared prefix >= 3 letters and >= half the
-    shorter key, and each differing tail at most 4 letters."""
-    p = 0
-    for cx, cy in zip(x, y):
-        if cx != cy:
+# Inflectional endings (folded as ortho_key folds them: vowel length kept
+# word-finally, nasals as 'm'). Morphological = the two words are the same
+# stem with (different) endings from this list.
+_ENDINGS = sorted(set("""
+a ā i ī u ū e o am im um m
+ena ehi ebhi asa ssa āya āyo āsu esu ānam inam unam nam smā mhā smim mhi asmā amhā
+asmim amhi āni āhi ābhi iyo iyā iyam ito ato uhi ihi uno ino nā to tā tam
+assā āyā āsam ānam esam isu usu ihi ubhi
+ati anti asi atha āmi āma ate ante eti enti esi etha emi ema oti onti osi otha omi oma
+āti ānti i imsu um si sī tha tham imha ittha imsu issati issanti essati essanti ssati
+ssanti issāmi essāmi ssāmi issasi eyya eyyum eyyam eyyāsi eyyātha eyyāma eyyāmi
+tu antu ntu hi tvā itvā tvāna ya tum itum ta itā itam anto antā antam ento entā entam
+māno mānā mānam mānassa ino inā inam ī
+""".split()), key=len, reverse=True)
+
+
+def _light_fold(k: str) -> str:
+    """ortho_key without the gemination fold (a doubled letter inside a word
+    must not hide a misspelling such as pariññeyayaṃ / pariññeyyaṃ)."""
+    k = _fold_nasal(k)
+    k = _fold_length(k)
+    return _fold_vb(_fold_retroflex(_fold_l(k)))
+
+
+_ENDINGS_F = sorted({_light_fold(e) if len(e) > 1 else e for e in _ENDINGS}, key=len, reverse=True)
+
+
+def _stems(w: str) -> set:
+    out = {w}
+    for e in _ENDINGS_F:
+        if w.endswith(e) and len(w) - len(e) >= 2:
+            out.add(w[:-len(e)])
+    return out
+
+
+def _morph(x: str, y: str, dpd: bool = False) -> bool:
+    """Same stem, different ending: stripping an inflectional ending
+    (_ENDINGS) from each word leaves the same stem (compared without the
+    gemination fold). Stem-internal spellings (santuṭṭo/santuṭṭho,
+    parisandeti/parisanneti) and misspellings (vattababo/vattabbo,
+    pariññeyayaṃ/pariññeyyaṃ) are not morphological."""
+    if x == y:
+        return False
+    if dpd:
+        # DPD says they are forms of one word; the ending test only checks that
+        # the forms share their first letters (not a suppletive or sandhi form)
+        return x[:3] == y[:3]
+    # stems compared with doubled letters folded (ubbillāvitā / ubbilāvino)
+    return bool({_fold_gem(t) for t in _stems(x)} & {_fold_gem(t) for t in _stems(y)})
+
+
+# Enclitic particles. Attached or dropped, they are not an ending.
+_CLITICS_ATTACHED = ("api", "pi", "yeva", "ñeva", "eva", "va", "ca", "ce")
+_CLITICS_FREE = _CLITICS_ATTACHED + ("ti", "iti", "hi", "nu", "kho")
+_VOWELS = "aāiīuūeo"
+
+
+def _stem_key(w: str) -> str:
+    """Comparison key of a stem left after removing clitics: folded spelling
+    (without the gemination fold, so paṭicca is not paṭic+ca), and a final nasal of any kind
+    (ṃ, m, n, ñ: the niggahīta before the clitic) as 'm'."""
+    w = re.sub(r"[ṃmnñṅ]$", "m", w)
+    return _fold_final_length(_light_fold(w))
+
+
+def _clitic_parts(keys: tuple) -> list:
+    """Possible (stem, clitics) splits of a reading: its letters without the
+    enclitic particles at its end, split off sandhi-aware. A free-standing
+    particle token (musā ti) is a clitic; an attached one is split off:
+    mayampi, tañca, taññeva, taṃyeva, ājānīyeva (ājānīye+va), tasseva;
+    quotative ti after a vowel (lengthened: sahetukāti, gacchatīti) or after
+    n from the niggahīta (saddhammanti = saddhammaṃ ti). The unsplit reading
+    comes first."""
+    toks = list(keys)
+    cl = []
+    while len(toks) > 1 and toks[-1] in _CLITICS_FREE:
+        cl.insert(0, toks.pop())
+    out, todo = [], [("".join(toks), cl)]
+    while todo:
+        w, c = todo.pop(0)
+        if (w, c) in out:
+            continue
+        out.append((w, c))
+        if len(c) >= 3 or len(w) <= 3:
+            continue
+        for x in _CLITICS_ATTACHED:
+            if w.endswith(x) and len(w) - len(x) >= 3:
+                todo.append((w[:-len(x)], [x] + c))
+        if len(w) > 4 and re.search(r"(?:[āīūeo]|n)ti$", w):
+            todo.append((w[:-2], ["ti"] + c))
+    return out
+
+
+def _same_stem(a: str, b: str, allow_elision: bool = False) -> bool:
+    """Stems equal after the folds (_stem_key), allowing the vowel lost or
+    lengthened in clitic sandhi (tassa+eva -> tasseva); with allow_elision
+    also a short final syllable lost before the quotative (sakkosi ti ->
+    sakko'ti)."""
+    a, b = _stem_key(a), _stem_key(b)
+    if a == b:
+        return True
+    s_, l_ = (a, b) if len(a) < len(b) else (b, a)
+    if len(l_) - len(s_) == 1 and l_.startswith(s_) and l_[-1] in _VOWELS:
+        return True
+    return (allow_elision and len(l_) - len(s_) == 2 and l_.startswith(s_)
+            and l_[-1] in _VOWELS and l_[-2] not in _VOWELS and len(s_) >= 3)
+
+
+def _particle_class(base: tuple, rdg: tuple):
+    """A particle added, dropped, or exchanged (mayaṃ/mayampi, musā ti/musā,
+    saddhammaṃ/saddhammanti, ajānīye ca/ājānīyeva, sahetukā cā/sahetukāti):
+    (category, features) or None. Added -> addition, dropped -> omission,
+    exchanged -> lexical; the feature 'particle' says the difference is an
+    enclitic, not an ending."""
+    norm = {"api": "pi", "eva": "va", "yeva": "va", "ñeva": "va", "iti": "ti"}
+    found = same = None
+    for sb, cb in _clitic_parts(base):
+        for sr, cr in _clitic_parts(rdg):
+            nb, nr = [norm.get(c, c) for c in cb], [norm.get(c, c) for c in cr]
+            if not (cb or cr) or not _same_stem(sb, sr, allow_elision="ti" in nb + nr):
+                continue
+            if nb != nr:
+                found = (nb, nr)
+                break
+            same = True      # the same particle in another sandhi form (taṃ yeva / taññeva)
+        if found:
             break
-        p += 1
-    tx, ty = len(x) - p, len(y) - p
-    return p >= 3 and p * 2 >= min(len(x), len(y)) and max(tx, ty) <= 4
+    if not found:
+        return ("word_division", ["word_division", "particle"]) if same else None
+    nb, nr = found
+    if nb[:len(nr)] == nr or nb[-len(nr):] == nr or not nr:
+        return "omission", ["omission", "particle"]
+    if nr[:len(nb)] == nb or nr[-len(nb):] == nb or not nb:
+        return "addition", ["addition", "particle"]
+    return "lexical", ["lexical", "particle"]
+
+
+def _soft_key(joined: str) -> str:
+    """Joined letters with a final niggahīta dropped (evam eva / evamevaṃ)."""
+    return ortho_key(re.sub(r"(?<=[aāiīuūeo])[ṃm]$", "", joined))
+
+
+def _elided(x: str, y: str) -> bool:
+    """One word is the other with its final vowel elided (ām' ayya / āma
+    ayya): Pāli words end in a vowel or ṃ, so a key ending in another
+    consonant has lost its vowel."""
+    s_, l_ = (x, y) if len(x) < len(y) else (y, x)
+    return (len(l_) - len(s_) == 1 and l_.startswith(s_) and l_[-1] in _VOWELS
+            and s_[-1:] not in _VOWELS + "ṃ" and len(s_) >= 2)
+
+
+# Morphology from the Digital Pāḷi Dictionary: a callable key -> set of
+# headword ids (None if the form is unknown). Set by the collator
+# (collate_nikaya.get_dpd); without it the ending list decides.
+HEADWORDS = None
+
+
+def _vowel_spelling(x: str, y: str) -> bool:
+    """The forms differ only in one vowel e/i or o/u inside the word
+    (desissāmi / desessāmi): a spelling of the stem or its formant, not a
+    different ending."""
+    if len(x) != len(y):
+        return False
+    diff = [i for i, (a, b) in enumerate(zip(x, y)) if a != b]
+    return (len(diff) == 1 and diff[0] < len(x) - 2
+            and {x[diff[0]], y[diff[0]]} in ({"e", "i"}, {"o", "u"}))
+
+
+def _is_morph(x: str, y: str) -> bool:
+    """Same word, different ending. With the DPD (HEADWORDS): both forms are
+    known inflections sharing a headword; a form DPD does not know
+    (paṭicci, a misspelling) is lexical. Without the DPD: the ending test
+    (_morph). Stems of fewer than three letters never count."""
+    if x == y or min(len(x), len(y)) < 4 or _vowel_spelling(x, y):
+        return False
+    if HEADWORDS is not None:
+        hx, hy = HEADWORDS(x), HEADWORDS(y)
+        if not hx or not hy:
+            return False
+        return bool(hx & hy) and _morph(_light_fold(x), _light_fold(y), dpd=True)
+    return _morph(_light_fold(x), _light_fold(y))
 
 
 def _classify_around_peyyala(base: tuple, rdg: tuple):
@@ -1254,6 +1539,9 @@ def classify_reading(base: tuple, rdg: tuple):
                     if f not in feats:
                         feats.append(f)
         return "orthographic", feats
+    pc = _particle_class(base, rdg)
+    if pc:
+        return pc
     if len(base) != len(rdg):
         split, joined = (base, rdg) if len(base) > len(rdg) else (rdg, base)
         if sandhi_equal(split, joined):
@@ -1263,6 +1551,9 @@ def classify_reading(base: tuple, rdg: tuple):
             elif jb != jr:
                 feats.append("orthographic")
             return "word_division", feats
+    if len(base) != len(rdg) and _soft_key(jb) == _soft_key(jr):
+        # evam eva / evamevaṃ: division plus the final niggahīta of the compound
+        return "word_division", ["word_division", "niggahita"]
     if len(base) == len(rdg):
         worst, feats = None, []
         for x, y in zip(base, rdg):
@@ -1271,9 +1562,17 @@ def classify_reading(base: tuple, rdg: tuple):
             ox, oy = ortho_key(x), ortho_key(y)
             if ox == oy:
                 c = "orthographic"
+            elif _elided(x, y):
+                c = "word_division"
+                if "elision" not in feats:
+                    feats.append("elision")
             elif _truncated(x, y):
                 c = "peyyala"
-            elif _morph(ox, oy):
+            elif _particle_class((x,), (y,)):
+                c = _particle_class((x,), (y,))[0]
+                if "particle" not in feats:
+                    feats.append("particle")
+            elif _is_morph(x, y):
                 c = "morphological"
             else:
                 c = "lexical"
@@ -1288,8 +1587,7 @@ def classify_reading(base: tuple, rdg: tuple):
         if "peyyala" in feats:
             feats = [x if x != "peyyala" else "truncation" for x in feats]
         return worst, feats
-    ox, oy = ortho_key(jb), ortho_key(jr)
-    c = "morphological" if _morph(ox, oy) else "lexical"
+    c = "morphological" if _is_morph(jb, jr) else "lexical"
     return c, [c, "word_division"]
 
 
@@ -1379,6 +1677,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         units = [x.split(":")[0] for x in sc_segments]
         unit_starts = [i for i in range(len(units)) if i == 0 or units[i] != units[i - 1]]
     links_pre = {}
+    displaced = 0
     para_starts = None
     if sc_segments is not None and "sc" in toks and len(sc_segments) == len(toks["sc"]):
         para_starts = paragraph_starts(sc_segments)
@@ -1431,6 +1730,8 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
                         h = next((b2m[a] for a in range(start, start + 50) if a in b2m), None)
                     unit = sc_segments[h].split(":")[0] if h is not None and h < len(sc_segments) else "?"
                     reanchored[unit] = reanchored.get(unit, 0) + gain
+        links[w], nrep = repair_displaced(links[w], toks[base].keys, toks[w].keys)
+        displaced += nrep
         identical = pairs = merges = low = 0
         for a0, a1, b0, b1 in links[w]:
             if a1 - a0 == 1 and b1 - b0 == 1:
@@ -1456,15 +1757,12 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
             diag[w]["reanchored_identical_gain"] = sum(reanchored.values())
             diag[w]["reanchored_units"] = dict(sorted(reanchored.items(), key=lambda x: -x[1]))
 
-    displaced = 0
-    for w in others:
-        links[w], nrep = repair_displaced(links[w], toks[base].keys, toks[w].keys)
-        displaced += nrep
     low_units = _low_identity_units(toks, base, links, links_pre, sc_segments) \
         if para_starts and "sc" in links else []
     units = build_units(base, toks, links)
     units, staggered = merge_staggered(units, toks, base)
     units, split_words = merge_split_words(units, toks, base)
+    units, line_units = merge_dissimilar_runs(units, toks, base)
 
     apparatus = []
     n_units = len(units)
@@ -1477,6 +1775,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         apparatus.append(_entry(u, keys, toks, base, witnesses, dpd, sc_segments,
                                 page_prefix))
     _peyyala_runs(apparatus, base)
+    peyyala_contiguous = _peyyala_contiguous(apparatus, toks, base)
     slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
     apparatus = [e for e in apparatus if not e.get("_slip_only")]
     for e in apparatus:
@@ -1497,8 +1796,10 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
     stats["boundary_slips_suppressed"] = len(slips)
     stats["staggered_units_merged"] = staggered
+    stats["peyyala_contiguous_readings"] = peyyala_contiguous
     stats["displaced_formula_repairs"] = displaced
     stats["split_word_units_merged"] = split_words
+    stats["line_units_merged"] = line_units
     stats["boundary_slip_readings_flagged"] = sum(
         1 for e in apparatus for r in e["readings"] if r.get("boundary_slip"))
     if low_units:
@@ -1533,6 +1834,115 @@ def _base_mark_adjacent(e, marks, base, reach=2):
     the window (sn22.85 Ee 'ham āvuso' / Se 'ahamāvuso' is a word division)."""
     return any(base in ws and m0 - e["pts"][1] <= reach and e["pts"][0] - m1 <= reach
                for m0, m1, ws in marks)
+
+
+PEYYALA_OWN_REACH = 3
+
+
+def _split_reading(e, r, hit, cat):
+    """Replace reading r of entry e by its part for the witnesses in hit,
+    recategorized peyyala (features [cat, 'expansion']), and the rest."""
+    rest = [w for w in r["wits"] if w not in hit]
+    i = e["readings"].index(r)
+    new = [dict(r, wits=list(hit), category="peyyala", features=[cat, "expansion"])]
+    if rest:
+        new.append(dict(r, wits=rest))
+    e["readings"][i:i + 1] = new
+
+
+def _peyyala_contiguous(app, toks, base="pts", reach=PEYYALA_OWN_REACH):
+    """Abbreviation seen from each witness's own text (DN 1, MN 119, MN 12,
+    SN 44.7): an omission or addition by a witness is peyyāla
+      - if that witness has the marker in its own text within `reach` words of
+        the reading (it abbreviates right there), or, for an addition, the
+        base has its marker within `reach` words, or the addition is a passage
+        of 4+ words and another witness has its marker there;
+      - or if the entry touches (at most one base word away) an entry in which
+        the same witness's reading is already peyyāla (the next words of the
+        same written-out or abbreviated stretch).
+    Returns the number of readings recategorized."""
+    def own_mark(w, e):
+        lo, hi = e["pts"] if w == base else e["loc"].get(w, (None, None))
+        if lo is None:
+            return False
+        k = toks[w].keys
+        return PEYYALA_TOKEN in k[max(0, lo - reach):min(len(k), hi + reach)]
+
+    def peyyala_wits(e):
+        return {w for r in e["readings"] if r.get("category") == "peyyala" for w in r["wits"]}
+
+    n = 0
+    for e in app:
+        for r in list(e["readings"]):
+            cat = r.get("category")
+            if cat not in ("omission", "addition") or r.get("heading") or r.get("boundary_slip"):
+                continue
+            hit = [w for w in r["wits"] if w != base and own_mark(w, e)]
+            if cat == "addition" and not hit and any(
+                    rr.get("_keys") and all(k == PEYYALA_TOKEN for k in rr["_keys"])
+                    for rr in e["readings"] if rr is not r):
+                # where the base has nothing, another witness has only its marker:
+                # this witness writes out what that one abbreviates (SN 19.17
+                # Ce 'So tassa kammassa vipākena …' against M '…pe…')
+                hit = [w for w in r["wits"] if w != base]
+            if cat == "addition" and not hit:
+                # written out where the base abbreviates, or a passage (4+ words)
+                # written out where another witness abbreviates; a single added
+                # word next to another witness's marker stays an addition
+                others = [x for rr in e["readings"] if rr is not r for x in rr["wits"]]
+                if own_mark(base, e) or (len(r["_keys"]) >= 4 and any(own_mark(x, e) for x in others)):
+                    hit = [w for w in r["wits"] if w != base]
+            if hit:
+                _split_reading(e, r, hit, cat)
+                n += len(hit)
+    # a written-out passage split over several addition entries at one base
+    # gap (Ce 'So' | 'tassa' | 'kammassa vipākena …'): 4+ added words in all,
+    # with a marker within PEYYALA_WIDE_WINDOW base words, are one expansion
+    import bisect
+    mk = sorted(e["pts"][0] for e in app if any(PEYYALA_TOKEN in r["_keys"] for r in e["readings"]))
+    i = 0
+    while i < len(app):
+        j = i
+        while j + 1 < len(app) and app[j + 1]["pts"] == app[i]["pts"] and app[i]["pts"][0] == app[i]["pts"][1]:
+            j += 1
+        if j > i:
+            p = app[i]["pts"][0]
+            k = bisect.bisect_left(mk, p - PEYYALA_WIDE_WINDOW)
+            if k < len(mk) and mk[k] <= p + PEYYALA_WIDE_WINDOW:
+                words = {}
+                for e in app[i:j + 1]:
+                    for r in e["readings"]:
+                        if r.get("category") == "addition":
+                            for w in r["wits"]:
+                                words[w] = words.get(w, 0) + len(r["_keys"])
+                long_w = {w for w, nw in words.items() if nw >= 4 and w != base}
+                for e in app[i:j + 1]:
+                    for r in list(e["readings"]):
+                        if r.get("category") == "addition":
+                            hit = [w for w in r["wits"] if w in long_w]
+                            if hit:
+                                _split_reading(e, r, hit, "addition")
+                                n += len(hit)
+        i = j + 1
+    changed = True
+    while changed:
+        changed = False
+        for i, e in enumerate(app):
+            near = [app[j] for j in (i - 1, i + 1) if 0 <= j < len(app)
+                    and (app[j]["pts"][0] - e["pts"][1] <= 1 if j > i else e["pts"][0] - app[j]["pts"][1] <= 1)]
+            pw = set().union(*[peyyala_wits(x) for x in near]) if near else set()
+            if not pw:
+                continue
+            for r in list(e["readings"]):
+                if r.get("category") in ("omission", "addition") and not r.get("heading"):
+                    hit = [w for w in r["wits"] if w in pw and w != base]
+                    if hit:
+                        _split_reading(e, r, hit, r["category"])
+                        n += len(hit)
+                        changed = True
+    for e in app:
+        _recategorize(e)
+    return n
 
 
 def _peyyala_runs(app, base="pts"):
@@ -1638,6 +2048,17 @@ def _markup_heading(e, sc_heading) -> bool:
         return False
     base_r = next(r for r in e["readings"] if r.get("base"))
     if not base_r.get("_keys"):
+        return True
+    # the base has text here and no witness has anything: the base's own title
+    # or uddāna at a title position (AN 3.183-352: Ee prints the nipāta's vagga
+    # uddānas after the last sutta, where M has only its colophon)
+    if all(not r.get("_keys") for r in e["readings"] if not r.get("base")):
+        return True
+    # two or more base words that M lacks at a title position: title or uddāna
+    # material (Ce may print the same uddāna there); a single short base word
+    # (the quotative 'ti' M attaches to the last word) keeps the per-reading rule
+    m_empty = any(not r.get("_keys") and "sc" in r["wits"] for r in e["readings"])
+    if m_empty and (len(base_r["_keys"]) >= 2 or len("".join(base_r["_keys"])) > 4):
         return True
     # the base has text here: only the readings the other witnesses insert at the
     # title position are titles; omissions of the base text keep their category

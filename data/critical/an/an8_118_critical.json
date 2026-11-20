@@ -29,7 +29,7 @@
   "pts": 24,
   "sc": 23,
   "vri": 23,
-  "bjt": 26,
+  "bjt": 24,
   "thai": 23
  },
  "suspect_witnesses": {},
@@ -56,9 +56,9 @@
   "entries_by_category": {
    "orthographic": 0,
    "word_division": 0,
-   "morphological": 1,
+   "morphological": 0,
    "lexical": 0,
-   "omission": 0,
+   "omission": 1,
    "addition": 0,
    "peyyala": 0
   },
@@ -73,7 +73,7 @@
     "word_division": 1
    },
    "thai": {
-    "morphological": 1
+    "omission": 1
    }
   },
   "singular_readings": {
@@ -81,20 +81,24 @@
     "base_reading": 1
    },
    "thai": {
-    "morphological": 1
+    "omission": 1
    }
   },
   "tokens_by_witness": {
    "sc": {},
    "vri": {},
    "bjt": {},
-   "thai": {}
+   "thai": {
+    "omitted_base_tokens": 2
+   }
   },
   "weak_pairings": {},
   "boundary_slips_suppressed": 0,
   "staggered_units_merged": 0,
+  "peyyala_contiguous_readings": 0,
   "displaced_formula_repairs": 0,
   "split_word_units_merged": 0,
+  "line_units_merged": 0,
   "boundary_slip_readings_flagged": 0
  },
  "alignment_quality": {
@@ -120,14 +124,14 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T07:35:18.585914+00:00",
+  "generated_at": "2026-11-20T10:09:23.558737+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/an/an8_118_collation.json",
-  "collation_algorithm_version": "2.6.1",
+  "collation_algorithm_version": "2.7.4",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
-{"pts":[22,24],"base":"bhāvetabbā ti","category":"morphological","categories":["morphological","word_division"],"readings":[{"text":"bhāvetabbā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"bhāvetabbā”ti","wits":["sc","vri","bjt"],"category":"word_division","dpd":["form"]},{"text":"bhāvetabbā","wits":["thai"],"category":"morphological","features":["morphological","word_division"],"singular":true,"dpd":["form"]}],"loc":{"sc":[22,23],"vri":[22,23],"bjt":[22,23],"thai":[22,23]},"page":"A iv 348","sc_seg":"an8.118:1.4","n":1},
-{"pts":[24,24],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Aṭṭhaabhibhāyatana suttaṃ Sāvatthinidānaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form"]}],"loc":{"sc":[23,23],"vri":[23,23],"bjt":[23,26],"thai":[23,23]},"page":"A iv 348","sc_seg":"an8.118:1.4","heading":true,"heading_by":"markup","n":2}
+{"pts":[22,24],"base":"bhāvetabbā ti","category":"omission","categories":["omission","word_division"],"readings":[{"text":"bhāvetabbā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"bhāvetabbā”ti","wits":["sc","vri","bjt"],"category":"word_division","dpd":["form"]},{"text":"bhāvetabbā","wits":["thai"],"category":"omission","features":["omission","particle"],"singular":true,"dpd":["form"]}],"loc":{"sc":[22,23],"vri":[22,23],"bjt":[22,23],"thai":[22,23]},"page":"A iv 348","sc_seg":"an8.118:1.4","n":1},
+{"pts":[24,24],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Sāvatthinidānaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[23,23],"vri":[23,23],"bjt":[23,24],"thai":[23,23]},"page":"A iv 348","sc_seg":"an8.118:1.4","heading":true,"heading_by":"markup","n":2}
  ]
 }
