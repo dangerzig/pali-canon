@@ -180,9 +180,26 @@ def dpd_headwords(key: str):
     return frozenset(ids) or None
 
 
+@functools.lru_cache(maxsize=1)
 def get_dpd_validation_source() -> str:
-    """Path of the DPD database used for attestation (provenance)."""
-    return str(DPD_DB)
+    """The DPD database used for attestation and morphology, by release
+    version and SHA-256 (not a machine-local path)."""
+    import hashlib
+    import sqlite3
+    version = None
+    try:
+        conn = sqlite3.connect(f"file:{DPD_DB}?mode=ro", uri=True)
+        row = conn.execute("SELECT value FROM db_info WHERE key IN "
+                           "('dpd_release_version','release_version') LIMIT 1").fetchone()
+        version = row[0] if row else None
+        conn.close()
+    except Exception:
+        pass
+    h = hashlib.sha256()
+    with open(DPD_DB, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return f"DPD {version or 'unknown version'} (dpd.db sha256 {h.hexdigest()})"
 
 
 def is_valid_word(word: str) -> bool:
@@ -1064,6 +1081,51 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
 
 # ==================== Collation of one text ====================
 
+def realign_sc_segments(segments: list, joined_keys: list):
+    """(segment id per joined SC token, (heading mask, title gaps)) when the
+    segment-wise tokenization does not match the joined text token for token:
+    the per-segment keys are matched to the joined keys (difflib), unmatched
+    joined tokens take the segment of the token before them."""
+    import difflib
+    hs = heading_segments()
+    seg_keys, seg_ids, order = [], [], {}
+    excluded = []
+    for k, seg in enumerate(segments):
+        sid = seg.get("id", "")
+        order[sid] = k
+        if is_sc_heading(sid):
+            excluded.append(k)
+            continue
+        if not seg.get("pali"):
+            continue
+        for key in core.tokenize_witness(sc_pali(seg), "sc").keys:
+            seg_keys.append(key)
+            seg_ids.append(sid)
+    out = [None] * len(joined_keys)
+    sm = difflib.SequenceMatcher(a=seg_keys, b=joined_keys, autojunk=False)
+    for a0, b0, size in sm.get_matching_blocks():
+        for d in range(size):
+            out[b0 + d] = seg_ids[a0 + d]
+    last = seg_ids[0] if seg_ids else ""
+    for i, sid in enumerate(out):
+        if sid is None:
+            out[i] = last
+        else:
+            last = sid
+    mask = [sid in hs for sid in out]
+    gaps = set()
+    prev = -1
+    for i, sid in enumerate(out):
+        cur = order.get(sid, prev)
+        if any(prev < x < cur for x in excluded):
+            gaps.add(i)
+        prev = max(prev, cur)
+    if any(x > prev for x in excluded):
+        gaps.add(len(out))
+    gaps.add(len(out))
+    return out, (mask, gaps)
+
+
 def sc_token_segments(segments: list):
     """SC segment id of every SC token (same tokenization as the joined text)."""
     ids = []
@@ -1158,13 +1220,29 @@ def _unit_page_start(collection: str, unit_id: str):
     prefix, page = f"{m.group(1)} {m.group(2)} ", m.group(3)
     spans = (rec.get("gretil") or {}).get("spans") or []
     if spans:
-        f, s0 = spans[0][0], spans[0][1]
-        head = wu._file_text(f)[:s0]
+        # the span in the volume file the concordance names (DN 14's first span
+        # is the end of the D i file; its text starts in the D ii file)
+        vol_n = _ROMAN.get(m.group(2))
+        chosen = next((sp for sp in spans if vol_n and re.search(rf"_vol{vol_n}\.json$", sp[0])), spans[0])
+        f, s0 = chosen[0], chosen[1]
+        full = wu._file_text(f)
+        head = full[:s0]
         best = -1
         for rx in (_PAGE_RE, _RECTO_RE, _VERSO_RE):
             for pm in rx.finditer(head):
                 if pm.start() > best:
                     best, page = pm.start(), str(int(pm.group(1)))
+        # the page marker before the unit can belong to the previous volume
+        # (DN 14 opens D ii, but the file's preceding marker is D i 253): if the
+        # next marker after the unit start is lower, the unit begins on the
+        # page before that one
+        nxt = None
+        for rx in (_PAGE_RE,):
+            m2 = rx.search(full, s0)
+            if m2:
+                nxt = int(m2.group(1))
+        if nxt is not None and nxt < int(page):
+            page = str(max(1, nxt - 1))
     return (prefix, page)
 
 
@@ -1236,13 +1314,18 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
     if len(toks) < 2:
         return {"error": "No witness besides PTS has text"}
     sc_segments = None
-    if "sc" in present and present["sc"].get("segments"):
-        sc_segments = sc_token_segments(present["sc"]["segments"])
-        if len(sc_segments) != len(toks.get("sc", [])):
-            sc_segments = None
+    sc_realigned = False
     sc_heading = None
-    if sc_segments is not None:
-        sc_heading = sc_heading_markers(present["sc"]["segments"])
+    if "sc" in present and present["sc"].get("segments") and "sc" in toks:
+        sc_segments = sc_token_segments(present["sc"]["segments"])
+        if len(sc_segments) == len(toks["sc"]):
+            sc_heading = sc_heading_markers(present["sc"]["segments"])
+        else:
+            # the segment-wise and the joined tokenization differ (a word split
+            # or joined across a segment boundary): map the segment ids onto the
+            # joined tokens instead of dropping the map (DN 7)
+            sc_segments, sc_heading = realign_sc_segments(present["sc"]["segments"], toks["sc"].keys)
+            sc_realigned = True
     res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
                               page_prefix=page_prefix, neighbours=neighbours, hub=hub,
                               sc_heading=sc_heading,
@@ -1252,6 +1335,7 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
     out = {
         "schema": "collation/2",
         "algorithm_version": core.ALGORITHM_VERSION,
+        "sc_segments_realigned": sc_realigned,
         "id": text_id,
         "collection": collection,
         "base": "pts",

@@ -26,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
+REPO_DATA = ROOT / "data"
 OUT = DATA / "sources" / "manifest.json"
 CACHE = Path.home() / '.cache' / 'pali-canon' / 'manifest-cache.json'  # checksums of git clones
 
@@ -166,6 +167,10 @@ def describe(src: dict, old: dict | None, force: bool) -> dict:
         rec['present'] = False
         return rec
     rec['present'] = True
+    # whether the source is in this checkout (the release tree) or only in the
+    # data directory the manifest was built from (untracked sources)
+    rec['present_in_checkout'] = (REPO_DATA / src['path']).exists()
+    rec['data_root'] = str(DATA)
     tracked = tracked_files(src['path'])
     old_files = {f[0]: f for f in ((old or {}).get('files') or (old or {}).get('_cache') or [])
                  if isinstance(f, list)}
@@ -240,6 +245,11 @@ def main():
         if k in cache:
             v['_cache'] = cache[k]
     man.setdefault('description', __doc__.strip().split('\n\n')[1])
+    man.pop('data_root', None)
+    man['data_root_note'] = ("each source records the data_root it was read from; present_in_checkout "
+                             "says whether it is in this repository checkout (the others are untracked "
+                             "inputs not needed to rebuild the collation, the critical files, or the "
+                             "lemmatizer)")
     man.setdefault('sources', {})
     for src in SOURCES:
         if a.ids and src['id'] not in a.ids:
