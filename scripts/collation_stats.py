@@ -45,7 +45,7 @@ COLLECTIONS = tuple(PITAKA)
 
 def _new_scope():
     return {
-        "texts": 0, "boundary_slips_suppressed": 0, "boundary_slip_readings_flagged": 0,
+        "texts": 0, "heading_entries": 0, "boundary_slips_suppressed": 0, "boundary_slip_readings_flagged": 0,
         "base_tokens": 0, "units": 0, "varying_units": 0, "entries": 0,
         "entries_by_category": Counter(),
         "readings_by_witness": defaultdict(Counter),
@@ -72,6 +72,9 @@ def _add_text(scope, d, suspect_wits):
     for k in ("base_tokens", "units", "varying_units"):
         scope[k] += st[k]
     for e in d["apparatus"]:
+        if e.get("heading"):            # titles, vagga and uddāna names: not variants
+            scope["heading_entries"] += 1
+            continue
         # an entry counts as 'reliable' if any non-suspect non-base witness differs from Ee there
         rel_cats = []
         for r in e["readings"]:
@@ -145,7 +148,11 @@ def git_commit():
 
 
 def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
-    scopes = {"all": defaultdict(_new_scope), "reliable": defaultdict(_new_scope)}
+    scopes = {"all": defaultdict(_new_scope), "reliable": defaultdict(_new_scope),
+              "headline": defaultdict(_new_scope)}
+    status_file = collation_dir / "_apparatus_status.json"
+    status = json.loads(status_file.read_text()) if status_file.exists() else {}
+    provisional = {c for c, v in status.items() if v.get("status") == "provisional"}
     suspect_list = []
     excluded = []
     versions = set()
@@ -163,7 +170,9 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
                 suspect_list.append({"collection": coll, "id": d["id"], "witness": w,
                                      "siglum": core.SIGLA[w], "identical_rate": d["alignment"][w]["identical_rate"],
                                      "base_tokens": d["stats"]["base_tokens"]})
-            for name, susp in (("all", set()), ("reliable", sus)):
+            for name, susp in (("all", set()), ("reliable", sus), ("headline", sus)):
+                if name == "headline" and coll in provisional:
+                    continue
                 for sc in (coll, f"pitaka:{PITAKA[coll]}", "ALL"):
                     _add_text(scopes[name][sc], d, susp)
     return {
@@ -178,6 +187,8 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
         "suspect_threshold": suspect,
         "suspect_mappings": suspect_list,
         "excluded_texts": excluded,
+        "apparatus_status": status,
+        "headline_note": "scope 'headline' = reliable witness-text pairs, provisional collections left out",
         "scopes": {name: {k: _finish(v) for k, v in sc.items()} for name, sc in scopes.items()},
     }
 
