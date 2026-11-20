@@ -617,6 +617,20 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestHeadingSegmentExtraction:
+    def test_uddana_block_inside_other_section_closes(self):
+        sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+        import extract_sc_heading_segments as x
+        t = {"a:1": "<p class='end'>{}</p>",
+             "a:2": "<section class='vinaya-vinita'><section class='uddana'><p class='uddana-intro'>{}</p>",
+             "a:3": "<blockquote class='uddanagatha'><p><span class='verse-line'>{}</span>",
+             "a:4": "<span class='verse-line'>{}</span></p></blockquote></section>",
+             "a:5": "<p>{}</p>",
+             "a:6": "<h3>{}</h3>",
+             "a:7": "<p>{}</p></section>"}
+        assert x.heading_segments(t) == ["a:1", "a:2", "a:3", "a:4", "a:6"]
+
+
 class TestMergeBest:
     def test_piecewise_choice(self):
         bk = list("abcxdefg")
