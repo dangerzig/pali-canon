@@ -617,6 +617,14 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestPtsEnglishRemnants:
+    def test_reading_is_peyyala_and_notes_dropped(self):
+        import collate_nikaya as cn
+        toks = cn.clean_gretil_text("rūpaṃ reading itthindriyaṃ the also dhammā").split()
+        assert "reading" not in toks and "the" not in toks and "also" not in toks
+        assert "…pe…" in toks and "dhammā" in toks
+
+
 class TestCeEnglishNotes:
     def test_notes_and_filler_removed(self):
         import collate_nikaya as cn

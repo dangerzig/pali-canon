@@ -308,6 +308,11 @@ def clean_gretil_text(text: str) -> str:
     text = _PTS_ABBREV_RE.sub(" …pe… ", text)
     text = _PTS_REF_RE.sub(" ", text)
     text = _strip_english(text)
+    # English editorial words left standing alone: 'X reading Y' / 'read Y' are
+    # substitution instructions for an abbreviated repeat (peyyāla); the others
+    # ('the', 'of', 'also', 'see', ...) are remnants of notes. None is a Pāli word.
+    text = re.sub(r"(?<![^\W\d_])(?:[Rr]eading|[Rr]ead)(?![^\W\d_])", " …pe… ", text)
+    text = re.sub(r"(?<![^\W\d_'’-])(?:[Tt]he|of|[Aa]lso|see|for|and|omits?|adds?)(?![^\W\d_'’-])", " ", text)
     text = _PTS_TABLE_RE.sub(" …pe… ", text)
     text = _PTS_WORD_ABBREV_RE.sub(_abbrev_word, text)
     text = _PTS_TRUNC_RE.sub(_trunc, text)
