@@ -988,6 +988,11 @@ class TestWitnessNonText:
 
 
 class TestDisplacedAdditionAndShortRun:
+    # both extensions are experimental and off by default (2.9.1); the
+    # function itself is exercised here directly
+    def test_switches_off_by_default(self):
+        assert cc.DISPLACED_ADDITIONS is False and cc.DISPLACED_SHORT_RUNS is False
+
     def test_addition_at_wrong_copy_realigned(self):
         b = "p q r s t a b c d e u v w x a b c d e k l m n o".split()
         w = list(b)
@@ -1003,13 +1008,17 @@ class TestDisplacedAdditionAndShortRun:
         fixed, k = cc.repair_displaced(cc._swap(base_first), w, b)
         assert k >= 1 and cc._n_ident(cc._swap(fixed), b, w) == n
 
-    def test_short_run_with_long_word_is_tried(self):
+    def test_short_run_with_long_word_is_tried(self, monkeypatch):
+        monkeypatch.setattr(cc, "DISPLACED_SHORT_RUNS", True)
         b = "paṭhavīdhātu āpodhātu tejodhātu nirujjhanti seyyathīdaṃ paṭhavīdhātu āpodhātu".split()
         w = "paṭhavīdhātu āpodhātu tejodhātu nirujjhanti seyyathīdaṃ paṭhavīdhātu āpodhātu".split()
         L = [(0, 1, 0, 1), (1, 2, 1, 2), (2, 3, 2, 3), (3, 4, 3, 4), (4, 5, 4, 4),
              (5, 5, 4, 5), (5, 6, 5, 6), (6, 7, 6, 7)]
         fixed, k = cc.repair_displaced(L, b, w)
         assert cc._n_ident(fixed, b, w) == len(b)
+        monkeypatch.setattr(cc, "DISPLACED_SHORT_RUNS", False)
+        _, k = cc.repair_displaced(L, b, w)
+        assert k == 0
 
 
 class TestNidanaAbbreviation:

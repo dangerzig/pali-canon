@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.9.0"
+ALGORITHM_VERSION = "2.9.1"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -725,8 +725,24 @@ def _low_identity_units(toks, base, links, links_pre, sc_segments, min_tokens=30
 
 
 DISPLACED_MIN_RUN = 4
+# EXPERIMENTAL, OFF since 2.9.1 (round 9, items 8-9). Two extensions of
+# repair_displaced were tried and are kept behind these switches:
+#  - DISPLACED_SHORT_RUNS: also try base runs of one to three words against a
+#    verbatim copy of at least DISPLACED_MIN_LETTERS letters (DN 11
+#    'seyyathīdaṃ');
+#  - DISPLACED_ADDITIONS: run the repair a second time in the witness's view,
+#    for an expansion a witness places at the wrong copy of a formula.
+# Ablation on the Kathāvatthu (entries / seconds): both on 23,483 / 89.5;
+# no short runs 23,436 / 64.3; no additions 23,488 / 65.9; neither 23,472 /
+# 64.5. The witness-view repair fixed none of the four evaluation cases
+# (DN 11, DN 14, Vinaya 20 and 23: the misplacements sit among zero-width
+# additions against an Ee abbreviation, which this repair does not reach)
+# and roughly tripled the Yamaka and Paṭṭhāna runtimes; the short runs added
+# entries and cost about 40% runtime. See
+# collation-v2-run/round9_ablation.json and collation_method.md §14.
+DISPLACED_SHORT_RUNS = False
 DISPLACED_MIN_LETTERS = 8
-DISPLACED_ADDITIONS = True
+DISPLACED_ADDITIONS = False
 DISPLACED_WINDOW = 600
 
 
@@ -784,10 +800,12 @@ def repair_displaced(links: list, bk: list, wk: list,
         while r < len(links) and links[r][3] == links[r][2] and links[r][1] > links[r][0]:
             r += 1
         short = r > i and links[r - 1][1] - a0 < min_run
-        # a short run (one to three words) is tried only against a verbatim
+        # a short run (one to three words) is skipped unless the experimental
+        # DISPLACED_SHORT_RUNS is on, and then tried only against a verbatim
         # copy of at least DISPLACED_MIN_LETTERS letters (DN 11 'seyyathīdaṃ'
         # left out in a deva list, the witness having it 15 words on)
-        if r == i or (short and len(ortho_key("".join(bk[a0:links[r - 1][1]]))) < DISPLACED_MIN_LETTERS):
+        if r == i or (short and (not DISPLACED_SHORT_RUNS
+                                 or len(ortho_key("".join(bk[a0:links[r - 1][1]]))) < DISPLACED_MIN_LETTERS)):
             i = max(r, i + 1)
             continue
         lo, hi = max(0, b0 - window), min(len(wk), b0 + window)
