@@ -25,6 +25,7 @@ the current algorithm version are skipped unless --force.
 """
 
 import argparse
+import unicodedata
 import functools
 import json
 import os
@@ -456,6 +457,28 @@ def label_pages(text: str, gretil_stem: str) -> str:
                                      if not m.group(1).startswith(vol) else m.group(0), text)
 
 
+_PB_HYPHEN_RE = re.compile(r"([^\W\d_]+)-[ \t]*((?:\s*\x00PB[^\x00]*\x00\s*)+)([^\W\d_])")
+
+
+def join_page_break_hyphens(text: str) -> str:
+    """A word divided by a page break ('pathamā- [page 104] bhisambuddho') is
+    one word: the halves are joined (with the hyphen, which the tokenizer
+    joins, so a compound divided at its member boundary stays one token) and
+    the page sentinel moves after it, so the word keeps the page it starts
+    on and no half is taken for a truncated (abbreviated) word."""
+    out, pos = [], 0
+    for m in _PB_HYPHEN_RE.finditer(text):
+        # find the end of the second half
+        j = m.end(3)
+        while j < len(text) and (text[j].isalpha() or text[j] in "'’-" or unicodedata.combining(text[j])):
+            j += 1
+        out.append(text[pos:m.start()])
+        out.append(m.group(1) + "-" + text[m.start(3):j] + " " + m.group(2).strip() + " ")
+        pos = j
+    out.append(text[pos:])
+    return "".join(out)
+
+
 def clean_gretil_text(text: str) -> str:
     """Clean a GRETIL (PTS) text.
 
@@ -475,6 +498,7 @@ def clean_gretil_text(text: str) -> str:
     text = _RECTO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _VERSO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _strip_repeated_heads(text)
+    text = join_page_break_hyphens(text)
     text = strip_pts_instructions(text)
     # the PTS Apadāna colophon abbreviation 'a-ti' (imā gāthāyo abhāsitthāti)
     text = re.sub(r"(?<![^\W\d_-])a-ti(?![^\W\d_-])", " …pe… ", text)

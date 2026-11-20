@@ -278,3 +278,24 @@ def test_dn_pages_do_not_go_backwards(collations):
         d = json.loads(f.read_text(encoding="utf-8"))
         nums = [int(re.search(r"(\d+)$", e["page"]).group(1)) for e in d["apparatus"] if e.get("page")]
         assert all(b >= a for a, b in zip(nums, nums[1:])), d["id"]
+
+
+def test_no_page_break_hyphen_survives_gretil_cleaning():
+    """No word divided by a page break is left as two halves (the first half
+    would be read as a truncated, i.e. abbreviated, word)."""
+    import re
+    import sys
+    sys.path.insert(0, str(ROOT.parent / "src"))
+    import collate_nikaya as cn
+    files = sorted((ROOT / "gretil-parsed").rglob("*.json"))
+    if not files:
+        pytest.skip("no GRETIL data")
+    bad = []
+    for f in files:
+        try:
+            t = json.loads(f.read_text(encoding="utf-8")).get("text", "")
+        except (ValueError, AttributeError):
+            continue
+        clean = cn.clean_gretil_text(t)
+        bad += re.findall(r"[^\W\d_]+-\s*\x00PB", clean)
+    assert not bad, bad[:5]
