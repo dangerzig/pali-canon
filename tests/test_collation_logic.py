@@ -959,6 +959,19 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestWitnessNonText:
+    def test_bjt_page_labels(self):
+        import collate_nikaya as cn
+        t = cn.clean_bjt_text("sacchikātabbā. \n\nPiṭuva:474\n\nKatame tayo ahosi. Piṭu aṃka:112 Atha")
+        assert "Piṭu" not in t and "474" not in t and "Katame" in t and "Atha" in t
+
+    def test_thai_tata_and_stray_h(self):
+        import collate_nikaya as cn
+        t = cn.clean_thai_text("gantata vā tikkhattata .pe.h [142] bhikkhuṃ .h atha")
+        assert t.split()[:3] == ["gantuṃ", "vā", "tikkhattuṃ"]
+        assert " h " not in f" {t} " and ".h" not in t
+
+
 class TestDisplacedAdditionAndShortRun:
     def test_addition_at_wrong_copy_realigned(self):
         b = "p q r s t a b c d e u v w x a b c d e k l m n o".split()

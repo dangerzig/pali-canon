@@ -577,6 +577,8 @@ def clean_bjt_text(text: str, kathavatthu: bool = False) -> str:
     section labels of the Kathāvatthu are removed only for the Kathāvatthu
     (kathavatthu=True): elsewhere 'Sa' is the pronoun and 'Anuyogo' a noun."""
     text = strip_title_lines(text)
+    # Sinhala page labels typed into the text: "Piṭuva: 22", "Piṭu aṃka:112"
+    text = _BJT_PAGE_LABEL_RE.sub(" ", text)
     # speaker labels in parentheses: "(Devatā:)", "(Bhagavā:)"
     text = re.sub(r"\(\s*[^\s()]{2,20}\s*:\s*\)", " ", text)
     # transcribers' notes in English ("[Page 24 of BJT is Missing]", "[Two and
@@ -615,8 +617,25 @@ def _clean_kathavatthu_labels(text: str) -> str:
     return text
 
 
+_BJT_PAGE_LABEL_RE = re.compile(r"(?<![^\W\d_])Piṭu(?:va|\s*aṃka)?\s*:?\s*\d*(?![^\W\d_])")
+_THAI_TATA_RE = re.compile(r"(?<![^\W\d_])([^\W\d_]{2,})tata(?![^\W\d_])")
+
+
+def _fix_thai_tata(m) -> str:
+    """Se's transcoding renders word-final -tuṃ as -tata (gantata, dātata,
+    tikkhattata): restored to -tuṃ unless the DPD knows the -tata form
+    (vitata, ātata, santata)."""
+    w = m.group(0)
+    if DPD_DB.exists() and dpd_headwords(w.lower()):
+        return w
+    return m.group(1) + "tuṃ"
+
+
 def clean_thai_text(text: str) -> str:
     """Remove Thai Royal Edition-specific markers."""
+    # transcoding: -tata for -tuṃ; a stray 'h' after the full stop ('.h', '.pe.h')
+    text = _THAI_TATA_RE.sub(_fix_thai_tata, text)
+    text = re.sub(r"(?<=\.)h(?![^\W\d_])", " ", text)
     # Strip bracketed page numbers [N]
     text = re.sub(r'\[\d+\]', '', text)
     # Strip editorial variant annotations (#sī., #ma., #yu., #a., etc.)
