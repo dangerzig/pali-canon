@@ -2580,6 +2580,15 @@ def _okeys(keys):
     return tuple(ortho_key(k) for k in keys)
 
 
+def _not_a_slip(keys) -> bool:
+    """Readings that are never boundary slips (R3-8): a colophon ordinal
+    (Navamaṃ, Dasamaṃ, Aṭṭhārasamaṃ; the heading rules judge it) and an
+    abbreviated close ('…pe… amatadvāraṃ āhacca tiṭṭhati itipī”ti'; the
+    peyyāla rules judge it)."""
+    keys = [k for k in keys if k]
+    return bool(keys) and (PEYYALA_TOKEN in keys or all(_ORDINAL_RE.search(k) for k in keys))
+
+
 def _boundary_slips(app, n, base, neighbours, window=BOUNDARY_WINDOW):
     """Unit-boundary slips (the unit boundary drawn a word or two differently).
 
@@ -2709,6 +2718,9 @@ def _boundary_slips(app, n, base, neighbours, window=BOUNDARY_WINDOW):
         new = []
         for r in e["readings"]:
             if r.get("base"):
+                new.append(r)
+                continue
+            if _not_a_slip(r.get("_keys") or ()):
                 new.append(r)
                 continue
             keep = [x for x in r["wits"] if x not in ws]
