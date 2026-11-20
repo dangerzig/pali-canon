@@ -710,6 +710,18 @@ class TestMorphologyStrict:
             assert "particle" in f
 
 
+class TestTitleWordsOnlyAtTitles:
+    def test_ordinals_in_prose_are_not_headings(self):
+        res = collate(pts="vivicc' eva kāmehi paṭhamaṃ jhānaṃ upasampajja viharati dutiyaṃ pi",
+                      sc="vivicceva kāmehi paṭhamajjhānaṃ upasampajja viharati dutiyampi")
+        assert not any(e.get("heading") for e in res["apparatus"])
+
+    def test_body_segment_blocks_title_words(self):
+        toks = {"pts": T("idaṃ vuccati suttaṃ bhikkhave", "pts"), "sc": T("idaṃ vuccati suttanti bhikkhave")}
+        res = cc.collate_tokens(toks, sc_heading=([False] * 4, set()))
+        assert not any(e.get("heading") for e in res["apparatus"])
+
+
 class TestSameLettersNeverParticle:
     @pytest.mark.parametrize("b,r", [
         (("saṃkhārā", "ti"), ("saṅkhārāti",)),
