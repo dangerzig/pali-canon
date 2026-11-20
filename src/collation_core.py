@@ -1521,7 +1521,7 @@ def _peyyala_runs(app, base="pts"):
 _HEADING_WORD_RE = re.compile(
     r"(?:vaggo|vaggā|vaggaṃ|vaggassa|vagge|suttaṃ|suttāni|suttanto|sutta|uddānaṃ|uddānagāthā|"
     r"niṭṭhito|niṭṭhitā|niṭṭhitaṃ|samatto|samattā|samattaṃ|paṇṇāsako|paṇṇāsakaṃ|"
-    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo|jātakaṃ|[aā]padānaṃ|"
+    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo|jātakaṃ|[aā]padānaṃ|ṭhapanā|catukkaṃ|cakukkaṃ|"
     # colophon ordinals: paṭhamaṃ .. dasamaṃ, ekādasamaṃ .., vīsatimaṃ, tiṃsatimaṃ
     r"paṭhamaṃ|dutiyaṃ|tatiyaṃ|catutthaṃ|pañcamaṃ|chaṭṭhaṃ|sattamaṃ|aṭṭhamaṃ|navamaṃ|"
     r"dasamaṃ|[a-zāīūṭḍṇṅñṃḷ]+dasamaṃ|vīsatimaṃ|tiṃsatimaṃ)$")
@@ -1535,8 +1535,8 @@ def _markup_heading(e, sc_heading) -> bool:
     """Heading or uddāna by the SuttaCentral HTML markup, projected through the
     alignment: the entry's M span lies wholly in heading/uddāna segments
     (endsutta, endvagga, uddāna verses, h1-h6, header), or M has nothing there
-    and the place is an uncollated SC title (gap) or lies between two heading
-    tokens. Entries whose M span is partly heading, or that have no M, fall
+    and the place is an uncollated SC title (gap, including the end of the
+    unit) or touches a heading word of M. Entries whose M span is partly heading, or that have no M, fall
     back to the title-word rule (_is_heading)."""
     mask, gaps = sc_heading
     loc = e.get("loc", {}).get("sc")
@@ -1545,7 +1545,9 @@ def _markup_heading(e, sc_heading) -> bool:
     lo, hi = loc
     if hi > lo:
         return all(mask[lo:hi])
-    if not (lo in gaps or (0 < lo < len(mask) and mask[lo - 1] and mask[lo])):
+    # M has nothing here: a title position if an uncollated SC title stood
+    # here, or the place touches a heading word of M (just before or after it)
+    if not (lo in gaps or (lo < len(mask) and mask[lo]) or (0 < lo <= len(mask) and mask[lo - 1])):
         return False
     base_r = next(r for r in e["readings"] if r.get("base"))
     if not base_r.get("_keys"):
