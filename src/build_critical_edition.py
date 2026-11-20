@@ -68,6 +68,7 @@ def build_sutta_critical(collation: dict, edition_id: str, source_path: Path,
         "collection": collation.get("collection"),
         "base": collation.get("base", "pts"),
         "apparatus_status": apparatus_status(collation.get("collection"), collation.get("id")),
+        "excluded_from_stats": collation.get("excluded_from_stats"),
         "witnesses": witnesses,
         "sigla": {w: core.SIGLA[w] for w in witnesses},
         "witness_names": {w: core.WITNESS_NAMES[w] for w in witnesses},
@@ -95,7 +96,7 @@ def build_sutta_critical(collation: dict, edition_id: str, source_path: Path,
 def _dpd_source() -> Optional[str]:
     try:
         from collate_nikaya import get_dpd_validation_source
-        return _rel(Path(get_dpd_validation_source()))
+        return get_dpd_validation_source()
     except Exception:
         return None
 
