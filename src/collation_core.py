@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.9.3"
+ALGORITHM_VERSION = "2.9.4"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
