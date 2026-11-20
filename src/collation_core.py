@@ -1881,18 +1881,43 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     peyyala_contiguous = _peyyala_contiguous(apparatus, toks, base)
     slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
     apparatus = [e for e in apparatus if not e.get("_slip_only")]
+    unit_end = []     # entries after M's last word: per-reading rule (_unit_end_heading)
     for e in apparatus:
         m = _markup_heading(e, sc_heading) if sc_heading is not None else None
-        if m:
+        if m == UNIT_END:
+            e["_unit_end"] = True
+            unit_end.append(e)
+        elif m:
             e["heading"] = True
             e["heading_by"] = "markup"
         elif _title_words_apply(e, sc_heading) and _is_heading(e):
             e["heading"] = True
             e["heading_by"] = "title_words"
+    # titles at the unit end: M's own heading words there (by the markup), the
+    # next unit's title, and the base words of the next-title run
+    titles = [_strip_title_ending("".join(r.get("_keys") or ())) for e in unit_end
+              for r in e["readings"] if "sc" in r["wits"] and r.get("_keys")]
     if next_title:
-        for e in _next_title_run(apparatus, n, next_title):
+        run = _next_title_run(apparatus, n, next_title)
+        if run:
+            titles.append(_strip_title_ending("".join(next_title)))
+            titles.append(_strip_title_ending("".join(
+                k for e in reversed(run) for r in e["readings"] if r.get("base")
+                for k in (r.get("_keys") or ()))))
+        unit_end += [e for e in run if not any(e is x for x in unit_end)]
+    # a witness that writes out an abbreviation at the unit end (peyyāla
+    # readings there) has its other text there counted as the same expansion
+    first = min((e["pts"][0] for e in unit_end), default=n)
+    pey_wits = {w for e in apparatus if e["pts"][1] >= first for r in e["readings"]
+                if r.get("category") == "peyyala" and r.get("_keys") for w in r["wits"]}
+    for e in unit_end:
+        e.pop("_unit_end", None)
+        if _unit_end_heading(e, titles, neighbours or {}, base, pey_wits):
             e["heading"] = True
             e["heading_by"] = "markup"
+        else:
+            e.pop("heading", None)
+            e.pop("heading_by", None)
     apparatus = _merge_omission_runs(apparatus, base)
     duplicate_readings = sum(_merge_duplicate_readings(e, len(witnesses)) for e in apparatus)
     for e in apparatus:
@@ -2322,15 +2347,20 @@ def _markup_heading(e, sc_heading) -> bool:
     if loc is None or not mask:
         return False
     lo, hi = loc
+    # the end of the unit: from here on M has only heading words (its colophon,
+    # 'Pañcamaṃ') or nothing; the other witnesses' text is judged per reading
+    # (_unit_end_heading): Ce's written-out ending is not a title because
+    # another witness's title stands at the same place (R3-3)
+    at_end = all(mask[lo:])
     if hi > lo:
-        return all(mask[lo:hi])
+        return (UNIT_END if at_end else True) if all(mask[lo:hi]) else False
     # M has nothing here: a title position if an uncollated SC title stood
     # here, or the place touches a heading word of M (just before or after it)
     if not (lo in gaps or (lo < len(mask) and mask[lo]) or (0 < lo <= len(mask) and mask[lo - 1])):
         return False
     base_r = next(r for r in e["readings"] if r.get("base"))
     if not base_r.get("_keys"):
-        return True
+        return UNIT_END if at_end else True
     # the base has text here and no witness has anything: the base's own title
     # or uddāna at a title position (AN 3.183-352: Ee prints the nipāta's vagga
     # uddānas after the last sutta, where M has only its colophon)
@@ -2341,7 +2371,7 @@ def _markup_heading(e, sc_heading) -> bool:
     # (the quotative 'ti' M attaches to the last word) keeps the per-reading rule
     m_empty = any(not r.get("_keys") and "sc" in r["wits"] for r in e["readings"])
     if m_empty and (len(base_r["_keys"]) >= 2 or len("".join(base_r["_keys"])) > 4):
-        return True
+        return UNIT_END if at_end else True
     # the base has text here: only the readings the other witnesses insert at the
     # title position are titles; omissions of the base text keep their category
     flagged = False
@@ -2374,8 +2404,8 @@ def _next_title_run(app, n, next_title) -> list:
         if e["pts"][1] != pos:
             break
         base_r = next(r for r in e["readings"] if r.get("base"))
-        if not e.get("heading") and any(r.get("_keys") for r in e["readings"]
-                                        if "sc" in r["wits"] and not r.get("base")):
+        if not (e.get("heading") or e.get("_unit_end")) and any(
+                r.get("_keys") for r in e["readings"] if "sc" in r["wits"] and not r.get("base")):
             break
         words = list(base_r.get("_keys") or ()) + words
         if len(words) > TITLE_MAX_WORDS:
@@ -2389,6 +2419,89 @@ def _next_title_run(app, n, next_title) -> list:
 
 
 TITLE_MAX_WORDS = 4
+UNIT_END = "unit_end"
+# colophon ordinals (paṭhamaṃ … dasamaṃ, ekādasamaṃ, vīsatimaṃ; -o forms)
+_ORDINAL_RE = re.compile(r"(?:paṭham|dutiy|tatiy|catutth|pañcam|chaṭṭh|sattam|aṭṭham|navam|"
+                         r"dasam|rasam|ḷasam|satim|tim)(?:aṃ|o)$")
+
+
+def _strip_title_ending(s):
+    return ortho_key(re.sub(r"(?:suttaṃ|suttanto|sutta|vaggo|vagga)$", "", s))
+
+
+def _title_like(keys, titles) -> bool:
+    """A reading that is itself a title: a title word (_is_title_reading), or
+    at most TITLE_MAX_WORDS words that are colophon ordinals or similar
+    (>= NEXT_TITLE_SIM, or containing it) to one of `titles` (ortho keys
+    without the sutta/vagga ending)."""
+    keys = [k for k in keys if k]
+    if not keys:
+        return False
+    if _is_title_reading(keys):
+        return True
+    if len(keys) > TITLE_MAX_WORDS:
+        return False
+    if all(_ORDINAL_RE.search(k) for k in keys):
+        return True
+    j = _strip_title_ending("".join(keys))
+    return bool(j) and any(t and (j == t or similarity(j, t) >= NEXT_TITLE_SIM
+                                  or (len(t) >= 4 and t in j) or (len(j) >= 2 and j in t))
+                           for t in titles)
+
+
+NEIGHBOUR_REACH = 30   # letters into the next unit
+
+
+def _from_neighbour(keys, heads) -> bool:
+    """The reading's words stand (letters joined, spelling folded) at the
+    beginning of a following unit (within its first NEIGHBOUR_REACH letters):
+    the next text leaking in at the boundary (SN 1.51 Ce 'Kiṃ' of 'Kiṃsu')."""
+    j = ortho_key("".join(keys))
+    return len(j) >= 3 and any(0 <= ortho_key("".join(h)).find(j) <= NEIGHBOUR_REACH
+                               for h in heads if h)
+
+
+def _unit_end_heading(e, titles, neighbours, base, pey_wits=frozenset()) -> bool:
+    """Per-reading heading rule after M's last word (R3-3). There the base's
+    words are title material (M has only its colophon or nothing; the markup
+    rule), and so are M's own words. Another witness's reading is a heading
+    only if it is itself title-like (_title_like against M's heading words,
+    the next unit's title, and the base words); a reading that begins the
+    next unit is a boundary slip; any other text (Ce's written-out ending,
+    'paññāya abhisamayo …') stays counted: a peyyāla expansion stays peyyāla,
+    as does other text of a witness that writes out an abbreviation there
+    (pey_wits); anything else is an addition where the base has only title
+    words. Empty
+    readings (the title not printed) are headings. Returns True when no
+    counted reading is left (a heading entry)."""
+    base_r = next(r for r in e["readings"] if r.get("base"))
+    bk = list(base_r.get("_keys") or ())
+    tl = list(titles) + ([_strip_title_ending("".join(bk))] if bk else [])
+    counted = False
+    for r in e["readings"]:
+        if r.get("base") or r.get("boundary_slip"):
+            continue
+        keys = list(r.get("_keys") or ())
+        m_title = "sc" in r["wits"] and (e.get("loc", {}).get("sc") or (0, 0))[1] > \
+            (e.get("loc", {}).get("sc") or (0, 0))[0]     # M's words here are a heading by the markup
+        if not keys or m_title or _title_like(keys, tl):
+            r["heading"] = True
+            continue
+        heads = [neighbours.get(w, ((), ()))[1] for w in list(r["wits"]) + [base]]
+        if r.get("category") != "peyyala" and _from_neighbour(keys, heads):
+            r["boundary_slip"] = True
+            continue
+        r.pop("heading", None)
+        if r.get("category") != "peyyala" and set(r["wits"]) <= set(pey_wits):
+            r["category"] = "peyyala"
+            r["features"] = list(dict.fromkeys((r.get("features") or []) + ["expansion"]))
+        elif bk and r.get("category") != "peyyala":
+            r["category"] = "addition"
+        counted = True
+    if not counted:
+        return True
+    _recategorize(e)
+    return False
 
 
 def _title_words_apply(e, sc_heading) -> bool:
