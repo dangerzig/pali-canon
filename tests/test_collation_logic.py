@@ -729,6 +729,17 @@ class TestTruncationNeedsEvidence:
         assert far and all(e["category"] != "peyyala" for e in far)
 
 
+class TestEvidentTruncation:
+    def test_cut_word_and_nidana_stay_peyyala(self):
+        res = collate(pts="Sāvatthi Atha kho thullaccayāp", sc="Sāvatthinidānaṃ Atha kho thullaccayāpattikkhandhena")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if not r.get("base")}
+        assert cats == {"peyyala"}
+
+    def test_list_word_is_not_a_title(self):
+        assert not cc._is_title_reading(["suttaṃ", "geyyaṃ", "veyyākaraṇassa", "hetu"])
+        assert cc._is_title_reading(["kaṇṭakīsuttaṃ"]) and cc._is_title_reading(["dasakaṃ", "niṭṭhitaṃ"])
+
+
 class TestTitleWordsOnlyAtTitles:
     def test_ordinals_in_prose_are_not_headings(self):
         res = collate(pts="vivicc' eva kāmehi paṭhamaṃ jhānaṃ upasampajja viharati dutiyaṃ pi",

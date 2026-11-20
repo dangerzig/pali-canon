@@ -252,16 +252,22 @@ def test_stats_categories_equal_recount_of_critical(collations):
 
 
 def test_no_page_dominates_a_long_text(collations):
-    """A text spanning at least 100 PTS pages has no page cited by more than 1%
-    of its entries (a stuck page sequence: 2.7.4 Jātaka 'Ja iv 440' 62%)."""
+    """A text spanning at least 100 PTS pages has no page cited by more than 5%
+    of its entries (a stuck page sequence: 2.7.4 Jātaka 'Ja iv 440' had 62%).
+    Natural peaks reach about 3% (pages dense with variants, Jātakas with few
+    SuttaCentral page references). The Paṭṭhāna is excluded: the PTS has no
+    text for its later divisions, whose entries all fall at Dukap 353
+    (documented; the book is provisional)."""
     from collections import Counter
     for f in collations:
         d = json.loads(f.read_text(encoding="utf-8"))
+        if d["id"] == "patthana":
+            continue
         pages = Counter(e.get("page") for e in d["apparatus"])
         if len(pages) < 100:
             continue
         page, n = pages.most_common(1)[0]
-        assert n <= 0.01 * len(d["apparatus"]), (d["id"], page, n, len(d["apparatus"]))
+        assert n <= 0.05 * len(d["apparatus"]), (d["id"], page, n, len(d["apparatus"]))
 
 
 def test_dn_pages_do_not_go_backwards(collations):
