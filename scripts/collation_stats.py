@@ -149,6 +149,18 @@ def git_commit():
         return None
 
 
+def provenance() -> dict:
+    """Inputs that are not in git: the SuttaCentral markup files (with the
+    bilara-data commit they were read from) and their checksums."""
+    import hashlib
+    out = {}
+    for f in sorted((REPO / "data" / "sc-markup").glob("*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        out[f"data/sc-markup/{f.name}"] = {"sha256": hashlib.sha256(f.read_bytes()).hexdigest(),
+                                           "bilara_commit": d.get("bilara_commit")}
+    return out
+
+
 def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
     scopes = {"all": defaultdict(_new_scope), "reliable": defaultdict(_new_scope),
               "headline": defaultdict(_new_scope)}
@@ -185,6 +197,7 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
         "schema": "collation-stats/1",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "git_commit": git_commit(),
+        "provenance": provenance(),
         "collation_dir": str(collation_dir),
         "algorithm_versions": sorted(v for v in versions if v),
         "base": "pts",

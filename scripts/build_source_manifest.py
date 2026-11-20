@@ -43,6 +43,13 @@ SOURCES = [
      "url": "https://github.com/suttacentral/bilara-data",
      "role": "source of suttacentral-ms and sc-parsed; not distributed (gitignored)",
      "git_clone": True},
+    {"id": "sc-markup", "path": "sc-markup",
+     "edition": "SuttaCentral HTML templates and PTS references (bilara-data html/pli/ms, reference/pli/ms), "
+                "extracted: heading/uddāna segment ids and PTS page references",
+     "digitizer": "SuttaCentral; extracted by scripts/extract_sc_heading_segments.py and extract_sc_pts_refs.py",
+     "url": "https://github.com/suttacentral/bilara-data",
+     "role": "heading/uddāna flags (heading_by 'markup') and Jātaka page citations in the collation",
+     "derived_from": "bilara-data"},
     {"id": "gretil-pts", "path": "gretil-pts",
      "edition": "Pali Text Society editions (various editors, 1877-1949), GRETIL digitization (input by the Dhammakaya Foundation, 1989-1996)",
      "digitizer": "Dhammakaya Foundation / GRETIL (Göttingen)",
@@ -204,6 +211,9 @@ def describe(src: dict, old: dict | None, force: bool) -> dict:
             rec['download_date'] = dt.date.fromtimestamp(oldest).isoformat()
             rec['download_date_basis'] = ('earliest file modification time (download date not recorded); '
                                           f'latest {dt.date.fromtimestamp(newest).isoformat()}')
+    if src.get('derived_from'):
+        rec['bilara_commits'] = {f[0]: json.loads((base / f[0]).read_text()).get('bilara_commit')
+                                 for f in files if f[0].endswith('.json')}
     if src.get('git_clone') and (base / '.git').exists():
         log = subprocess.run(['git', '-C', str(base), 'log', '-1', '--format=%H %cs'],
                              capture_output=True, text=True).stdout.split()
