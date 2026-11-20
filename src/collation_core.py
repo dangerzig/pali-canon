@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.7.1"
+ALGORITHM_VERSION = "2.7.2"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1784,6 +1784,13 @@ def _peyyala_contiguous(app, toks, base="pts", reach=PEYYALA_OWN_REACH):
             if cat not in ("omission", "addition") or r.get("heading") or r.get("boundary_slip"):
                 continue
             hit = [w for w in r["wits"] if w != base and own_mark(w, e)]
+            if cat == "addition" and not hit and any(
+                    rr.get("_keys") and all(k == PEYYALA_TOKEN for k in rr["_keys"])
+                    for rr in e["readings"] if rr is not r):
+                # where the base has nothing, another witness has only its marker:
+                # this witness writes out what that one abbreviates (SN 19.17
+                # Ce 'So tassa kammassa vipākena …' against M '…pe…')
+                hit = [w for w in r["wits"] if w != base]
             if cat == "addition" and not hit:
                 # written out where the base abbreviates, or a passage (4+ words)
                 # written out where another witness abbreviates; a single added
@@ -1794,6 +1801,35 @@ def _peyyala_contiguous(app, toks, base="pts", reach=PEYYALA_OWN_REACH):
             if hit:
                 _split_reading(e, r, hit, cat)
                 n += len(hit)
+    # a written-out passage split over several addition entries at one base
+    # gap (Ce 'So' | 'tassa' | 'kammassa vipākena …'): 4+ added words in all,
+    # with a marker within PEYYALA_WIDE_WINDOW base words, are one expansion
+    import bisect
+    mk = sorted(e["pts"][0] for e in app if any(PEYYALA_TOKEN in r["_keys"] for r in e["readings"]))
+    i = 0
+    while i < len(app):
+        j = i
+        while j + 1 < len(app) and app[j + 1]["pts"] == app[i]["pts"] and app[i]["pts"][0] == app[i]["pts"][1]:
+            j += 1
+        if j > i:
+            p = app[i]["pts"][0]
+            k = bisect.bisect_left(mk, p - PEYYALA_WIDE_WINDOW)
+            if k < len(mk) and mk[k] <= p + PEYYALA_WIDE_WINDOW:
+                words = {}
+                for e in app[i:j + 1]:
+                    for r in e["readings"]:
+                        if r.get("category") == "addition":
+                            for w in r["wits"]:
+                                words[w] = words.get(w, 0) + len(r["_keys"])
+                long_w = {w for w, nw in words.items() if nw >= 4 and w != base}
+                for e in app[i:j + 1]:
+                    for r in list(e["readings"]):
+                        if r.get("category") == "addition":
+                            hit = [w for w in r["wits"] if w in long_w]
+                            if hit:
+                                _split_reading(e, r, hit, "addition")
+                                n += len(hit)
+        i = j + 1
     changed = True
     while changed:
         changed = False

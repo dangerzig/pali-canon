@@ -670,6 +670,15 @@ class TestPeyyalaOwnMarker:
         assert cn.clean_gretil_text("sassato loko tipe asassato").split() == ["sassato", "loko", "ti", "…pe…", "asassato"]
 
 
+class TestExpansionBesideMarker:
+    def test_written_out_where_another_has_only_the_marker(self):
+        res = collate(pts="pāpabhikkhu ahosi sattamaṃ",
+                      sc="pāpabhikkhu ahosi pe sattamaṃ",
+                      bjt="pāpabhikkhu ahosi so tassa kammassa vipākena sattamaṃ")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if r["wits"] == ["bjt"]}
+        assert cats == {"peyyala"}
+
+
 class TestMorphologyStrict:
     @pytest.mark.parametrize("b,r,cat", [
         (("mayaṃ",), ("mayampi",), "addition"),            # enclitic pi added
