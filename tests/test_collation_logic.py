@@ -617,6 +617,16 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestUddanaAtTitlePosition:
+    def test_base_uddana_m_lacks_is_heading(self):
+        toks = {"pts": T("bhikkhave ti yodhā parisā mitto vaggo", "pts"),
+                "sc": T("bhikkhave ti tatiyo paṇṇāsako niṭṭhito"),
+                "bjt": T("bhikkhave ti yodhā parisāmitto vaggo")}
+        mask = [False, False, True, True, True]
+        res = cc.collate_tokens(toks, sc_heading=(mask, {5}))
+        assert all(e.get("heading") for e in res["apparatus"]), [(e["base"], e.get("heading")) for e in res["apparatus"]]
+
+
 class TestWitnessLabelsAndTitles:
     def test_bjt_titles_labels_letters(self):
         import collate_nikaya as cn

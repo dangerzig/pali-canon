@@ -1811,6 +1811,17 @@ def _markup_heading(e, sc_heading) -> bool:
     base_r = next(r for r in e["readings"] if r.get("base"))
     if not base_r.get("_keys"):
         return True
+    # the base has text here and no witness has anything: the base's own title
+    # or uddāna at a title position (AN 3.183-352: Ee prints the nipāta's vagga
+    # uddānas after the last sutta, where M has only its colophon)
+    if all(not r.get("_keys") for r in e["readings"] if not r.get("base")):
+        return True
+    # two or more base words that M lacks at a title position: title or uddāna
+    # material (Ce may print the same uddāna there); a single short base word
+    # (the quotative 'ti' M attaches to the last word) keeps the per-reading rule
+    m_empty = any(not r.get("_keys") and "sc" in r["wits"] for r in e["readings"])
+    if m_empty and (len(base_r["_keys"]) >= 2 or len("".join(base_r["_keys"])) > 4):
+        return True
     # the base has text here: only the readings the other witnesses insert at the
     # title position are titles; omissions of the base text keep their category
     flagged = False
