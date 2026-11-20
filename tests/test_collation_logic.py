@@ -959,6 +959,17 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestUniqueReadings:
+    def test_same_text_one_reading(self):
+        e = {"readings": [{"text": "", "wits": ["pts", "sc"], "base": True},
+                          {"text": "kho me", "wits": ["bjt"], "category": "peyyala", "features": ["addition", "expansion"]},
+                          {"text": "kho me", "wits": ["vri", "thai"], "category": "addition"}]}
+        assert cc._merge_duplicate_readings(e, 5) == 1
+        assert [r["text"] for r in e["readings"]] == ["", "kho me"]
+        r = e["readings"][1]
+        assert r["wits"] == ["vri", "bjt", "thai"] and r["category"] == "addition" and r["expansion_wits"] == ["bjt"]
+
+
 class TestPageBreakHyphen:
     def test_word_divided_by_page_break_is_one_token(self):
         import collate_nikaya as cn
