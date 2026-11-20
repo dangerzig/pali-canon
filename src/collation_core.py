@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.7.0"
+ALGORITHM_VERSION = "2.7.1"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1066,16 +1066,18 @@ def _window_span(units, i, j, w):
 
 LINE_MIN_BASE = 3
 LINE_MAX_BASE = 12
-LINE_MAX_SIM = 0.5
+LINE_MAX_SIM = 0.5          # the run as a whole
+LINE_UNIT_MAX_SIM = 0.6     # each substitution in it
 
 
 def merge_dissimilar_runs(units: list, toks: dict, base: str):
     """A different line or clause aligned word by word (MN 142: Ee 'Sā
     dakkhiṇā n' ev' ubhato visujjhati' against 'Na taṃ dānaṃ vipulapphalanti
-    brūmi'): a run of adjacent units in which some witness differs from the
-    base in every unit and the run's text as a whole is not similar to the
-    base (< 0.5) is one unit, so the line is one reading instead of
-    word-level pieces and a spurious omission. Runs cover 3 to 12 base words.
+    brūmi'): a run of adjacent units in which some witness has other,
+    dissimilar words (similarity < 0.5) in at least two units, with no more
+    additions or omissions than such substitutions, and whose text as a whole
+    is not similar to the base, is one unit, so the line is one reading
+    instead of word-level pieces. Runs cover 3 to 12 base words.
     Returns (units, number of merges)."""
     wits = [w for w in (units[0].spans if units else {}) if w != base]
 
@@ -1089,12 +1091,26 @@ def merge_dissimilar_runs(units: list, toks: dict, base: str):
     while i < len(units):
         best = None
         for w in wits:
-            j = i
-            while (j < len(units) and keys(w, units[j].spans[w]) != keys(base, units[j].spans[base])
-                   and units[j].base[1] - units[i].base[0] <= LINE_MAX_BASE):
+            # units that are substitutions of dissimilar words, with at most one
+            # gap (an addition or omission) for every two substitutions
+            j, subs, gaps, last_sub = i, 0, 0, None
+            while j < len(units) and units[j].base[1] - units[i].base[0] <= LINE_MAX_BASE:
+                kb, kw = keys(base, units[j].spans[base]), keys(w, units[j].spans[w])
+                if kb == kw:
+                    break
+                if kb and kw:
+                    if similarity(ortho_key("".join(kb)), ortho_key("".join(kw))) >= LINE_UNIT_MAX_SIM:
+                        break
+                    subs += 1
+                    last_sub = j
+                else:
+                    gaps += 1
                 j += 1
-            j -= 1
-            if j <= i or units[j].base[1] - units[i].base[0] < LINE_MIN_BASE:
+            if last_sub is None or subs < 2 or gaps > subs:
+                continue
+            # a trailing gap belongs to the line only if it is the last unit
+            j = j - 1 if j - 1 > last_sub and gaps else last_sub
+            if units[j].base[1] - units[i].base[0] < LINE_MIN_BASE:
                 continue
             sw = _window_span(units, i, j, w)
             if sw is None:
