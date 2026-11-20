@@ -1806,6 +1806,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
             e["heading"] = True
             e["heading_by"] = "title_words"
     apparatus = _merge_omission_runs(apparatus, base)
+    duplicate_readings = sum(_merge_duplicate_readings(e, len(witnesses)) for e in apparatus)
     for e in apparatus + slips:
         e.pop("_slip_only", None)
         for r in e["readings"]:
@@ -1815,6 +1816,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
     stats["boundary_slips_suppressed"] = len(slips)
     stats["staggered_units_merged"] = staggered
+    stats["duplicate_readings_merged"] = duplicate_readings
     stats["peyyala_contiguous_readings"] = peyyala_contiguous
     stats["truncations_without_marker_reclassified"] = truncations_undone
     stats["displaced_formula_repairs"] = displaced
@@ -1826,6 +1828,51 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         stats["low_identity_units"] = low_units
     return {"apparatus": apparatus, "stats": stats, "alignment": diag,
             "witnesses": witnesses, "base": base, "boundary_slips": slips}
+
+
+def _merge_duplicate_readings(e, n_av: int) -> int:
+    """One reading per text (schema invariant). The peyyāla rules decide per
+    witness, so one text can end up in two readings (Ce's 'kho me' an
+    expansion, Be's the same words an addition). Their witnesses are merged
+    into one reading; its category is the most significant non-peyyāla one
+    (as for entries), and the witnesses for which the words are a written-out
+    abbreviation are listed in 'expansion_wits'. A non-base reading with the
+    base text joins the base reading. Returns the number of readings merged."""
+    by_text, out, merged = {}, [], 0
+    for r in e["readings"]:
+        t = r["text"]
+        if t in by_text:
+            keep = by_text[t]
+            merged += 1
+            if keep.get("base"):
+                keep["wits"] = sorted(set(keep["wits"]) | set(r["wits"]), key=WITNESSES.index)
+                continue
+            exp = set(keep.get("expansion_wits", []))
+            for x in (keep, r):
+                if x.get("category") == "peyyala" and "expansion" in (x.get("features") or []):
+                    exp |= set(x["wits"])
+            cats = [x.get("category") for x in (keep, r) if x.get("category")]
+            keep["category"] = _primary(cats)
+            feats = []
+            for x in (keep, r):
+                for f in (x.get("features") or []):
+                    if f not in feats:
+                        feats.append(f)
+            if feats:
+                keep["features"] = feats
+            keep["wits"] = sorted(set(keep["wits"]) | set(r["wits"]), key=WITNESSES.index)
+            if exp and keep["category"] != "peyyala":
+                keep["expansion_wits"] = sorted(exp, key=WITNESSES.index)
+            keep.pop("singular", None)
+            if len(keep["wits"]) == 1 and n_av >= 3:
+                keep["singular"] = True
+            continue
+        by_text[t] = r
+        out.append(r)
+    if merged:
+        e["readings"] = out
+        _recategorize(e)
+    return merged
 
 
 def _recategorize(e):
