@@ -1320,9 +1320,26 @@ def _marked(data: dict) -> dict:
     out = {}
     for k, v in data.items():
         if k in LOADER_TO_WITNESS and isinstance(v, dict) and v.get("text"):
-            v = dict(v, text=peyyala.mark(v["text"], k))
+            t = peyyala.mark(v["text"], k)
+            if k in ("vri", "bjt", "thai"):
+                t = mark_nidana(t)
+            v = dict(v, text=t)
         out[k] = v
     return out
+
+
+# Places named in nidāna formulas. 'Sāvatthi nidānaṃ' / 'Sāvatthinidānaṃ'
+# stands for the written-out opening (Tena samayena … Sāvatthiyaṃ viharati …).
+_NIDANA_PLACES = (r"(?:sāvatthi|sāvatthī|sāvatthiyaṃ|rājagaha|rājagahe|rājagahaṃ|vesāli|vesāliyaṃ|"
+                  r"kapilavatthu|kosambi|kosambiyaṃ|bārāṇasi|bārāṇasiyaṃ|campā|campāyaṃ|ālavi|āḷavi|"
+                  r"sāketa|sākete|kammāsadhamma|nāḷandā|pāṭaliputta|kusinārā|uruvelā|gayā)")
+_NIDANA_RE = re.compile(r"(?<![^\W\d_])(" + _NIDANA_PLACES + r")[\s-]*nidānaṃ(?![^\W\d_])", re.IGNORECASE)
+
+
+def mark_nidana(text: str) -> str:
+    """The stock abbreviation of the opening, 'Sāvatthi nidānaṃ', in Be, Ce,
+    and Se: the place name stays, 'nidānaṃ' becomes the peyyāla marker."""
+    return _NIDANA_RE.sub(lambda m: m.group(1) + " …pe… ", text)
 
 
 def _next_unit_title(collection: str, unit_id: str):
