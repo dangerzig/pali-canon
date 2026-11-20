@@ -920,33 +920,41 @@ class TestMarkupHeadings:
 
     def test_unit_end_heading_is_per_reading(self):
         # R3-3: after M's last word Ee prints the next title, Se its colophon
-        # title, and Ce writes out text: only the title readings are headings
+        # title, and Ce writes out the abbreviated text: Ce's reading is
+        # counted (peyyāla), the title readings are headings
         e = {"pts": [9, 10], "readings": [
             {"text": "Nāgo", "wits": ["pts"], "base": True, "_keys": ("nāgo",)},
             {"text": "", "wits": ["sc", "vri"], "category": "omission", "_keys": ()},
             {"text": "maggaṃ bhāveti", "wits": ["bjt"], "category": "lexical", "_keys": ("maggaṃ", "bhāveti")},
             {"text": "nāgasuttaṃ", "wits": ["thai"], "category": "lexical", "_keys": ("nāgasuttaṃ",)}]}
-        assert cc._unit_end_heading(e, [cc._strip_title_ending("nāgasutta")], {}, "pts") is False
+        assert cc._unit_end_heading(e, [cc._strip_title_ending("nāgasutta")], {"bjt"}) is False
         h = {r["text"]: bool(r.get("heading")) for r in e["readings"] if not r.get("base")}
         assert h == {"": True, "maggaṃ bhāveti": False, "nāgasuttaṃ": True}
-        assert e["category"] == "addition"
+        assert e["category"] == "peyyala" and e["readings"][2]["category"] == "peyyala"
 
-    def test_unit_end_title_only_entry_is_heading(self):
+    def test_unit_end_paratext_stays_heading(self):
+        # a homage formula or uddāna words (no abbreviation written out) stay
+        # headings; with M's uddāna in the entry the whole entry is a heading
         e = {"pts": [9, 9], "readings": [
             {"text": "", "wits": ["pts", "sc"], "base": True, "_keys": ()},
             {"text": "Dasamaṃ", "wits": ["vri"], "category": "addition", "_keys": ("dasamaṃ",)},
-            {"text": "Kiṃ", "wits": ["bjt"], "category": "addition", "_keys": ("kiṃ",)}]}
-        nb = {"pts": ((), ("kiṃsu", "chetvā")), "bjt": ((), ("su", "chetvā"))}
-        assert cc._unit_end_heading(e, [], nb, "pts") is True
-        assert [bool(r.get("boundary_slip")) for r in e["readings"]] == [False, False, True]
+            {"text": "sammāsambuddhassa", "wits": ["bjt"], "category": "addition", "_keys": ("sammāsambuddhassa",)}]}
+        assert cc._unit_end_heading(e, []) is True
+        e = {"pts": [9, 9], "loc": {"sc": [3, 5]}, "readings": [
+            {"text": "", "wits": ["pts"], "base": True, "_keys": ()},
+            {"text": "Bālapaṇḍito devadūtañca", "wits": ["sc"], "category": "addition",
+             "_keys": ("bālapaṇḍito", "devadūtañca")},
+            {"text": "paṇḍitabhūmi devadūto", "wits": ["thai"], "category": "peyyala",
+             "_keys": ("paṇḍitabhūmi", "devadūto")}]}
+        assert cc._unit_end_heading(e, [], {"thai"}) is True
 
-    def test_unit_end_expansion_stays_peyyala(self):
+    def test_unit_end_expansion_is_counted(self):
         e = {"pts": [9, 9], "readings": [
             {"text": "", "wits": ["pts", "sc"], "base": True, "_keys": ()},
-            {"text": "paññāya abhisamayo", "wits": ["bjt"], "category": "addition",
-             "_keys": ("paññāya", "abhisamayo")}]}
-        assert cc._unit_end_heading(e, [], {}, "pts", {"bjt"}) is False
-        assert e["readings"][1]["category"] == "peyyala" and e["category"] == "peyyala"
+            {"text": "paññāya abhisamayo", "wits": ["bjt"], "category": "peyyala",
+             "features": ["addition", "expansion"], "_keys": ("paññāya", "abhisamayo")}]}
+        assert cc._unit_end_heading(e, []) is False
+        assert e["category"] == "peyyala" and not e["readings"][1].get("heading")
 
     def test_text_variant_outside_markup_is_kept(self):
         toks = {"pts": T("evaṃ me sutaṃ", "pts"), "sc": T("evaṃ me sūtaṃ")}
