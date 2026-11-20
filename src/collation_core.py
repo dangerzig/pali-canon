@@ -358,7 +358,7 @@ def sandhi_equal(split: tuple, joined: tuple) -> bool:
         # taññevettha; ññ folds to ñ) (R3-4)
         if x[0] not in _VOWELS and y[0] not in _VOWELS:
             fx, fy = x.replace("n", "m"), y.replace("n", "m")
-            if fx == fy or (fx.replace("m", "") == fy.replace("m", "") and fx.replace("m", "")) \
+            if (x.replace("m", "") == y.replace("m", "") and x.replace("m", "")) or fx == fy \
                     or {fx, fy} == {"my", "ñ"}:
                 used.update(js)
                 continue
