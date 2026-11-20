@@ -1333,7 +1333,9 @@ def _morph(x: str, y: str, dpd: bool = False) -> bool:
 
 # Enclitic particles. Attached or dropped, they are not an ending.
 _CLITICS_ATTACHED = ("api", "pi", "yeva", "ñeva", "eva", "va", "ca", "ce")
-_CLITICS_FREE = _CLITICS_ATTACHED + ("ti", "iti", "hi", "nu", "kho")
+_CLITICS_FREE = _CLITICS_ATTACHED + ("ti", "iti", "hi", "nu", "kho", "su", "tu")
+_CLITICS_DPD = ("nu", "su", "tu", "hi", "kho")
+_PARTICLE_WORDS = set(_CLITICS_FREE) | {"vā", "na", "no", "mā", "ve", "va", "ce", "ca", "pi", "api", "ti"}
 _VOWELS = "aāiīuūeo"
 
 
@@ -1368,8 +1370,18 @@ def _clitic_parts(keys: tuple) -> list:
         for x in _CLITICS_ATTACHED:
             if w.endswith(x) and len(w) - len(x) >= 3:
                 todo.append((w[:-len(x)], [x] + c))
+        # ca + eva fused: adhammakammañceva = adhammakammaṃ ca eva
+        if w.endswith("ceva") and len(w) > 7:
+            todo.append((w[:-4], ["ca", "eva"] + c))
         if len(w) > 4 and re.search(r"(?:[āīūeo]|n)ti$", w):
             todo.append((w[:-2], ["ti"] + c))
+        # particles attached only where the DPD analyses the word so (katamannu
+        # = katamaṃ + nu): nu, su, tu, hi, kho
+        if SPLITS is not None and len(keys) == 1:
+            for x in _CLITICS_DPD:
+                if w.endswith(x) and len(w) - len(x) >= 3 and any(
+                        len(p) == 2 and p[1] == x for p in SPLITS(keys[0])):
+                    todo.append((w[:-len(x)], [x] + c))
     return out
 
 
@@ -1440,7 +1452,7 @@ def _elided(x: str, y: str) -> bool:
     consonant has lost its vowel."""
     s_, l_ = (x, y) if len(x) < len(y) else (y, x)
     return (len(l_) - len(s_) == 1 and l_.startswith(s_) and l_[-1] in _VOWELS
-            and s_[-1:] not in _VOWELS + "ṃ" and len(s_) >= 2)
+            and s_[-1:] not in _VOWELS + "ṃ" and len(s_) >= 1)
 
 
 # Morphology from the Digital Pāḷi Dictionary: a callable key -> set of
@@ -1466,13 +1478,23 @@ def _is_morph(x: str, y: str) -> bool:
     known inflections sharing a headword; a form DPD does not know
     (paṭicci, a misspelling) is lexical. Without the DPD: the ending test
     (_morph). Stems of fewer than three letters never count."""
-    if x == y or min(len(x), len(y)) < 4 or _vowel_spelling(x, y):
+    if x == y or _vowel_spelling(x, y):
         return False
     if HEADWORDS is not None:
+        if min(len(x), len(y)) < 2:
+            return False
         hx, hy = HEADWORDS(x), HEADWORDS(y)
         if not hx or not hy:
             return False
+        if min(len(x), len(y)) < 4:
+            # short paradigm forms (pronouns yaṃ / ye): one headword, same first
+            # letter, and neither a particle (ca / ce, ti / te are not one word)
+            if x in _PARTICLE_WORDS or y in _PARTICLE_WORDS:
+                return False
+            return bool(hx & hy) and x[0] == y[0]
         return bool(hx & hy) and _morph(_light_fold(x), _light_fold(y), dpd=True)
+    if min(len(x), len(y)) < 4:
+        return False
     return _morph(_light_fold(x), _light_fold(y))
 
 
