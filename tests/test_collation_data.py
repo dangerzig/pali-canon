@@ -249,3 +249,26 @@ def test_stats_categories_equal_recount_of_critical(collations):
                 count[e["category"]] += 1
     got = {k: v for k, v in stats["scopes"]["all"]["ALL"]["entries_by_category"].items() if v}
     assert dict(count) == got
+
+
+def test_no_page_dominates_a_long_text(collations):
+    """A text spanning at least 100 PTS pages has no page cited by more than 1%
+    of its entries (a stuck page sequence: 2.7.4 Jātaka 'Ja iv 440' 62%)."""
+    from collections import Counter
+    for f in collations:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        pages = Counter(e.get("page") for e in d["apparatus"])
+        if len(pages) < 100:
+            continue
+        page, n = pages.most_common(1)[0]
+        assert n <= 0.01 * len(d["apparatus"]), (d["id"], page, n, len(d["apparatus"]))
+
+
+def test_dn_pages_do_not_go_backwards(collations):
+    import re
+    for f in collations:
+        if f.parent.name != "dn":
+            continue
+        d = json.loads(f.read_text(encoding="utf-8"))
+        nums = [int(re.search(r"(\d+)$", e["page"]).group(1)) for e in d["apparatus"] if e.get("page")]
+        assert all(b >= a for a, b in zip(nums, nums[1:])), d["id"]
