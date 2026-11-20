@@ -114,7 +114,7 @@ ABHIDHAMMA_TEXTS = [
     # Yamaka: combined (split points differ across witnesses — GRETIL/BJT at 7/8, SC at 5/6, VRI 3 vols)
     ('yamaka', 'yamaka', ['abh03m4.mul', 'abh03m5.mul', 'abh03m6.mul'], 'yamaka', ['yamaka1', 'yamaka2'], 'yamaka'),
     # Patthana: combined (GRETIL has 4 files: patthana1-3 + patthana_duka)
-    ('patthana', 'patthana', ['abh03m7.mul', 'abh03m8.mul', 'abh03m10.mul', 'abh03m11.mul'], 'patthana', ['patthana1', 'patthana2'], 'patthana'),
+    ('patthana', 'patthana', ['abh03m7.mul', 'abh03m8.mul', 'abh03m9.mul', 'abh03m10.mul', 'abh03m11.mul'], 'patthana', ['patthana1', 'patthana2'], 'patthana'),
 ]
 
 # Cache for SC JSON files (avoids re-reading per sutta)

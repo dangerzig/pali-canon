@@ -60,6 +60,7 @@ def parse_vinaya():
 
     for vf in vin_files:
         if vf.stat().st_size == 0:
+            print(f"  WARNING: {vf.name} is empty; not parsed")
             continue
 
         data = parse_vri_file(vf)
@@ -99,6 +100,7 @@ def parse_sutta_nikaya(code: str, name: str, file_pattern: str):
 
     for sf in files:
         if sf.stat().st_size == 0:
+            print(f"  WARNING: {sf.name} is empty; not parsed")
             continue
 
         data = parse_vri_file(sf)
@@ -141,6 +143,7 @@ def parse_khuddaka():
 
     for kf in files:
         if kf.stat().st_size == 0:
+            print(f"  WARNING: {kf.name} is empty; not parsed")
             continue
 
         data = parse_vri_file(kf)
@@ -183,6 +186,9 @@ def parse_abhidhamma():
 
     for af in files:
         if af.stat().st_size == 0:
+            # Never skip silently: abh03m9 was committed empty (v1 write race) and,
+            # once restored, was missing from vri-parsed because of this skip.
+            print(f"  WARNING: {af.name} is empty; not parsed")
             continue
 
         data = parse_vri_file(af)
