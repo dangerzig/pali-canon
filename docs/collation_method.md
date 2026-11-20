@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.1.2)
+# Five-witness collation: method (algorithm 2.2.3)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -45,6 +45,18 @@ by `src/peyyala.py` in every witness) become one marker token,
 so that an abbreviation in one witness is aligned with the abbreviation or the
 written-out text in another. SuttaCentral's editorial headings (segment ids
 ending in `.0`) are not part of M's text and are excluded.
+
+**PTS editorial apparatus (methods note).** The digitized PTS text contains, besides the
+Pāli, the editors' apparatus: word abbreviations with a full stop (*c. u.* for
+*cittassa upakkileso*, *ā. u. dh.*, *Y. kāma. t. vici.* in the Yamaka), truncated words
+(*a- a-*), the Paṭṭhāna's count tables (*H 3 K 3 Āh 3*), GRETIL text references
+(*Sn_IV,1.1(=766):*, *ApTha_1,1.1*), cross-reference notes (*(Cfr. Dhp. vv.328-30)*),
+English editorial sentences, list markers (*(i)*, *(ix, a)*), and section numerals.
+Abbreviations become the abbreviation marker; references, notes, English sentences,
+and numerals are removed. Forms with elision (*t' eva*, *tv eva*, *'si*) are text and
+are kept. A corpus test checks that fewer than 0.1% of apparatus entries have a PTS
+word that is not a plausible Pāli word, and that no unit loses more than a fifth of
+its PTS words in cleaning.
 
 **PTS page breaks (methods note).** The GRETIL text carries the printed page
 breaks (`[page 002]`, and in DN running-head lines such as `D. i. 1. 7] OF
@@ -148,12 +160,16 @@ absent from the dictionary, theirs is present) and labelled many Ee word
 divisions (*yev*, *evam*) and genuine readings (*ubbillāvitā*) as errors.
 
 **Abbreviation against written-out text (methods note).** When one witness
-abbreviates a passage (*pe*) that another writes out, the written-out words
-have no counterpart in the abbreviating witness. Such readings are not
-counted as omissions or additions: in every run of adjacent entries that
-contains an abbreviation marker in any witness, omission and addition readings
-are labelled *peyyāla* (feature `expansion`), and consecutive entries of this
-kind by the same witnesses are merged into one.
+abbreviates a passage (*pe*) that another writes out, only the abbreviation itself
+is set aside. A reading containing the marker is compared with the other reading
+with the marker and the written-out words removed, so a spelling, division, or
+inflection difference next to an abbreviation keeps its category (*vacī-saṃkhārā
+…pe…* against *vacīsaṅkhārā* is orthographic). In a run of adjacent entries, an
+omission by a witness that abbreviates in the run, or an addition where the base
+abbreviates, is labelled *peyyāla* (feature `expansion`); other readings keep their
+category, and an entry's category is its most significant non-peyyāla category.
+Consecutive expansion entries by the same witnesses are merged. Peyyāla entries are
+reported separately and excluded from variant totals.
 
 **Unit-boundary slips (methods note).** The unit boundaries of different
 editions can differ by a word or two (an opening *evaṃ me* assigned to the end
