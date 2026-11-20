@@ -70,8 +70,12 @@ KN_TEXTS = [
     ('pv', 'petavatthu', 's0507m.mul', 'petavatthu', 'pv'),
     ('thag', 'theragatha', 's0508m.mul', 'theragatha', 'thag'),
     ('thig', 'therigatha', 's0509m.mul', 'therigatha', 'thig'),
-    ('tha-ap', 'apadana', 's0510m1.mul', 'apadana1', 'tha-ap'),  # Thera-apadāna (part 1)
-    ('thi-ap', 'apadana', 's0510m2.mul', 'apadana2', 'thi-ap'),  # Therī-apadāna (part 2), same GRETIL file
+    # VRI and BJT split the Apadāna into volumes that do not follow the
+    # Thera/Therī division (VRI s0510m2 and BJT apadana2 carry the last
+    # Thera-apadāna vaggas too), so both books are loaded and split at the
+    # Therī-apadāna heading (split_apadana).
+    ('tha-ap', 'apadana', ['s0510m1.mul', 's0510m2.mul'], 'apadana', 'tha-ap'),  # Thera-apadāna
+    ('thi-ap', 'apadana', ['s0510m1.mul', 's0510m2.mul'], 'apadana', 'thi-ap'),  # Therī-apadāna
     ('bv', 'buddhavamsa', 's0511m.mul', 'buddhavamsa', 'bv'),
     ('cp', 'cariyapitaka', 's0512m.mul', 'cariyapitaka', 'cp'),
     ('ja', 'jataka', ['s0513m.mul', 's0514m.mul'], 'jataka', 'ja'),  # VRI Jātaka has two books  # Jātaka vol 1 (GRETIL has jataka1-6, BJT has jataka1-6)
@@ -114,7 +118,7 @@ ABHIDHAMMA_TEXTS = [
     # Yamaka: combined (split points differ across witnesses — GRETIL/BJT at 7/8, SC at 5/6, VRI 3 vols)
     ('yamaka', 'yamaka', ['abh03m4.mul', 'abh03m5.mul', 'abh03m6.mul'], 'yamaka', ['yamaka1', 'yamaka2'], 'yamaka'),
     # Patthana: combined (GRETIL has 4 files: patthana1-3 + patthana_duka)
-    ('patthana', 'patthana', ['abh03m7.mul', 'abh03m8.mul', 'abh03m10.mul', 'abh03m11.mul'], 'patthana', ['patthana1', 'patthana2'], 'patthana'),
+    ('patthana', 'patthana', ['abh03m7.mul', 'abh03m8.mul', 'abh03m9.mul', 'abh03m10.mul', 'abh03m11.mul'], 'patthana', ['patthana1', 'patthana2'], 'patthana'),
 ]
 
 # Cache for SC JSON files (avoids re-reading per sutta)
@@ -178,8 +182,8 @@ _PTS_REF_RE = re.compile(
     r"(?<![\w])[A-ZĀĪŪ][A-Za-zāīūṭḍṇṅñṃḷ]{0,9}_[^\s/|]*(?:\s\.\d[\d.,]*)?"
     r"|\((?:Cfr|cf|Cf|=|see|See|vide|Comp|The|This|N\.\s?B|Note|Read)\b[^)]{0,300}\)"
     r"|\((?:[ivxlc]+|\d+|[a-z]|[IVXLC]+(?:\s*-+\s*[IVXLC]+)?)(?:\s*,\s*(?:[a-z]|\d+|[ivxlc]+))*\)"
-    r"|(?<![\w'’-])(?=[IVXLC])X{0,3}(?:IX|IV|V?I{0,3})\s?\.?-*(?![\w'’])"
-    r"|(?<![\w'’-])(?=[ivxlc]{2})x{0,3}(?:ix|iv|v?i{0,3})(?:\.|(?=\s*[)\]]))(?![\w'’-])")
+    r"|(?<![\w'’-])(?=[IVXLCDM])M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})\s?\.?-*(?![\w'’])"
+    r"|(?<![\w'’-])(?=[ivxlc]{2})c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?:\.|(?=\s*[)\]]))(?![\w'’-])")
 # Paṭṭhāna count tables: "H 3 K 3 Āh 3 Avg 3", "Na-Ās 9", "No-Nat 1": the cells
 # abbreviate the computed combinations (marked as abbreviation).
 _PTS_TABLE_RE = re.compile(
@@ -263,6 +267,24 @@ def _strip_repeated_heads(text: str) -> str:
     return pat.sub(r"\1", text)
 
 
+# The PTS Yamaka and Paṭṭhāna abbreviate almost every repeated word ("Y. kāma.
+# anuseti, t. vici.", "itthind …", "aññātāvind"): in these books a word followed by
+# a full stop and a lower-case word, and any word ending in a consonant other than
+# m/n/ṃ that is not an elision before a vowel, is an abbreviation.
+DENSE_ABBREVIATION_BOOKS = ("yamaka", "patthana")
+_DENSE_STOP_RE = re.compile(rf"(?<![{_L_PTS}'’-])([a-zāīūṭḍṇṅñṃḷ]{{1,5}}|[A-ZĀĪŪ])\.(?=\s+[a-zāīūṭḍṇṅñṃḷ…]|\s*…)")
+_DENSE_FULL_WORDS = frozenset("hoti atthi natthi ca pi ti vā na no so sā taṃ yaṃ te ye me tattha ettha "
+                              "eva iti kho pana idha puna ekaṃ dve tīṇi nava cha satta pañca dasa".split())
+_DENSE_STUB_RE = re.compile(
+    rf"(?<![{_L_PTS}'’-])[{_L_PTS}]*[kgcjṭḍtdpbṅñṇyrlḷvsh](?![{_L_PTS}'’-])\.?"
+    rf"(?=\s+[^\saāiīuūeoAĀIĪUŪEO'’\x00]|\s*$|\s*…)")
+
+
+def dense_abbreviations(text: str) -> str:
+    text = _DENSE_STOP_RE.sub(lambda m: m.group(0) if m.group(1) in _DENSE_FULL_WORDS else " …pe… ", text)
+    return _DENSE_STUB_RE.sub(" …pe… ", text)
+
+
 def clean_gretil_text(text: str) -> str:
     """Clean a GRETIL (PTS) text.
 
@@ -286,6 +308,11 @@ def clean_gretil_text(text: str) -> str:
     text = _PTS_ABBREV_RE.sub(" …pe… ", text)
     text = _PTS_REF_RE.sub(" ", text)
     text = _strip_english(text)
+    # English editorial words left standing alone: 'X reading Y' / 'read Y' are
+    # substitution instructions for an abbreviated repeat (peyyāla); the others
+    # ('the', 'of', 'also', 'see', ...) are remnants of notes. None is a Pāli word.
+    text = re.sub(r"(?<![^\W\d_])(?:[Rr]eading|[Rr]ead)(?![^\W\d_])", " …pe… ", text)
+    text = re.sub(r"(?<![^\W\d_'’-])(?:[Tt]he|of|[Aa]lso|see|for|and|omits?|adds?)(?![^\W\d_'’-])", " ", text)
     text = _PTS_TABLE_RE.sub(" …pe… ", text)
     text = _PTS_WORD_ABBREV_RE.sub(_abbrev_word, text)
     text = _PTS_TRUNC_RE.sub(_trunc, text)
@@ -316,13 +343,33 @@ def clean_vri_text(text: str) -> str:
     """Remove VRI-specific markers."""
     text = re.sub(r'^\d+\s+\.', '', text, flags=re.MULTILINE)
     text = re.sub(r'^.*suttaṃ\s*$', '', text, flags=re.MULTILINE | re.IGNORECASE)
+    # editorial question labels of the Yamaka and similar: (Ka) (Kha) (Ga) (Gha) (Ṅa)
+    text = re.sub(r'\((?:Ka|Kha|Ga|Gha|Ṅa|Ca|Cha)\)', ' ', text)
     return text
 
 
 def clean_bjt_text(text: str) -> str:
     """Remove BJT-specific markers (section/sutta numbers)."""
+    # transcribers' notes in English ("[Page 24 of BJT is Missing]", "[Two and
+    # half pages missing 2.]", "[Para missing 3.]", "[a. PTS Page 258]") and the
+    # filler typed over missing pages ("kakakaka…", "aaaaaa")
+    text = re.sub(r'\[[^\]\n]*\b(?:[Mm]issing|[Pp]ages?|[Pp]ara|[Ss]ection|[Vv]erse|[Ww]rong|PTS|PTA|BJT|jtb)\b[^\]\n]*\]',
+                  ' ', text)
+    text = re.sub(r'(?<![^\W\d_])(?:ka){3,}(?![^\W\d_])|(?<![^\W\d_])a{4,}(?![^\W\d_])', ' ', text)
     text = re.sub(r'^\s*\d+\.\s*$', '', text, flags=re.MULTILINE)
     text = re.sub(r'^\d+\.[ ]+\d+\.[ ]+\d+(?:\.[ ]+\d+)?\.?\s*$', '', text, flags=re.MULTILINE)
+    # Kathāvatthu speaker and section labels: "Sa." (sakavādī), "Pa." (paravādī),
+    # "Pu:", "Anu:", "Paṭiññā:", "Paṭikkhepo:", "Paravādipaṭikammaṃ:", "Nigamana-1."
+    text = re.sub(r'(?m)^\s*(?:Sa|Pa)\.\s+', ' ', text)
+    # the same labels inside a line, without the stop ("…pe… Sa sotāpannassa",
+    # "Paṭi na hevaṃ"): capitalized label words standing alone
+    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Pu|Anu|Pā|Ni|Ṭha|Vi)'
+    # chained speaker labels too: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
+    text = re.sub(r'(?<![\w\'’-])' + _L + r'(?:[.:]+' + _L + r')*[.:]*(?![\w\'’-])(?=\s)', ' ', text)
+    # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")
+    text = re.sub(r'-\s*pe\s*-?(?=[^\W\d_])', ' …pe… ', text)
+    text = re.sub(r'(?m)(?:^|(?<=\s))(?:Pu|Anu|Paṭiññā|Paṭikkhepo|Ṭhapanā|Pāpanā|Ropanā|Upanayana|'
+                  r'Niggaho|Nigamana|[A-ZĀ][a-zāīūṭḍṇṅñṃḷ]*paṭikammaṃ)(?:-\d+)?\s*[:.](?=\s)', ' ', text)
     return text
 
 
@@ -347,6 +394,11 @@ def is_sc_heading(seg_id: str) -> bool:
     return tail == '0' or tail.endswith('.0')
 
 
+def sc_pali(seg: dict) -> str:
+    """A segment's Pāli without the HTML markup some SC texts carry (<b>Kiṃ sīlan</b>ti)."""
+    return re.sub(r"<[^>]{1,40}>", "", seg.get('pali', '') or '')
+
+
 def clean_sc_segments(segments: list) -> str:
     """Extract and clean SC text from segments (headings excluded)."""
     text_parts = []
@@ -354,7 +406,7 @@ def clean_sc_segments(segments: list) -> str:
         seg_id = seg.get('id', '')
         if is_sc_heading(seg_id):
             continue
-        pali = seg.get('pali', '')
+        pali = sc_pali(seg)
         if pali:
             text_parts.append(pali)
     return ' '.join(text_parts)
@@ -490,7 +542,27 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
                 'raw_text': raw_text,
             }
 
+    if sc_abbrev in ('tha-ap', 'thi-ap'):
+        for w in ('vri', 'bjt'):
+            if w in data:
+                data[w]['text'] = split_apadana(data[w]['text'], sc_abbrev)
+                data[w].pop('raw_text', None)
     return data
+
+
+_THERI_APADANA_RE = re.compile(r'Ther[īi]\s*apad[āa]na\s*pāḷi', re.IGNORECASE)
+
+
+def split_apadana(text: str, part: str) -> str:
+    """Thera-apadāna (part 'tha-ap') or Therī-apadāna ('thi-ap') from a text
+    holding the whole Apadāna, split at the Therī-apadāna heading (VRI
+    'Therīapadānapāḷi', BJT 'Therī apadāna pāḷi'). The text is returned whole,
+    with a warning, if the heading is missing."""
+    m = _THERI_APADANA_RE.search(text)
+    if not m:
+        warnings.warn(f"Therī-apadāna heading not found; {part} uses the whole Apadāna", UserWarning)
+        return text
+    return text[:m.start()].strip() if part == 'tha-ap' else text[m.start():].strip()
 
 
 def _load_sc_canonical(collection: str, sc_name) -> dict | None:
@@ -513,6 +585,74 @@ def _load_sc_canonical(collection: str, sc_name) -> dict | None:
     if not segs:
         return None
     return {"segments": segs, "text": clean_sc_segments(segs)}
+
+
+def order_sc_by_reference(segments: list, ref_text: str, k: int = 6) -> tuple:
+    """Put SuttaCentral text units (segment-id prefixes such as vb10, kv1.10,
+    pli-tv-bu-vb-pc12) into the order of a reference witness.
+
+    The SC Vinaya and Abhidhamma book files list their text units in lexical id
+    order (vb10..vb18, vb1..vb9; kv1.10 before kv1.1; Suttavibhaṅga rule classes
+    alphabetically), not in book order. Each unit is located in the reference
+    text (VRI, which transmits the same recension) by the first of its word
+    k-grams that occurs exactly once there; units are sorted by that position,
+    and units not found keep their relative order at the end. Segment order
+    within a unit is unchanged. Returns (segments, report)."""
+    from collections import Counter, OrderedDict
+    groups = OrderedDict()
+    for seg in segments:
+        groups.setdefault(seg.get("id", "").split(":")[0], []).append(seg)
+    ref = core.tokenize_witness(ref_text, "vri").keys
+    grams = Counter(tuple(ref[i:i + k]) for i in range(len(ref) - k + 1))
+    first = {}
+    for i in range(len(ref) - k + 1):
+        g = tuple(ref[i:i + k])
+        if grams[g] == 1:
+            first[g] = i
+    placed, unplaced = [], []
+    for n, (prefix, segs) in enumerate(groups.items()):
+        keys = core.tokenize_witness(clean_sc_segments(segs), "sc").keys
+        pos = None
+        for i in range(0, max(0, len(keys) - k + 1)):
+            g = tuple(keys[i:i + k])
+            if g in first:
+                pos = first[g] - i
+                break
+        (placed if pos is not None else unplaced).append((pos if pos is not None else 0, n, prefix, segs))
+    placed.sort(key=lambda x: (x[0], x[1]))
+    order = placed + unplaced
+    out = [seg for _, _, _, segs in order for seg in segs]
+    moved = sum(1 for a, b in zip([p for _, _, p, _ in order], groups.keys()) if a != b)
+    return out, {"units": len(groups), "reordered_positions": moved,
+                 "not_found_in_reference": [p for _, _, p, _ in unplaced]}
+
+
+def _natural_key(prefix: str):
+    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", prefix)]
+
+
+def _reorder_sc(data: dict) -> dict:
+    """Book order for the SC units of a Vinaya or Abhidhamma book: natural id order
+    (vb1 .. vb18; kv1.1 .. kv1.10), which is SuttaCentral's numbering of the book;
+    for the Suttavibhaṅga, whose ids name rule classes (pj, ss, ay, np, pc, pd, sk,
+    as), the order of the VRI text (order_sc_by_reference)."""
+    sc = data.get("sc")
+    if not (sc and sc.get("segments")):
+        return data
+    segs = sc["segments"]
+    if any("-vb-" in seg.get("id", "") for seg in segs) and data.get("vri", {}).get("text"):
+        segs, rep = order_sc_by_reference(segs, data["vri"]["text"])
+        rep["method"] = "content (VRI)"
+    else:
+        from collections import OrderedDict
+        groups = OrderedDict()
+        for seg in segs:
+            groups.setdefault(seg.get("id", "").split(":")[0], []).append(seg)
+        keys = sorted(groups, key=_natural_key)
+        segs = [x for k in keys for x in groups[k]]
+        rep = {"method": "natural id order", "units": len(keys)}
+    data["sc"] = {"segments": segs, "text": clean_sc_segments(segs), "order_report": rep}
+    return data
 
 
 def load_text_data_vinaya(name: str, gretil_name: str, vri_codes: list,
@@ -617,7 +757,8 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
             gretil = json.loads(gretil_file.read_text())
             raw_text = gretil.get('text', '')
             data['gretil'] = {
-                'text': clean_gretil_text(raw_text),
+                'text': (dense_abbreviations(clean_gretil_text(raw_text))
+                         if name in DENSE_ABBREVIATION_BOOKS else clean_gretil_text(raw_text)),
                 'raw_text': raw_text,
                 'volume': gretil.get('volume'),
             }
@@ -629,7 +770,8 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
                 combined_text = []
                 for gf in gretil_files:
                     g = json.loads(gf.read_text())
-                    combined_text.append(clean_gretil_text(g.get('text', '')))
+                    c = clean_gretil_text(g.get('text', ''))
+                    combined_text.append(dense_abbreviations(c) if name in DENSE_ABBREVIATION_BOOKS else c)
                 data['gretil'] = {
                     'text': ' '.join(combined_text),
                     'files': [f.name for f in gretil_files]
@@ -726,8 +868,41 @@ def sc_token_segments(segments: list):
         sid = seg.get("id", "")
         if is_sc_heading(sid) or not seg.get("pali"):
             continue
-        ids.extend([sid] * len(core.tokenize_witness(seg["pali"], "sc")))
+        ids.extend([sid] * len(core.tokenize_witness(sc_pali(seg), "sc")))
     return ids
+
+
+_HEADING_SEGS = None
+
+
+def heading_segments() -> frozenset:
+    """SC segment ids marked as headings or uddāna in the bilara-data HTML
+    templates (data/sc-markup/heading_segments.json, written by
+    scripts/extract_sc_heading_segments.py); empty if the file is missing."""
+    global _HEADING_SEGS
+    if _HEADING_SEGS is None:
+        f = DATA_DIR / "sc-markup" / "heading_segments.json"
+        _HEADING_SEGS = frozenset(json.loads(f.read_text())["segments"]) if f.exists() else frozenset()
+    return _HEADING_SEGS
+
+
+def sc_heading_markers(segments: list):
+    """(mask, gaps) for the SC token stream of sc_token_segments: mask[i] is
+    True when token i lies in a heading or uddāna segment by the HTML markup;
+    gaps holds the token positions where an SC title segment that is not
+    collated (is_sc_heading) stood, i.e. where the other witnesses' version of
+    that title is aligned against nothing in M."""
+    hs = heading_segments()
+    mask, gaps = [], set()
+    for seg in segments:
+        sid = seg.get("id", "")
+        if is_sc_heading(sid):
+            gaps.add(len(mask))
+            continue
+        if not seg.get("pali"):
+            continue
+        mask.extend([sid in hs] * len(core.tokenize_witness(sc_pali(seg), "sc")))
+    return mask, gaps
 
 
 # ==================== Concordance units (DN, MN, SN, AN) ====================
@@ -824,7 +999,7 @@ def _marked(data: dict) -> dict:
 
 
 def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str = "",
-                   neighbours: dict = None) -> dict:
+                   neighbours: dict = None, hub: str = None) -> dict:
     """Collate the loaded witness texts of one unit."""
     data = _marked(data)
     present = {LOADER_TO_WITNESS[k]: v for k, v in data.items() if k in LOADER_TO_WITNESS}
@@ -841,8 +1016,12 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
         sc_segments = sc_token_segments(present["sc"]["segments"])
         if len(sc_segments) != len(toks.get("sc", [])):
             sc_segments = None
+    sc_heading = None
+    if sc_segments is not None:
+        sc_heading = sc_heading_markers(present["sc"]["segments"])
     res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
-                              page_prefix=page_prefix, neighbours=neighbours)
+                              page_prefix=page_prefix, neighbours=neighbours, hub=hub,
+                              sc_heading=sc_heading)
     out = {
         "schema": "collation/2",
         "algorithm_version": core.ALGORITHM_VERSION,
@@ -854,6 +1033,7 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
         "word_counts": {w: len(toks[w]) for w in res["witnesses"]},
         "pts_page_breaks": len(toks["pts"].page_breaks),
         "alignment": res["alignment"],
+        "alignment_hub": hub,
         "stats": res["stats"],
         "boundary_slips": res["boundary_slips"],
         "apparatus": res["apparatus"],
@@ -871,13 +1051,14 @@ def collate_text_kn(sc_abbrev, gretil_name, vri_code, bjt_name=None, thai_name=N
 
 
 def collate_text_vinaya(name, gretil_name, vri_codes, sc_name=None, bjt_name=None, thai_name=None) -> dict:
-    data = load_text_data_vinaya(name, gretil_name, vri_codes, sc_name, bjt_name, thai_name)
+    data = _reorder_sc(load_text_data_vinaya(name, gretil_name, vri_codes, sc_name, bjt_name, thai_name))
     return collate_loaded(name, "vinaya", data)
 
 
 def collate_text_abhidhamma(name, gretil_name, vri_codes, sc_name=None, bjt_name=None, thai_name=None) -> dict:
-    data = load_text_data_abhidhamma(name, gretil_name, vri_codes, sc_name, bjt_name, thai_name)
-    return collate_loaded(name, "abhidhamma", data)
+    data = _reorder_sc(load_text_data_abhidhamma(name, gretil_name, vri_codes, sc_name, bjt_name, thai_name))
+    # M is the hub: Be, Ce, Se are aligned with M (same written-out structure)
+    return collate_loaded(name, "abhidhamma", data, hub="sc")
 
 
 # ==================== Running whole collections ====================

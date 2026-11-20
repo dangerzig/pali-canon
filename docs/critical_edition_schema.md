@@ -34,6 +34,7 @@ listed does not exist for it and is never counted as agreeing or differing.
 | `schema_version` | int | `2` |
 | `collection` | string | `dn`, `mn`, `sn`, `an`, `kn`, `vinaya`, `abhidhamma` |
 | `base` | string | base witness key (`pts`) |
+| `apparatus_status` | string | `final`, or `provisional` where alignment quality is below the review targets. Set per collection or per book in `data/collation/_apparatus_status.json` (keys `abhidhamma` or `abhidhamma/patthana`; a book's entry overrides its collection's) |
 | `witnesses` | string[] | witnesses present for this text, in key order |
 | `sigla`, `witness_names` | object | key → siglum / full name |
 | `word_counts` | object | tokens per witness |
@@ -57,6 +58,7 @@ listed does not exist for it and is never counted as agreeing or differing.
 | `loc` | object | per non-base witness: `[lo, hi]` token span in that witness (`lo == hi`: empty reading at that position) |
 | `page` | string | PTS page of the base span, e.g. `D i 3` (only where the GRETIL text carries page breaks) |
 | `sc_seg` | string | SuttaCentral segment id at the M reading, e.g. `dn1:1.6.3` |
+| `heading` | bool | entry in a title, heading, vagga or uddāna name (PTS title in capitals, or a reading with a title word such as …vaggo, …suttaṃ, …suttāni, uddānaṃ, niṭṭhito, samatto); left out of category totals |
 
 Reading object:
 

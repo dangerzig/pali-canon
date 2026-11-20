@@ -404,6 +404,20 @@ class TestCollatorGlue:
         for raw, keys in cases:
             assert cc.tokenize_witness(cn.clean_gretil_text(raw), "pts").keys == keys, raw
 
+    def test_witness_editorial_labels(self):
+        import collate_nikaya as cn
+        assert cc.tokenize_witness(cn.clean_vri_text("1 . (Ka) ye keci (Kha) ye vā"), "vri").keys == ["ye", "keci", "ye", "vā"]
+        assert cc.tokenize_witness(cn.clean_bjt_text("vattabbe?\n\nSa. Paṭikkhepo: nahevaṃ\n\nPa. Pu: puggalo"), "bjt").keys == ["vattabbe", "nahevaṃ", "puggalo"]
+        assert cc.tokenize_witness(cn.clean_sc_segments([{"id": "ps1.1:1.1", "pali": "<b>Kiṃ sīlan</b>ti cetanā"}]), "sc").keys == ["kiṃ", "sīlanti", "cetanā"]
+        assert cc.tokenize_witness(cn.clean_gretil_text("ARIYAVAGGO CXLV. Sāvatthi CCI kho"), "pts").keys == ["ariyavaggo", "sāvatthi", "kho"]
+
+    def test_dense_abbreviation_books(self):
+        import collate_nikaya as cn
+        raw = "Y. kāma. anuseti, t. vici. anusetīti? Āmantā. tesaṃ itthind na uppajjati hoti. tassa tv eva"
+        keys = cc.tokenize_witness(cn.dense_abbreviations(cn.clean_gretil_text(raw)), "pts").keys
+        assert keys == ["pe", "anuseti", "pe", "anusetīti", "āmantā", "tesaṃ", "pe", "na", "uppajjati",
+                        "hoti", "tassa", "tv", "eva"]
+
     def test_sc_headings_excluded(self):
         import collate_nikaya as cn
         assert cn.is_sc_heading("dn1:0.2") and cn.is_sc_heading("dn1:1.0") and cn.is_sc_heading("dn1:1.11.0")
@@ -538,6 +552,168 @@ class TestPeyyalaPerReading:
         res = collate(pts="eko dve tayo cattāro", thai="eko pe cattāro", bjt="eko dve bhikkhave tayo cattāro")
         cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if r["wits"] == ["bjt"]}
         assert "addition" in cats
+
+
+class TestPeyyalaWindowAndHeadings:
+    def test_written_out_near_but_not_adjacent_to_pe(self):
+        # sn35.101-like: Ce writes out; Ee abbreviates three words later
+        res = collate(pts="taṃ vo pahīnaṃ hitāya sukhāya bhavissati pe mano na",
+                      bjt="taṃ vo pahīnaṃ kāyo na tumhākaṃ taṃ pajahatha hitāya sukhāya bhavissati sotaṃ mano na")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if not r.get("base")}
+        assert "addition" not in cats
+
+    def test_heading_flagged_and_not_counted(self):
+        res = collate(pts="dhammo Vasavatti atha", sc="dhammo Vasavattisuttāni atha")
+        e = res["apparatus"][0]
+        assert e.get("heading") is True
+        assert sum(res["stats"]["entries_by_category"].values()) == 0
+        assert res["stats"]["heading_entries"] == 1
+
+    def test_heading_per_reading(self):
+        # sn52.5: Se sārīputto is a spelling variant; Ce kaṇṭakīsuttaṃ is a title
+        res = collate(pts="atha Sāriputto āyasmā", thai="atha sārīputto āyasmā",
+                      bjt="atha kaṇṭakīsuttaṃ āyasmā")
+        e = res["apparatus"][0]
+        assert not e.get("heading") and e["category"] == "orthographic"
+        assert any(r.get("heading") for r in e["readings"])
+        assert res["stats"]["entries_by_category"]["orthographic"] == 1
+
+    def test_caps_title_is_heading(self):
+        res = collate(pts="cāti OGHAVAGGO atha", sc="cāti ogharāsi atha")
+        assert res["apparatus"][0].get("heading") is True
+
+
+class TestHubComposition:
+    def test_compose_covers_all_tokens(self):
+        base = "eko pe cha".split()
+        hub = "eko dve tayo cattāro pañca cha".split()
+        wit = "eko dve tayo bhikkhave cattāro pañca cha".split()
+        l = cc.compose_links(cc.align_pair(base, hub), cc.align_pair(hub, wit), 3, 6, 7)
+        _check_cover(l, 3, 7)
+
+    def test_hub_keeps_witnesses_consistent(self):
+        toks = {"pts": T("eko pe cha", "pts"), "sc": T("eko dve tayo cattāro cha"),
+                "vri": T("eko dve tayo cattāro cha"), "bjt": T("eko dve tayo catāro cha")}
+        res = cc.collate_tokens(toks, hub="sc")
+        # Be agrees with M everywhere: never in a reading of its own
+        assert all(r["wits"] != ["vri"] for e in res["apparatus"] for r in e["readings"])
+        assert any(r["wits"] == ["bjt"] and r["text"] == "catāro" or "catāro" in r["text"]
+                   for e in res["apparatus"] for r in e["readings"])
+
+
+class TestUnitAnchoring:
+    def test_unit_anchored_covers_and_aligns(self):
+        h = "eko dve tayo cattāro pañca cha satta aṭṭha nava dasa ekādasa dvādasa".split()
+        w = "eko dve tayo cattāro pañca cha satta aṭṭha nava dasa ekādasa dvādasa".split()
+        L = cc.unit_anchored_align(h, [0, 6], w)
+        _check_cover(L, len(h), len(w))
+        assert all(h[a0] == w[b0] for a0, a1, b0, b1 in L)
+
+
+class TestCeChainedLabels:
+    def test_chained_speaker_labels_removed(self):
+        import collate_nikaya as cn
+        out = cn.clean_bjt_text("okkameyyā'ti. Sa.Paṭiññā: āmantā. Pa.Anu: nanu taṃ Anu.Ṭha: hañci")
+        assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
+
+
+class TestHeadingSegmentExtraction:
+    def test_uddana_block_inside_other_section_closes(self):
+        sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+        import extract_sc_heading_segments as x
+        t = {"a:1": "<p class='end'>{}</p>",
+             "a:2": "<section class='vinaya-vinita'><section class='uddana'><p class='uddana-intro'>{}</p>",
+             "a:3": "<blockquote class='uddanagatha'><p><span class='verse-line'>{}</span>",
+             "a:4": "<span class='verse-line'>{}</span></p></blockquote></section>",
+             "a:5": "<p>{}</p>",
+             "a:6": "<h3>{}</h3>",
+             "a:7": "<p>{}</p></section>"}
+        assert x.heading_segments(t) == ["a:1", "a:2", "a:3", "a:4", "a:6"]
+
+
+class TestMergeBest:
+    def test_piecewise_choice(self):
+        bk = list("abcxdefg")
+        wk = list("abcydefg")
+        good = [(0, 1, 0, 1), (1, 2, 1, 2), (2, 3, 2, 3), (3, 4, 3, 4), (4, 5, 4, 5), (5, 6, 5, 6), (6, 7, 6, 7), (7, 8, 7, 8)]
+        bad = [(0, 1, 0, 1), (1, 2, 1, 2), (2, 3, 2, 3), (3, 4, 3, 3), (4, 5, 3, 4), (5, 6, 4, 6), (6, 7, 6, 7), (7, 8, 7, 8)]
+        out, taken = cc.merge_best(bad, good, bk, wk)
+        assert cc._n_ident(out, bk, wk) == 7 and taken
+        out2, taken2 = cc.merge_best(good, bad, bk, wk)
+        assert out2 == good and not taken2
+
+    def test_paragraph_starts(self):
+        assert cc.paragraph_starts(["dn1:1.1", "dn1:1.1", "dn1:1.2", "dn1:2.1"]) == [0, 3]
+
+
+class TestMarkupHeadings:
+    def test_uddana_and_title_gap_by_markup(self):
+        toks = {"pts": T("evaṃ me sutaṃ ekaṃ samayaṃ bhagavā viharati", "pts"),
+                "sc": T("evaṃ me sutaṃ ekaṃ samayaṃ bhagavā viharati paṭhamaṃ khettaṃ vajjiputto"),
+                "bjt": T("kasisuttaṃ evaṃ me sutaṃ ekaṃ samayaṃ bhagavā viharati paṭhamaṃ khetto vajjiputto")}
+        mask = [False] * 7 + [True, True, True]
+        res = cc.collate_tokens(toks, sc_heading=(mask, {0}))
+        app = res["apparatus"]
+        assert app and all(e.get("heading") for e in app)
+        assert {e["heading_by"] for e in app} == {"markup"}
+        assert res["stats"]["heading_entries_by"] == {"markup": len(app)}
+
+    def test_text_variant_outside_markup_is_kept(self):
+        toks = {"pts": T("evaṃ me sutaṃ", "pts"), "sc": T("evaṃ me sūtaṃ")}
+        res = cc.collate_tokens(toks, sc_heading=([False, False, False], set()))
+        assert [e.get("heading") for e in res["apparatus"]] == [None]
+
+
+class TestPtsEnglishRemnants:
+    def test_reading_is_peyyala_and_notes_dropped(self):
+        import collate_nikaya as cn
+        toks = cn.clean_gretil_text("rūpaṃ reading itthindriyaṃ the also dhammā").split()
+        assert "reading" not in toks and "the" not in toks and "also" not in toks
+        assert "…pe…" in toks and "dhammā" in toks
+
+
+class TestCeEnglishNotes:
+    def test_notes_and_filler_removed(self):
+        import collate_nikaya as cn
+        out = cn.clean_bjt_text("asaṅgahitaṃ. [Page 24 of BJT is Missing] kakakakakaka aaaaaa 116. Cakkhu "
+                                "vattabbe [Two and half pages missing 2.] iddhibalena dhammā[a. PTS Page 258] attheva")
+        assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
+
+
+class TestApadanaSplit:
+    def test_split_at_theri_heading(self):
+        import collate_nikaya as cn
+        text = "thera eka dve Apadānapāḷi Therīapadānapāḷi Sumedhāvaggo theri"
+        assert cn.split_apadana(text, "tha-ap").split()[-1] == "Apadānapāḷi"
+        assert cn.split_apadana(text, "thi-ap").startswith("Therīapadānapāḷi")
+        assert cn.split_apadana("x Therī apadāna pāḷi y", "thi-ap").endswith("y")
+
+    def test_jataka_title_is_heading(self):
+        assert cc._is_title_reading(["jarūdapānajātakaṃ"])
+        assert cc._is_title_reading(["therikāpadānaṃ"])
+
+
+class TestJoinedWitnessWords:
+    def test_hub_merge_survives_composition(self):
+        toks = {"pts": T("satta bojjhaṃgā ariyo kileso ceva kilesasampayutto ca anottappaṃ", "pts"),
+                "sc": T("satta bojjhaṅgā ariyo kileso ceva kilesasampayutto ca anottappaṃ"),
+                "bjt": T("sattabojjhaṅgā ariyo kileso ceva kilesasampayutto ca anottappaṃ"),
+                "thai": T("satta bojjhaṅgā ariyo kilesocevakilesasampayuttoca anottappaṃ")}
+        res = cc.collate_tokens(toks, hub="sc")
+        cats = {r["text"]: r.get("category") for e in res["apparatus"] for r in e["readings"]}
+        assert cats["sattabojjhaṅgā"] == "word_division"
+        assert cats["kilesocevakilesasampayuttoca"] == "word_division"
+        assert "omission" not in cats.values()
+
+
+class TestTruncation:
+    def test_cut_words_are_abbreviations(self):
+        assert cc.classify_reading(("atthipaccayena",), ("atthi",))[0] == "peyyala"
+        assert cc.classify_reading(("cittasamuṭṭhānaṃ",), ("cittasamu",))[0] == "peyyala"
+
+    def test_inflection_is_not_truncation(self):
+        assert cc.classify_reading(("dhamma",), ("dhammassa",))[0] == "morphological"
+        assert cc.classify_reading(("brahmacariyaṃ",), ("brahmacariyapariyosānaṃ",))[0] == "lexical"
 
 
 class TestPeyyalaRuns:

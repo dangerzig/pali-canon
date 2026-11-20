@@ -34,7 +34,7 @@ def test_all_collation_files_are_v2_and_complete(collations):
         assert d["schema"] == "collation/2", f
         st = d["stats"]
         assert st["entries"] == len(d["apparatus"]), f            # never capped
-        assert sum(st["entries_by_category"].values()) == st["entries"], f
+        assert sum(st["entries_by_category"].values()) + st.get("heading_entries", 0) == st["entries"], f
         for e in d["apparatus"]:
             assert e["category"] in CATS
             assert sum(1 for r in e["readings"] if r.get("base")) == 1
@@ -84,9 +84,12 @@ def test_stats_file_reproducible(collations, tmp_path):
                     "--collation-dir", str(COLL), "--out", str(out)], check=True)
     s = json.loads(out.read_text())
     docs = [json.loads(f.read_text()) for f in collations]
-    total = sum(d["stats"]["entries"] for d in docs if not d.get("excluded_from_stats"))
+    total = sum(d["stats"]["entries"] - d["stats"].get("heading_entries", 0)
+                for d in docs if not d.get("excluded_from_stats"))
     assert {(x["collection"], x["id"]) for x in s["excluded_texts"]} == {("kn", "cnd")}
     assert s["scopes"]["all"]["ALL"]["entries"] == total
+    assert s["scopes"]["all"]["ALL"]["heading_entries"] == sum(
+        d["stats"].get("heading_entries", 0) for d in docs if not d.get("excluded_from_stats"))
 
 
 SHORT_OK = {"ca", "na", "vā", "pi", "hi", "te", "me", "so", "no", "ti", "ce", "sā", "yo", "tu",
@@ -94,7 +97,8 @@ SHORT_OK = {"ca", "na", "vā", "pi", "hi", "te", "me", "so", "no", "ti", "ce", "
             "su", "re", "he", "pe", "cā", "sa", "si", "vā", "pī", "kho", "taṃ", "yaṃ", "maṃ", "naṃ", "kaṃ"}
 
 
-ROMAN = r"(?=[IVXLC])X{0,3}(?:IX|IV|V?I{0,3})|(?=[ivxlc]{2})x{0,3}(?:ix|iv|v?i{0,3})"
+ROMAN = (r"(?=[IVXLCDM])M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})\.?"
+         r"|(?=[ivxlc]{2})c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})\.?")
 VOWELS = "aāiīuūeoAĀIĪUŪEO"
 
 
@@ -147,3 +151,31 @@ def test_pts_text_not_lost_in_cleaning(collations):
             if n and n >= 50 and d["stats"]["base_tokens"] < 0.8 * n:
                 short.append((d["id"], d["stats"]["base_tokens"], n))
     assert not short, short[:10]
+
+
+def _has_pe(text):
+    import re
+    return bool(re.search(r"(?:^|\s)(?:…pe…|-pe-|\.pe\.|pe|…la…|…pa…|la|pa)(?:\s|$)", text)) or "…pe…" in text
+
+
+def test_pe_readings_follow_per_reading_rule(collations):
+    """Round 3, item 4: wherever a reading (or the base) contains an abbreviation,
+    the other readings' categories were computed by the per-reading rule: either
+    peyyala, or a real category carrying the feature 'peyyala' (the pe and the
+    written-out words were set aside), or the reading has no pe and differs from
+    the base where the base has none either (a normal comparison)."""
+    bad = []
+    for f in collations:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        for e in d["apparatus"]:
+            base_pe = _has_pe(e["base"])
+            for r in e["readings"]:
+                if r.get("base") or r.get("boundary_slip"):
+                    continue
+                if not (base_pe or _has_pe(r["text"])):
+                    continue
+                feats = r.get("features", [])
+                if r["category"] == "peyyala" or "peyyala" in feats or "expansion" in feats:
+                    continue
+                bad.append((d["id"], e["n"], e["base"][:40], r["text"][:40], r["category"]))
+    assert not bad, (len(bad), bad[:10])

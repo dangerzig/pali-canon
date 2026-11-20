@@ -1,6 +1,6 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.2.3",
+ "algorithm_version": "2.5.1",
  "id": "sn30_3",
  "collection": "sn",
  "base": "pts",
@@ -51,14 +51,18 @@
   },
   "bjt": {
    "tokens": 404,
-   "identical_rate": 0.5876,
-   "pairs": 79,
-   "identical": 57,
+   "identical_rate": 0.5979,
+   "pairs": 78,
+   "identical": 58,
    "merges": 9,
-   "low_similarity_pairs": 0,
-   "base_unpaired": 1,
-   "witness_unpaired": 315,
-   "unanchored_base_tokens": 0
+   "low_similarity_pairs": 1,
+   "base_unpaired": 2,
+   "witness_unpaired": 316,
+   "unanchored_base_tokens": 0,
+   "reanchored_identical_gain": 1,
+   "reanchored_units": {
+    "sn30.3": 1
+   }
   },
   "thai": {
    "tokens": 90,
@@ -72,67 +76,75 @@
    "unanchored_base_tokens": 0
   }
  },
+ "alignment_hub": null,
  "stats": {
   "base_tokens": 97,
-  "units": 98,
-  "varying_units": 45,
-  "entries": 44,
+  "units": 95,
+  "varying_units": 41,
+  "entries": 40,
+  "heading_entries": 3,
+  "heading_entries_by": {
+   "title_words": 2,
+   "markup": 1
+  },
+  "heading_readings_flagged": 0,
   "entries_by_category": {
-   "orthographic": 12,
+   "orthographic": 13,
    "word_division": 11,
-   "morphological": 4,
-   "lexical": 6,
+   "morphological": 5,
+   "lexical": 2,
    "omission": 2,
-   "addition": 9,
+   "addition": 4,
    "peyyala": 0
   },
   "readings_by_witness": {
    "sc": {
-    "lexical": 2,
+    "peyyala": 1,
     "omission": 3,
-    "agrees_with_base": 17,
+    "agrees_with_base": 11,
     "orthographic": 15,
     "word_division": 7
    },
    "vri": {
-    "lexical": 3,
+    "peyyala": 1,
     "omission": 2,
-    "agrees_with_base": 17,
+    "agrees_with_base": 11,
     "orthographic": 15,
-    "word_division": 7
+    "word_division": 7,
+    "lexical": 1
    },
    "bjt": {
-    "morphological": 6,
-    "omission": 1,
+    "morphological": 5,
+    "omission": 2,
     "agrees_with_base": 3,
-    "orthographic": 12,
+    "orthographic": 13,
     "word_division": 9,
-    "addition": 9,
-    "lexical": 4
+    "addition": 4,
+    "lexical": 1
    },
    "thai": {
-    "omission": 5,
-    "agrees_with_base": 17,
+    "omission": 4,
+    "agrees_with_base": 11,
     "orthographic": 15,
     "word_division": 7
    }
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 24
+    "base_reading": 23
    },
    "vri": {
     "lexical": 1
    },
    "bjt": {
-    "morphological": 6,
+    "morphological": 5,
     "orthographic": 2,
-    "addition": 9,
+    "addition": 4,
     "word_division": 4,
-    "lexical": 4
+    "lexical": 1
    },
    "thai": {
-    "omission": 2
+    "omission": 1
    }
   },
   "tokens_by_witness": {
@@ -143,16 +155,15 @@
     "omitted_base_tokens": 3
    },
    "bjt": {
-    "omitted_base_tokens": 1,
-    "added_tokens": 315
+    "omitted_base_tokens": 2,
+    "added_tokens": 56
    },
    "thai": {
-    "omitted_base_tokens": 6
+    "omitted_base_tokens": 5
    }
   },
   "weak_pairings": {
-   "sc": 1,
-   "vri": 2
+   "vri": 1
   },
   "boundary_slips_suppressed": 0,
   "boundary_slip_readings_flagged": 0
@@ -178,7 +189,7 @@
   ]
  },
  "apparatus": [
-{"pts":[0,1],"base":"Sāvatthi","category":"lexical","categories":["lexical","morphological","omission"],"readings":[{"text":"Sāvatthi","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Sāvatthinidānaṃ","wits":["sc","vri"],"category":"lexical","sim":0.5,"dpd":["form"]},{"text":"Sāvatthiyaṃ","wits":["bjt"],"category":"morphological","singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[0,1],"vri":[0,1],"bjt":[0,1],"thai":[0,0]},"page":"S iii 246","sc_seg":"sn30.3:1.1","n":1},
+{"pts":[0,1],"base":"Sāvatthi","category":"morphological","categories":["morphological","omission","peyyala"],"readings":[{"text":"Sāvatthi","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Sāvatthinidānaṃ","wits":["sc","vri"],"category":"peyyala","features":["truncation"],"dpd":["form"]},{"text":"Sāvatthiyaṃ","wits":["bjt"],"category":"morphological","singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[0,1],"vri":[0,1],"bjt":[0,1],"thai":[0,0]},"page":"S iii 246","sc_seg":"sn30.3:1.1","n":1},
 {"pts":[1,2],"base":"ārāme","category":"omission","categories":["omission"],"readings":[{"text":"ārāme","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri","bjt","thai"],"category":"omission"}],"loc":{"sc":[1,1],"vri":[1,1],"bjt":[1,1],"thai":[0,0]},"page":"S iii 246","sc_seg":"sn30.3:1.2","n":2},
 {"pts":[2,4],"base":"Atha kho","category":"omission","categories":["omission"],"readings":[{"text":"Atha kho","wits":["pts","bjt"],"base":true,"dpd":["form","form"]},{"text":"","wits":["sc","vri","thai"],"category":"omission"}],"loc":{"sc":[1,1],"vri":[1,1],"bjt":[1,3],"thai":[0,0]},"page":"S iii 246","sc_seg":"sn30.3:1.2","n":3},
 {"pts":[8,9],"base":"tenupasaṅkami","category":"orthographic","categories":["orthographic"],"readings":[{"text":"tenupasaṅkami","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"tenupasaṃkami","wits":["bjt"],"category":"orthographic","features":["nasal"],"singular":true,"dpd":["sandhi"]}],"loc":{"sc":[5,6],"vri":[5,6],"bjt":[7,8],"thai":[4,5]},"page":"S iii 246","sc_seg":"sn30.3:1.2","n":4},
@@ -193,34 +204,30 @@
 {"pts":[34,36],"base":"param maraṇā","category":"word_division","categories":["word_division","orthographic"],"readings":[{"text":"param maraṇā","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"paraṃ maraṇā","wits":["sc","vri","thai"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"parammaraṇā","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[29,31],"vri":[29,31],"bjt":[59,60],"thai":[28,30]},"page":"S iii 246","sc_seg":"sn30.3:1.3","n":13},
 {"pts":[38,39],"base":"sahavyatam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"sahavyatam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"sahabyataṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal","vy_by"],"dpd":["form"]}],"loc":{"sc":[33,34],"vri":[33,34],"bjt":[62,63],"thai":[32,33]},"page":"S iii 246","sc_seg":"sn30.3:1.3","n":14},
 {"pts":[39,39],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"upapajjeyya\"nni So kāyassa bhedā parammaraṇā aṇḍajānaṃ supaṇṇānaṃ sahabyataṃ upapajjati Ayaṃ kho bhikkhu hetu ayaṃ paccayo yenamidhekacco kāyassa bhedā parammaraṇā aṇḍajānaṃ supaṇṇānaṃ sahabyataṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":[null,"form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form"]}],"loc":{"sc":[34,34],"vri":[34,34],"bjt":[63,85],"thai":[33,33]},"page":"S iii 246","sc_seg":"sn30.3:1.3","n":15},
-{"pts":[40,40],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Dutiya dvayakāri suttaṃ Sāvatthiyaṃ Ekamantaṃ nisinno kho so bhikkhu bhagavantaṃ etadavoca ko nu kho bhante hetu ko paccayo yenamidhekacco kāyassa bhedā parammaraṇā jalābujānaṃ supaṇṇānaṃ sahabyataṃ upapajjati Idha bhikkhu ekacco kāyena dvayakāri hoti vācāya dvayakāri manasā dvayakāri Tassa sutaṃ hoti jalābujā supaṇṇā dīghāyukā vaṇṇavanto sukhabahulā\"ti Tassa evaṃ hoti aho vatāhaṃ kāyassa bhedā parammaraṇā jalābujānaṃ supaṇṇānaṃ sahabyataṃ upapajjeyya\"nni So kāyassa bhedā parammaraṇā jalābujānaṃ supaṇṇānaṃ sahabyataṃ upapajjati ayaṃ kho bhikkhu hetu ayaṃ paccayo yenamidhekacco kāyassa bhedā parammaraṇā jalābujānaṃ supaṇṇānaṃ sahabyataṃ uppajjatīti Tatiya dvayakāri suttaṃ Sāvatthiyaṃ Ekamantaṃ nisinno kho so bhikkhu bhagavantaṃ etadavoca ko nu kho bhante hetu ko paccayo yenamidhekacco kāyassa bhedā parammaraṇā saṃsedajānaṃ supaṇṇānaṃ sahabyataṃ upapajjati","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form"]}],"loc":{"sc":[35,35],"vri":[35,35],"bjt":[86,190],"thai":[34,34]},"page":"S iii 246","sc_seg":"sn30.3:1.4","n":16},
+{"pts":[40,40],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Dutiya dvayakāri suttaṃ Sāvatthiyaṃ Ekamantaṃ nisinno kho so bhikkhu bhagavantaṃ etadavoca ko nu kho bhante hetu ko paccayo yenamidhekacco kāyassa bhedā parammaraṇā jalābujānaṃ supaṇṇānaṃ sahabyataṃ upapajjati Idha bhikkhu ekacco kāyena dvayakāri hoti vācāya dvayakāri manasā dvayakāri Tassa sutaṃ hoti jalābujā supaṇṇā dīghāyukā vaṇṇavanto sukhabahulā\"ti Tassa evaṃ hoti aho vatāhaṃ kāyassa bhedā parammaraṇā jalābujānaṃ supaṇṇānaṃ sahabyataṃ upapajjeyya\"nni So kāyassa bhedā parammaraṇā jalābujānaṃ supaṇṇānaṃ sahabyataṃ upapajjati ayaṃ kho bhikkhu hetu ayaṃ paccayo yenamidhekacco kāyassa bhedā parammaraṇā jalābujānaṃ supaṇṇānaṃ sahabyataṃ uppajjatīti Tatiya dvayakāri suttaṃ Sāvatthiyaṃ Ekamantaṃ nisinno kho so bhikkhu bhagavantaṃ etadavoca ko nu kho bhante hetu ko paccayo yenamidhekacco kāyassa bhedā parammaraṇā saṃsedajānaṃ supaṇṇānaṃ sahabyataṃ upapajjati","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form"],"heading":true}],"loc":{"sc":[35,35],"vri":[35,35],"bjt":[86,190],"thai":[34,34]},"page":"S iii 246","sc_seg":"sn30.3:1.4","heading":true,"heading_by":"title_words","n":16},
 {"pts":[44,45],"base":"dvayakārī","category":"morphological","categories":["morphological"],"readings":[{"text":"dvayakārī","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"dvayakāri","wits":["bjt"],"category":"morphological","singular":true,"dpd":["form"]}],"loc":{"sc":[39,40],"vri":[39,40],"bjt":[194,195],"thai":[38,39]},"page":"S iii 246","sc_seg":"sn30.3:1.4","n":17},
 {"pts":[47,48],"base":"dvayakārī","category":"morphological","categories":["morphological"],"readings":[{"text":"dvayakārī","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"dvayakāri","wits":["bjt"],"category":"morphological","singular":true,"dpd":["form"]}],"loc":{"sc":[42,43],"vri":[42,43],"bjt":[197,198],"thai":[41,42]},"page":"S iii 246","sc_seg":"sn30.3:1.4","n":18},
 {"pts":[49,50],"base":"dvayakārī","category":"morphological","categories":["morphological"],"readings":[{"text":"dvayakārī","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"dvayakāri","wits":["bjt"],"category":"morphological","singular":true,"dpd":["form"]}],"loc":{"sc":[44,45],"vri":[44,45],"bjt":[199,200],"thai":[43,44]},"page":"S iii 246","sc_seg":"sn30.3:1.4","n":19},
-{"pts":[53,54],"base":"Aṇḍajā","category":"lexical","categories":["lexical"],"readings":[{"text":"Aṇḍajā","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"saṃsedajā","wits":["bjt"],"category":"lexical","sim":0.667,"singular":true,"dpd":["form"]}],"loc":{"sc":[48,49],"vri":[48,49],"bjt":[203,204],"thai":[47,48]},"page":"S iii 246","sc_seg":"sn30.3:1.6","n":20},
-{"pts":[57,59],"base":"sukhabahulā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"sukhabahulā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"sukhabahulā’ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[52,53],"vri":[52,53],"bjt":[207,208],"thai":[51,52]},"page":"S iii 246","sc_seg":"sn30.3:1.6","n":21},
-{"pts":[62,63],"base":"Ahovatāham","category":"word_division","categories":["word_division"],"readings":[{"text":"Ahovatāham","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"aho vatāhaṃ","wits":["sc","vri","bjt","thai"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form","form"]}],"loc":{"sc":[56,58],"vri":[56,58],"bjt":[211,213],"thai":[55,57]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":22},
-{"pts":[65,67],"base":"param maraṇā","category":"word_division","categories":["word_division","orthographic"],"readings":[{"text":"param maraṇā","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"paraṃ maraṇā","wits":["sc","vri","thai"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"parammaraṇā","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[60,62],"vri":[60,62],"bjt":[215,216],"thai":[59,61]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":23},
-{"pts":[67,68],"base":"aṇḍajānam","category":"lexical","categories":["lexical","orthographic"],"readings":[{"text":"aṇḍajānam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"aṇḍajānaṃ","wits":["sc","vri","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]},{"text":"saṃsedajānaṃ","wits":["bjt"],"category":"lexical","sim":0.75,"singular":true,"dpd":["form"]}],"loc":{"sc":[62,63],"vri":[62,63],"bjt":[216,217],"thai":[61,62]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":24},
-{"pts":[68,69],"base":"supaṇṇānam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"supaṇṇānam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"supaṇṇānaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[63,64],"vri":[63,64],"bjt":[217,218],"thai":[62,63]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":25},
-{"pts":[69,70],"base":"sahavyatam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"sahavyatam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"sahabyataṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal","vy_by"],"dpd":["form"]}],"loc":{"sc":[64,65],"vri":[64,65],"bjt":[218,219],"thai":[63,64]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":26},
-{"pts":[70,71],"base":"upapajjeyyanti","category":"morphological","categories":["morphological"],"readings":[{"text":"upapajjeyyanti","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"upapajjeyya\"nni","wits":["bjt"],"category":"morphological","singular":true,"dpd":[null]}],"loc":{"sc":[65,66],"vri":[65,66],"bjt":[219,220],"thai":[64,65]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":27},
-{"pts":[72,72],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"kāyassa bhedā parammaraṇā saṃsedajānaṃ supaṇṇānaṃ sahabyataṃ upapajjati ayaṃ kho bhikkhu hetu ayaṃ paccayo yenamidhekacco","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi"]}],"loc":{"sc":[67,67],"vri":[67,67],"bjt":[221,235],"thai":[66,66]},"page":"S iii 246","sc_seg":"sn30.3:1.9","n":28},
-{"pts":[74,76],"base":"param maraṇā","category":"word_division","categories":["word_division","orthographic"],"readings":[{"text":"param maraṇā","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"paraṃ maraṇā","wits":["sc","vri","thai"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"parammaraṇā","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[69,71],"vri":[69,71],"bjt":[237,238],"thai":[68,70]},"page":"S iii 246","sc_seg":"sn30.3:1.9","n":29},
-{"pts":[76,77],"base":"aṇḍajānaṃ","category":"lexical","categories":["lexical"],"readings":[{"text":"aṇḍajānaṃ","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"saṃsedajānaṃ","wits":["bjt"],"category":"lexical","sim":0.75,"singular":true,"dpd":["form"]}],"loc":{"sc":[71,72],"vri":[71,72],"bjt":[238,239],"thai":[70,71]},"page":"S iii 246","sc_seg":"sn30.3:1.9","n":30},
-{"pts":[77,78],"base":"supaṇṇānam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"supaṇṇānam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"supaṇṇānaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[72,73],"vri":[72,73],"bjt":[239,240],"thai":[71,72]},"page":"S iii 246","sc_seg":"sn30.3:1.9","n":31},
-{"pts":[78,78],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"sahabyataṃ uppajjatīti Catuttha dvayakāri suttaṃ Sāvatthiyaṃ Ekamantaṃ nisinno kho so bhikkhu bhagavantaṃ etadavoca ko nu kho bhante hetu ko paccayo yenamidhekacco kāyassa bhedā parammaraṇā opapātikānaṃ supaṇṇānaṃ sahabyataṃ upapajjati Idha bhikkhu ekacco kāyena dvayakāri hoti vācāya dvayakāri manasā dvayakāri Tassa sutaṃ hoti opapātikā supaṇṇā dīghāyukā vaṇṇavanto sukhabahulā\"ti Tassa evaṃ hoti aho vatāhaṃ kāyassa bhedā parammaraṇā opapatikānaṃ supaṇṇānaṃ sahabyataṃ upapajjeyya\"nni So kāyassa bhedā parammaraṇā opapātikānaṃ supaṇṇānaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form",null,"form","form","form","form","form","form"]}],"loc":{"sc":[73,73],"vri":[73,73],"bjt":[240,304],"thai":[72,72]},"page":"S iii 246","sc_seg":"sn30.3:1.9","n":32},
-{"pts":[78,79],"base":"sahavyatam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"sahavyatam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"sahabyataṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal","vy_by"],"dpd":["form"]}],"loc":{"sc":[73,74],"vri":[73,74],"bjt":[304,305],"thai":[72,73]},"page":"S iii 246","sc_seg":"sn30.3:1.9","n":33},
-{"pts":[84,85],"base":"ayam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"ayam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"ayaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[79,80],"vri":[79,80],"bjt":[310,311],"thai":[78,79]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":34},
-{"pts":[85,85],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"paccayo yenamidhekacco kāyassa bhedā parammaraṇā opapātikānaṃ supaṇṇānaṃ sahabyataṃ uppajjatīti Annadāyaka aṇḍaja suttaṃ Sāvatthiyaṃ Ekamantaṃ nisinno kho so bhikkhu bhagavantaṃ etadavoca ko nu kho bhante hetu ko","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","sandhi","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"]}],"loc":{"sc":[80,80],"vri":[80,80],"bjt":[311,337],"thai":[79,79]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":35},
-{"pts":[86,87],"base":"yenamidhekacco","category":"word_division","categories":["word_division"],"readings":[{"text":"yenamidhekacco","wits":["pts","bjt"],"base":true,"dpd":["sandhi"]},{"text":"yena midhekacco","wits":["sc","vri","thai"],"category":"word_division","dpd":["form","form"]}],"loc":{"sc":[81,83],"vri":[81,83],"bjt":[338,339],"thai":[80,82]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":36},
-{"pts":[89,91],"base":"param maraṇā","category":"word_division","categories":["word_division","orthographic"],"readings":[{"text":"param maraṇā","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"paraṃ maraṇā","wits":["sc","vri","thai"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"parammaraṇā","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[85,87],"vri":[85,87],"bjt":[341,342],"thai":[84,86]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":37},
-{"pts":[92,93],"base":"supaṇṇānam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"supaṇṇānam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"supaṇṇānaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[88,89],"vri":[88,89],"bjt":[343,344],"thai":[87,88]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":38},
-{"pts":[93,94],"base":"sahavyatam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"sahavyatam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"sahabyataṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal","vy_by"],"dpd":["form"]}],"loc":{"sc":[89,90],"vri":[89,90],"bjt":[344,345],"thai":[88,89]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":39},
-{"pts":[95,95],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Idha bhikkhu ekacco kāyena dvayakāri hoti vācāya dvayakāri manasā","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form"]}],"loc":{"sc":[91,91],"vri":[91,91],"bjt":[346,355],"thai":[90,90]},"page":"S iii 246","sc_seg":"sn30.3:1.11","n":40},
-{"pts":[95,96],"base":"Dvayakārī","category":"lexical","categories":["lexical","morphological","omission"],"readings":[{"text":"Dvayakārī","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Tatiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.222,"weak_pairing":true,"dpd":["form"]},{"text":"dvayakāri","wits":["bjt"],"category":"morphological","singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[91,92],"vri":[91,92],"bjt":[355,356],"thai":[90,90]},"page":"S iii 246","sc_seg":"sn30.3:1.11","n":41},
-{"pts":[96,96],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"tassa sutaṃ hoti aṇḍajā supaṇṇā dīghāyukā vaṇṇavanto sukhabahulā\"ti Tassa evaṃ hoti aho vatāhaṃ kāyassa bhedā parammaraṇā aṇḍajānaṃ supaṇṇānaṃ sahabyataṃ upapajjeyya\"nni So annaṃ deti So kāyassa bhedā parammaraṇā aṇḍajānaṃ supaṇṇānaṃ sahabyataṃ upapajjati ayaṃ kho bhikkhu hetu ayaṃ paccayo yenamidhekacco kāyassa bhedā parammaraṇā aṇḍajānaṃ supaṇṇānaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form"]}],"loc":{"sc":[92,92],"vri":[92,92],"bjt":[356,399],"thai":[90,90]},"page":"S iii 246","sc_seg":"sn30.3:1.11","n":42},
-{"pts":[96,97],"base":"Sāvatthi","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Sāvatthi","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","thai"],"category":"omission"},{"text":"Dutiyādidvayakārīsuttattikaṃ","wits":["vri"],"category":"lexical","sim":0.192,"weak_pairing":true,"singular":true,"dpd":["form"]},{"text":"sahabyataṃ","wits":["bjt"],"category":"lexical","sim":0.5,"singular":true,"dpd":["form"]}],"loc":{"sc":[92,92],"vri":[92,93],"bjt":[399,400],"thai":[90,90]},"page":"S iii 246","sc_seg":"sn30.3:1.11","n":43},
-{"pts":[97,97],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"uppajjatīti Pānadāyaka aṇḍaja suttaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","sandhi","form","form"]}],"loc":{"sc":[92,92],"vri":[93,93],"bjt":[400,404],"thai":[90,90]},"page":"S iii 246","sc_seg":"sn30.3:1.11","n":44}
+{"pts":[50,50],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Tassa sutaṃ hoti saṃsedajā supaṇṇā dīghāyukā vaṇṇavanto sukhabahulā\"ti Tassa evaṃ hoti aho vatāhaṃ kāyassa bhedā parammaraṇā saṃsedajānaṃ supaṇṇānaṃ sahabyataṃ upapajjeyya\"nni So kāyassa bhedā parammaraṇā saṃsedajānaṃ supaṇṇānaṃ sahabyataṃ upapajjati ayaṃ kho bhikkhu hetu ayaṃ paccayo yenamidhekacco kāyassa bhedā parammaraṇā saṃsedajānaṃ supaṇṇānaṃ sahabyataṃ uppajjatīti Catuttha dvayakāri suttaṃ Sāvatthiyaṃ Ekamantaṃ nisinno kho so bhikkhu bhagavantaṃ etadavoca ko nu kho bhante hetu ko paccayo yenamidhekacco kāyassa bhedā parammaraṇā opapātikānaṃ supaṇṇānaṃ sahabyataṃ upapajjati Idha bhikkhu ekacco kāyena dvayakāri hoti vācāya dvayakāri manasā dvayakāri Tassa sutaṃ hoti opapātikā supaṇṇā dīghāyukā vaṇṇavanto sukhabahulā\"ti Tassa evaṃ hoti aho vatāhaṃ kāyassa bhedā parammaraṇā opapatikānaṃ supaṇṇānaṃ sahabyataṃ upapajjeyya\"nni So kāyassa bhedā parammaraṇā opapātikānaṃ supaṇṇānaṃ sahabyataṃ upapajjati ayaṃ kho bhikkhu hetu ayaṃ paccayo yenamidhekacco kāyassa bhedā parammaraṇā opapātikānaṃ supaṇṇānaṃ sahabyataṃ uppajjatīti Annadāyaka aṇḍaja suttaṃ Sāvatthiyaṃ Ekamantaṃ nisinno kho so bhikkhu bhagavantaṃ etadavoca ko nu kho bhante hetu ko paccayo yenamidhekacco kāyassa bhedā parammaraṇā aṇḍajānaṃ supaṇṇānaṃ sahabyataṃ upapajjatīti Idha bhikkhu ekacco kāyena dvayakāri hoti vācāya dvayakāri manasā dvayakāri","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form",null,"form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"heading":true}],"loc":{"sc":[45,45],"vri":[45,45],"bjt":[200,356],"thai":[44,44]},"page":"S iii 246","sc_seg":"sn30.3:1.5","heading":true,"heading_by":"title_words","n":20},
+{"pts":[57,59],"base":"sukhabahulā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"sukhabahulā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"sukhabahulā’ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[52,53],"vri":[52,53],"bjt":[363,364],"thai":[51,52]},"page":"S iii 246","sc_seg":"sn30.3:1.6","n":21},
+{"pts":[62,63],"base":"Ahovatāham","category":"word_division","categories":["word_division"],"readings":[{"text":"Ahovatāham","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"aho vatāhaṃ","wits":["sc","vri","bjt","thai"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form","form"]}],"loc":{"sc":[56,58],"vri":[56,58],"bjt":[367,369],"thai":[55,57]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":22},
+{"pts":[65,67],"base":"param maraṇā","category":"word_division","categories":["word_division","orthographic"],"readings":[{"text":"param maraṇā","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"paraṃ maraṇā","wits":["sc","vri","thai"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"parammaraṇā","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[60,62],"vri":[60,62],"bjt":[371,372],"thai":[59,61]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":23},
+{"pts":[67,68],"base":"aṇḍajānam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"aṇḍajānam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"aṇḍajānaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[62,63],"vri":[62,63],"bjt":[372,373],"thai":[61,62]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":24},
+{"pts":[68,69],"base":"supaṇṇānam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"supaṇṇānam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"supaṇṇānaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[63,64],"vri":[63,64],"bjt":[373,374],"thai":[62,63]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":25},
+{"pts":[69,70],"base":"sahavyatam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"sahavyatam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"sahabyataṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal","vy_by"],"dpd":["form"]}],"loc":{"sc":[64,65],"vri":[64,65],"bjt":[374,375],"thai":[63,64]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":26},
+{"pts":[70,71],"base":"upapajjeyyanti","category":"morphological","categories":["morphological"],"readings":[{"text":"upapajjeyyanti","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"upapajjeyya\"nni","wits":["bjt"],"category":"morphological","singular":true,"dpd":[null]}],"loc":{"sc":[65,66],"vri":[65,66],"bjt":[375,376],"thai":[64,65]},"page":"S iii 246","sc_seg":"sn30.3:1.8","n":27},
+{"pts":[71,71],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"So annaṃ deti","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form"]}],"loc":{"sc":[66,66],"vri":[66,66],"bjt":[376,379],"thai":[65,65]},"page":"S iii 246","sc_seg":"sn30.3:1.9","n":28},
+{"pts":[74,76],"base":"param maraṇā","category":"word_division","categories":["word_division","orthographic"],"readings":[{"text":"param maraṇā","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"paraṃ maraṇā","wits":["sc","vri","thai"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"parammaraṇā","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[69,71],"vri":[69,71],"bjt":[382,383],"thai":[68,70]},"page":"S iii 246","sc_seg":"sn30.3:1.9","n":29},
+{"pts":[77,78],"base":"supaṇṇānam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"supaṇṇānam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"supaṇṇānaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[72,73],"vri":[72,73],"bjt":[384,385],"thai":[71,72]},"page":"S iii 246","sc_seg":"sn30.3:1.9","n":30},
+{"pts":[78,79],"base":"sahavyatam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"sahavyatam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"sahabyataṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal","vy_by"],"dpd":["form"]}],"loc":{"sc":[73,74],"vri":[73,74],"bjt":[385,386],"thai":[72,73]},"page":"S iii 246","sc_seg":"sn30.3:1.9","n":31},
+{"pts":[84,85],"base":"ayam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"ayam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"ayaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[79,80],"vri":[79,80],"bjt":[391,392],"thai":[78,79]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":32},
+{"pts":[86,87],"base":"yenamidhekacco","category":"word_division","categories":["word_division"],"readings":[{"text":"yenamidhekacco","wits":["pts","bjt"],"base":true,"dpd":["sandhi"]},{"text":"yena midhekacco","wits":["sc","vri","thai"],"category":"word_division","dpd":["form","form"]}],"loc":{"sc":[81,83],"vri":[81,83],"bjt":[393,394],"thai":[80,82]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":33},
+{"pts":[89,91],"base":"param maraṇā","category":"word_division","categories":["word_division","orthographic"],"readings":[{"text":"param maraṇā","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"paraṃ maraṇā","wits":["sc","vri","thai"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"parammaraṇā","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[85,87],"vri":[85,87],"bjt":[396,397],"thai":[84,86]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":34},
+{"pts":[92,93],"base":"supaṇṇānam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"supaṇṇānam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"supaṇṇānaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[88,89],"vri":[88,89],"bjt":[398,399],"thai":[87,88]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":35},
+{"pts":[93,94],"base":"sahavyatam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"sahavyatam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"sahabyataṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal","vy_by"],"dpd":["form"]}],"loc":{"sc":[89,90],"vri":[89,90],"bjt":[399,400],"thai":[88,89]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":36},
+{"pts":[94,95],"base":"upapajjatīti","category":"lexical","categories":["lexical"],"readings":[{"text":"upapajjatīti","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"uppajjatīti","wits":["bjt"],"category":"lexical","sim":0.818,"singular":true,"dpd":["form"]}],"loc":{"sc":[90,91],"vri":[90,91],"bjt":[400,401],"thai":[89,90]},"page":"S iii 246","sc_seg":"sn30.3:1.10","n":37},
+{"pts":[95,95],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Pānadāyaka aṇḍaja","wits":["bjt"],"category":"addition","singular":true,"dpd":["sandhi","form"]}],"loc":{"sc":[91,91],"vri":[91,91],"bjt":[401,403],"thai":[90,90]},"page":"S iii 246","sc_seg":"sn30.3:1.11","n":38},
+{"pts":[95,96],"base":"Dvayakārī","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Dvayakārī","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Tatiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.222,"weak_pairing":true,"dpd":["form"]},{"text":"suttaṃ","wits":["bjt"],"category":"lexical","sim":0.111,"weak_pairing":true,"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[91,92],"vri":[91,92],"bjt":[403,404],"thai":[90,90]},"page":"S iii 246","sc_seg":"sn30.3:1.11","heading":true,"heading_by":"markup","n":39},
+{"pts":[96,97],"base":"Sāvatthi","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Sāvatthi","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","bjt","thai"],"category":"omission"},{"text":"Dutiyādidvayakārīsuttattikaṃ","wits":["vri"],"category":"lexical","sim":0.192,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[92,92],"vri":[92,93],"bjt":[404,404],"thai":[90,90]},"page":"S iii 246","sc_seg":"sn30.3:1.11","n":40}
  ]
 }
