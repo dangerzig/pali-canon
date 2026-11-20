@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.3.4"
+ALGORITHM_VERSION = "2.4.0"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1070,7 +1070,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
 
 def _recategorize(e):
     cats = [r["category"] for r in e["readings"]
-            if not r.get("base") and not r.get("boundary_slip")]
+            if not r.get("base") and not r.get("boundary_slip") and not r.get("heading")]
     e["categories"] = sorted(set(cats), key=lambda c: _RANK[c])
     e["category"] = _primary(cats)
 
@@ -1146,21 +1146,43 @@ def _peyyala_runs(app, base="pts"):
 
 
 _HEADING_WORD_RE = re.compile(
-    r"(?:vaggo|vaggā|vaggaṃ|vaggassa|suttaṃ|suttāni|suttanto|uddānaṃ|uddānagāthā|"
+    r"(?:vaggo|vaggā|vaggaṃ|vaggassa|vagge|suttaṃ|suttāni|suttanto|sutta|uddānaṃ|uddānagāthā|"
     r"niṭṭhito|niṭṭhitā|niṭṭhitaṃ|samatto|samattā|samattaṃ|paṇṇāsako|paṇṇāsakaṃ|"
-    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo)$")
+    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo|"
+    # colophon ordinals: paṭhamaṃ .. dasamaṃ, ekādasamaṃ .., vīsatimaṃ, tiṃsatimaṃ
+    r"paṭhamaṃ|dutiyaṃ|tatiyaṃ|catutthaṃ|pañcamaṃ|chaṭṭhaṃ|sattamaṃ|aṭṭhamaṃ|navamaṃ|"
+    r"dasamaṃ|[a-zāīūṭḍṇṅñṃḷ]+dasamaṃ|vīsatimaṃ|tiṃsatimaṃ)$")
+
+
+def _is_title_reading(keys) -> bool:
+    return any(_HEADING_WORD_RE.search(k) for k in keys)
 
 
 def _is_heading(e) -> bool:
-    """Entry in a title, heading, vagga or uddāna name: the PTS base is printed in
-    capitals (PTS titles), or a reading contains a title word (…vaggo, …suttaṃ,
-    …suttāni, uddānaṃ, niṭṭhito, samatto, …paṇṇāsako, nipāto, bhāṇavāro)."""
-    words = [w for w in re.findall(r"[^\W\d_]+", e["base"])]
-    if words and all(len(w) >= 3 and w.isupper() for w in words):
+    """Per reading, like abbreviation: a reading containing a title word (…vaggo,
+    …suttaṃ, …suttāni, uddānaṃ, niṭṭhito, samatto, …paṇṇāsako, nipāto,
+    bhāṇavāro, colophon ordinals such as dasamaṃ) is flagged heading and not
+    counted; the other readings keep their category (sn52.5: Ee Sāriputto, Se
+    sārīputto is a spelling variant, Ce kaṇṭakīsuttaṃ a title). The entry is a
+    heading when its PTS base is a title (printed in capitals, or containing a
+    title word) or when every differing reading is a title; then it is left out
+    of the category totals. Returns True for a heading entry."""
+    base_r = next(r for r in e["readings"] if r.get("base"))
+    words = re.findall(r"[^\W\d_]+", e["base"])
+    if (words and all(len(w) >= 3 and w.isupper() for w in words)) or _is_title_reading(base_r["_keys"]):
         return True
+    flagged = False
     for r in e["readings"]:
-        if any(_HEADING_WORD_RE.search(k) for k in r.get("_keys", ())):
-            return True
+        if not r.get("base") and _is_title_reading(r.get("_keys", ())):
+            r["heading"] = True
+            flagged = True
+    if not flagged:
+        return False
+    rest = [r for r in e["readings"] if not r.get("base") and not r.get("heading")
+            and not r.get("boundary_slip")]
+    if not rest:
+        return True
+    _recategorize(e)
     return False
 
 
@@ -1377,7 +1399,7 @@ def _stats(app, base, witnesses, n_base, n_units, varying):
         if e.get("heading"):
             continue
         for r in e["readings"]:
-            if r.get("boundary_slip"):
+            if r.get("boundary_slip") or r.get("heading"):
                 continue
             for w in r["wits"]:
                 if w == base:
@@ -1401,6 +1423,8 @@ def _stats(app, base, witnesses, n_base, n_units, varying):
         "varying_units": varying,
         "entries": len(app),
         "heading_entries": sum(1 for e in app if e.get("heading")),
+        "heading_readings_flagged": sum(1 for e in app if not e.get("heading")
+                                        for r in e["readings"] if r.get("heading")),
         "entries_by_category": {c: by_cat.get(c, 0) for c in CATEGORIES},
         "readings_by_witness": {w: dict(by_w[w]) for w in others},
         "singular_readings": {w: dict(sing[w]) for w in witnesses if sing[w]},

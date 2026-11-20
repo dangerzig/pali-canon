@@ -79,7 +79,7 @@ def _add_text(scope, d, suspect_wits):
         rel_cats = []
         for r in e["readings"]:
             wits = [w for w in r["wits"] if w != "pts" and w not in suspect_wits]
-            if r.get("boundary_slip"):
+            if r.get("boundary_slip") or r.get("heading"):
                 continue
             if r.get("base"):
                 for w in wits:
