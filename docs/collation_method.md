@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.8.0)
+# Five-witness collation: method (algorithm 2.8.1)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -370,12 +370,16 @@ files.
 - Title words: ordinals, *suttanto*, *sutta*, *samattaṃ*, *ṭhapanā*,
   *catukkaṃ* are no longer title words. The title-word fallback applies only
   where the markup cannot decide (never where M has words in a body
-  segment) and only to readings of at most four words.
+  segment) and only to readings of at most four words; the title word must
+  end the reading or follow its first word (*Suttaṃ geyyaṃ veyyākaraṇaṃ* is a
+  list). A PTS heading printed in capitals is always a heading.
 - Peyyāla needs real abbreviation evidence: a word cut short is an
   abbreviation (feature `truncation`) only in the Yamaka and Paṭṭhāna or
-  with a marker at most 8 base words away; the contiguity rule does not
-  chain beyond 30 base words from a marker. The PTS Apadāna colophon *a-ti*
-  is a marker.
+  with a marker at most 8 base words away, or when the cut is evident (the
+  short form ends in a consonant other than ṃ, PTS *thullaccayāp*; or the long
+  form is the short one plus *nidānaṃ*, *Sāvatthi* / *Sāvatthinidānaṃ*); the
+  contiguity rule does not chain beyond 30 base words from a marker. The PTS
+  Apadāna colophon *a-ti* is a marker.
 - Pages: for the Jātaka and Apadāna the SuttaCentral PTS reference replaces
   a GRETIL page that lags behind it (the GRETIL Jātaka verses carry no page
   breaks after Ja iv 440). A unit's start page comes from the volume file the

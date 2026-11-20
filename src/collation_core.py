@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.8.0"
+ALGORITHM_VERSION = "2.8.1"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1867,6 +1867,25 @@ def _near_marker(e, mk, window) -> bool:
     return k < len(mk) and mk[k] <= e["pts"][1] + window
 
 
+def _evident_truncation(base_keys, rdg_keys) -> bool:
+    """A cut that is evidently an abbreviation even without a marker: the
+    shorter word ends in a consonant other than ṃ (no Pāli word does: PTS
+    'thullaccayāp' for 'thullaccayāpattikkhandhena'), or the longer is the
+    shorter plus 'nidānaṃ' (the nidāna formula abbreviated to its place name:
+    'Sāvatthi' / 'Sāvatthinidānaṃ')."""
+    for x, y in zip(base_keys, rdg_keys):
+        if x == y:
+            continue
+        s_, l_ = (x, y) if len(x) < len(y) else (y, x)
+        if not l_.startswith(s_[:3]):
+            continue
+        if s_ and s_[-1] not in "aāiīuūeoṃ" and l_.startswith(s_):
+            return True
+        if l_.endswith("nidānaṃ") and _stem_key(l_[:-len("nidānaṃ")]) == _stem_key(s_):
+            return True
+    return False
+
+
 def _truncation_needs_marker(app) -> int:
     """A word cut short counts as an abbreviation (peyyāla, feature
     'truncation') only in the densely abbreviated books (Yamaka, Paṭṭhāna;
@@ -1883,7 +1902,7 @@ def _truncation_needs_marker(app) -> int:
         changed = False
         for r in e["readings"]:
             if r.get("category") == "peyyala" and "truncation" in (r.get("features") or []) \
-                    and r.get("_keys") is not None:
+                    and r.get("_keys") is not None and not _evident_truncation(base_r["_keys"], r["_keys"]):
                 cat, feats = classify_reading(base_r["_keys"], r["_keys"], allow_truncation=False)
                 if cat:
                     r["category"] = cat
@@ -2090,7 +2109,11 @@ _HEADING_WORD_RE = re.compile(
 
 
 def _is_title_reading(keys) -> bool:
-    return any(_HEADING_WORD_RE.search(k) for k in keys)
+    """A title reading: a title word that ends the reading or stands after its
+    first word (a title is 'X-suttaṃ', 'X vaggo', 'X niṭṭhitaṃ'; 'Suttaṃ
+    geyyaṃ veyyākaraṇaṃ …' begins a list in running text)."""
+    keys = list(keys)
+    return any(_HEADING_WORD_RE.search(k) for k in (keys if len(keys) == 1 else keys[1:]))
 
 
 def _markup_heading(e, sc_heading) -> bool:
@@ -2149,6 +2172,9 @@ def _title_words_apply(e, sc_heading) -> bool:
     segment the markup marks as body text (DN 1 'paṭhamajjhānaṃ' / 'paṭhamaṃ
     jhānaṃ'), and only for short readings (a title is a few words, not a
     clause)."""
+    words = re.findall(r"[^\W\d_]+", e.get("base", ""))
+    if words and all(len(w) >= 3 and w.isupper() for w in words):
+        return True        # a PTS heading printed in capitals
     if sc_heading is not None:
         mask, _ = sc_heading
         loc = e.get("loc", {}).get("sc")
