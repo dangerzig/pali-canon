@@ -959,6 +959,18 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestStaggeredNotWithBase:
+    def test_base_and_witness_division_does_not_merge(self):
+        toks = {"pts": T("avipākan ti āmantā kusalaṃ", "pts"), "sc": T("avipākanti āmantā"),
+                "bjt": T("avipākanti āmantā kusalaṃ")}
+        U = cc.Unit
+        units = [U((0, 2), {"pts": (0, 2), "sc": (0, 1), "bjt": (0, 1)}),
+                 U((2, 3), {"pts": (2, 3), "sc": (1, 2), "bjt": (1, 2)}),
+                 U((3, 4), {"pts": (3, 4), "sc": (2, 2), "bjt": (2, 3)})]
+        out, n = cc.merge_staggered(units, toks, "pts")
+        assert n == 0 and len(out) == 3
+
+
 class TestNextUnitTitle:
     def test_next_title_at_unit_end_is_heading(self):
         toks = {"pts": T("pajānātīti Eso attā", "pts"), "sc": T("pajānātīti")}
