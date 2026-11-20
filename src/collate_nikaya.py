@@ -1364,6 +1364,7 @@ def run_collection(collection: str, out_dir: Path = None, force: bool = False,
         jobs.append((text_id, fn, args, out_path))
     print(f"{collection}: {len(jobs)} to collate, {len(skipped_current)} already current", flush=True)
     errors = {}
+    paths = {j[0]: j[3] for j in jobs}
     if workers > 1 and len(jobs) > 1:
         import multiprocessing as mp
         ctx = mp.get_context("fork")
@@ -1374,6 +1375,13 @@ def run_collection(collection: str, out_dir: Path = None, force: bool = False,
         for job in jobs:
             text_id, res, dt = _run_job(job)
             _report(collection, text_id, res, dt, errors)
+    # a text that failed in this run must not keep an older output file: it
+    # would hide the failure (the summary lists only texts without a file)
+    for text_id in errors:
+        p = paths.get(text_id)
+        if p is not None and p.exists():
+            p.unlink()
+            errors[text_id] = f"{errors[text_id]} (stale output from an earlier run removed)"
     return write_collection_summary(collection, out_dir, errors)
 
 

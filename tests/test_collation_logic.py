@@ -948,6 +948,22 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestFailedRerunRemovesStaleOutput:
+    def test_stale_file_removed_and_failure_kept(self, tmp_path, monkeypatch):
+        import collate_nikaya as cn
+        out = tmp_path / "dn"
+        out.mkdir()
+        stale = out / "dn1_collation.json"
+        stale.write_text(json.dumps({"schema": "collation/2", "id": "dn1", "stats": {}}))
+        monkeypatch.setattr(cn, "collection_jobs", lambda c: [("dn1", None, ())])
+        monkeypatch.setattr(cn, "_out_name", lambda c, t: f"{t}_collation.json")
+        monkeypatch.setattr(cn, "_run_job", lambda job: (job[0], {"error": "boom"}, 0.0))
+        monkeypatch.setattr(cn, "get_dpd", lambda: None)
+        summary = cn.run_collection("dn", tmp_path, force=True)
+        assert not stale.exists()
+        assert "boom" in summary["texts_skipped"]["dn1"]
+
+
 class TestApadanaColophonAbbreviation:
     def test_a_ti_is_peyyala(self):
         import collate_nikaya as cn
