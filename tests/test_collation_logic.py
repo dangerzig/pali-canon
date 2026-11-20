@@ -388,7 +388,7 @@ class TestCollatorGlue:
             ("I. Tena samayena", ["tena", "samayena"]),
             ("kho II Tena samayena V hoti (iii) so ii. ca", ["kho", "tena", "samayena", "hoti", "so", "ca"]),
             ("V 1 M 1 Avg 2 Āh 2 Na-Ās 9 Na-hetupaccayā", ["pe", "nahetupaccayā"]),
-            ("(The text of this Sutta is identical with that of Sutta No. 35.) Evam", ["evam"]),
+            ("(The text of this Sutta is identical with that of Sutta No. 35.) Evam", ["pe", "evam"]),
             ("muñjamhā tv eva, Kathañ c Ānanda", ["muñjamhā", "tv", "eva", "kathañ", "c", "ānanda"]),
             ("paccayo. 5. The cases where samanantarapaccayo obtains are the same as in 4. Yesaṃ",
              ["paccayo", "yesaṃ"]),
@@ -617,6 +617,80 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestDisplacedFormula:
+    def test_copy_paired_with_the_wrong_repeat_is_realigned(self):
+        b = "p q r s t a b c d e u v w x a b c d e k l m n o".split()
+        w = list(b)
+        n = len(b)
+        # displaced: base's first 'a b c d e' unpaired, witness's second copy unpaired
+        L = [(i, i + 1, i, i + 1) for i in range(5)]
+        L += [(i, i + 1, 5, 5) for i in range(5, 10)]
+        L += [(i, i + 1, i - 5, i - 4) for i in range(10, 19)]
+        L += [(19, 19, 14 + d, 15 + d) for d in range(5)]
+        L += [(i, i + 1, i, i + 1) for i in range(19, n)]
+        fixed, k = cc.repair_displaced(L, b, w)
+        assert k >= 1 and cc._n_ident(fixed, b, w) == n
+
+
+class TestStaggeredAdditions:
+    def test_same_added_text_placed_apart_is_merged(self):
+        toks = {"pts": T("ca", "pts"), "sc": T("ca yaṃ taṃ ariyā"),
+                "vri": T("ca yaṃ taṃ ariyā"), "bjt": T("ca yantaṃ ariyā")}
+        U = cc.Unit
+        units = [U((0, 1), {"pts": (0, 1), "sc": (0, 1), "vri": (0, 1), "bjt": (0, 1)}),
+                 U((1, 1), {"pts": (1, 1), "sc": (1, 2), "vri": (1, 1), "bjt": (1, 1)}),
+                 U((1, 1), {"pts": (1, 1), "sc": (2, 4), "vri": (1, 4), "bjt": (1, 3)})]
+        out, n = cc.merge_staggered(units, toks, "pts")
+        assert n == 1 and len(out) == 2
+        assert out[1].spans == {"pts": (1, 1), "sc": (1, 4), "vri": (1, 4), "bjt": (1, 3)}
+
+
+class TestPeyyalaWindowPerEntry:
+    def test_no_chaining_away_from_the_marker(self):
+        words = "dhammā rūpaṃ vedanā saññā saṅkhārā viññāṇaṃ cakkhu sotaṃ ghānaṃ jivhā kāyo mano rūpā saddā gandhā rasā".split()
+        b = ["pe"] + words
+        w = ["rūpaṃ"] + words[:]          # w writes out where the base abbreviates
+        w[7] = "cakkhuṃ"                     # a variant 6 words on (chains the run)
+        w.insert(14, "puna")                 # an addition 14 words after the marker
+        res = cc.collate_tokens({"pts": T(" ".join(b).replace("pe", "…pe…"), "pts"), "sc": T(" ".join(w))})
+        add = [e for e in res["apparatus"] if any(r["text"] == "puna" for r in e["readings"])]
+        assert add and add[0]["category"] == "addition"
+
+
+class TestSplitWords:
+    def test_compound_divided_differently_is_one_unit(self):
+        toks = {"pts": T("na ca hetu-dhammehi", "pts"), "sc": T("na ca hetūhi dhammehi")}
+        U = cc.Unit
+        units = [U((0, 2), {"pts": (0, 2), "sc": (0, 2)}),
+                 U((2, 2), {"pts": (2, 2), "sc": (2, 3)}),
+                 U((2, 3), {"pts": (2, 3), "sc": (3, 4)})]
+        out, n = cc.merge_split_words(units, toks, "pts")
+        assert n == 1 and out[-1].spans == {"pts": (2, 3), "sc": (2, 4)}
+
+    def test_real_addition_next_to_same_word_kept(self):
+        toks = {"pts": T("evaṃ vutte", "pts"), "sc": T("evaṃ evaṃ vutte")}
+        U = cc.Unit
+        units = [U((0, 0), {"pts": (0, 0), "sc": (0, 1)}), U((0, 1), {"pts": (0, 1), "sc": (1, 2)})]
+        assert cc.merge_split_words(units, toks, "pts")[1] == 0
+
+
+class TestSuspectWitnesses:
+    def test_absolute_and_relative_screen(self):
+        al = {"sc": {"identical_rate": 0.6}, "vri": {"identical_rate": 0.62},
+              "bjt": {"identical_rate": 0.19}, "thai": {"identical_rate": 0.05}}
+        s = cc.suspect_witnesses(al)
+        assert set(s) == {"bjt", "thai"}
+        al["sc"]["identical_rate"] = 0.40   # M itself low: abbreviated base, not a wrong text
+        assert set(cc.suspect_witnesses(al)) == {"thai"}
+
+
+class TestDocumentedFolds:
+    def test_retroflex_dental_and_vy_by_are_orthographic(self):
+        # docs/critical_edition_schema.md and docs/collation_method.md §5
+        assert cc.classify_reading(("paṭhavī",), ("pathavī",))[0] == "orthographic"
+        assert cc.classify_reading(("vyākaroti",), ("byākaroti",))[0] == "orthographic"
+
+
 class TestHeadingSegmentExtraction:
     def test_uddana_block_inside_other_section_closes(self):
         sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
@@ -672,12 +746,43 @@ class TestPtsEnglishRemnants:
         assert "…pe…" in toks and "dhammā" in toks
 
 
+class TestPageLabels:
+    def test_volume_in_sentinel(self):
+        import collate_nikaya as cn
+        t = cn.label_pages(cn.clean_gretil_text("[page 023] Tena samayena [page 024] buddho"), "suttavibhanga1")
+        assert [lab for _, lab in cc.tokenize_witness(t, "pts").page_breaks] == ["Vin iii 23", "Vin iii 24"]
+
+
+class TestPtsInstructions:
+    def test_notes_become_peyyala(self):
+        import collate_nikaya as cn
+        t = ("Adhigato kho repeat from p.167 1.31 to p.173 1.6; bhikkhave substitute rājakumāra) āharanti "
+             "aṅgehi (=ch. 2-5. Instead of tajjaniyakammaṃ read niyassakammaṃ) idha "
+             "akusalā ti? (Answer as opposite, substituting akusala-.) Ye keci (Sāriputta) ca")
+        toks = cn.clean_gretil_text(t).split()
+        for w in ("repeat", "substitute", "rājakumāra)", "Instead", "tajjaniyakammaṃ", "Answer", "opposite", "ch."):
+            assert w not in toks
+        assert "(Sāriputta)" in toks and "āharanti" in toks and toks.count("…pe…") >= 3
+
+
 class TestCeEnglishNotes:
     def test_notes_and_filler_removed(self):
         import collate_nikaya as cn
         out = cn.clean_bjt_text("asaṅgahitaṃ. [Page 24 of BJT is Missing] kakakakakaka aaaaaa 116. Cakkhu "
                                 "vattabbe [Two and half pages missing 2.] iddhibalena dhammā[a. PTS Page 258] attheva")
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
+
+
+class TestKvCeNoise:
+    def test_kv_labels_and_citations(self):
+        import collate_nikaya as cn
+        t = ("lokanti. \n\nPa. Paṭiññā: āmantā. \n\nSa. A: sveva puggalo \n\nAnu. Ā: yaṃ tattha "
+             "\n\n5. Pa. Niga: na hevaṃ \n\nPa.Ṭiññā: āmantā. \n\n2. Sapu: tathāgatabalaṃ Pa. Paṭu: na "
+             "\n\n[A.] Suttanipāta - nāḷakasutta \n\n108. iccetaṃ kusalaṃ [B] attheva")
+        out = cn.clean_bjt_text(t).split()
+        for w in ("A:", "Ā:", "Niga:", "Ṭiññā:", "Sapu:", "Paṭu:", "Paṭiññā:", "[A.]", "Suttanipāta", "[B]"):
+            assert w not in out
+        assert "sveva" in out and "attheva" in out and "āmantā." in out
 
 
 class TestApadanaSplit:

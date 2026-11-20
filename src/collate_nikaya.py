@@ -285,6 +285,100 @@ def dense_abbreviations(text: str) -> str:
     return _DENSE_STUB_RE.sub(" …pe… ", text)
 
 
+# English words of the PTS editors' notes (never Pāli words as written here)
+_EN_NOTE_WORD = (r"(?:above|instead|repeat|repeated|repeating|repetitions?|substitute|substituting|"
+                 r"same|see|comp|continue|continued|preceding|foregoing|following|follows?|similar|"
+                 r"identical|answer|opposite|omitting|mutatis|mutandis|viz|etc|except|exception|"
+                 r"questions?|categories|catagories|varying|paragraph|paragarph|the|of|and|as|read|"
+                 r"reading|with|is|here|cases?|line|vol|chap|ch|pp|exactly|exacky|now|times|over|"
+                 r"verses?|down|from|to|for|in|this|that|only|twice|thrice|full|text|given)")
+_EN_NOTE_RE = re.compile(r"(?<![^\W\d_'’])" + _EN_NOTE_WORD + r"(?![^\W\d_'’])", re.IGNORECASE)
+_PTS_GROUP_RE = re.compile(r"\([^()\n]{1,400}\)|\[[^\[\]\n]{1,400}\]")
+# instructions whose opening bracket is lost: "repeat from Vol. I p.167 1.31 to p.173 1.6;
+# for bhikkhave substitute rājakumāra)" (MN 85)
+_PTS_REPEAT_RE = re.compile(r"\brepeat\s+from\b[^)\]\n]{0,240}[)\]]", re.IGNORECASE)
+_PTS_SUBST_RE = re.compile(r"(?:\bfor\s+)?\S+\s+substitut\w*\s+\S+?(?=[\s)\].;,]|$)", re.IGNORECASE)
+
+
+def strip_pts_instructions(text: str):
+    """Remove the PTS editors' English notes from the text: a parenthesized or
+    bracketed group containing an English word ('(= ch. 2-5. Instead of
+    tajjaniyakammaṃ read niyassakammaṃ)', '(as above)', '[Similar Suttas
+    follow of]', '(Answer as opposite, substituting akusala-.)'), a
+    'repeat from … p. … to p. …' instruction, and 'X substitute Y'. Each stands
+    for text the edition abbreviates, so it becomes the peyyāla marker. The
+    Pāli words inside such a note (the words to substitute) are part of the
+    instruction, not of the text."""
+    def group(m):
+        return " …pe… " if _EN_NOTE_RE.search(m.group(0)) else m.group(0)
+    text = _PTS_GROUP_RE.sub(group, text)
+    text = _PTS_REPEAT_RE.sub(" …pe… ", text)
+    text = _PTS_SUBST_RE.sub(" …pe… ", text)
+    return text
+
+
+# PTS volume of each GRETIL file of the Vinaya, Abhidhamma, and Khuddaka texts
+# (page sentinels carry it: 'Vin iii 23', 'Ja ii 293'); the DN-AN units take
+# theirs from the concordance. Tikapaṭṭhāna and Apadāna are paginated
+# continuously across their parts.
+PTS_VOLUME = {
+    "suttavibhanga1": "Vin iii", "suttavibhanga2": "Vin iv", "mahavagga": "Vin i",
+    "cullavagga": "Vin ii", "parivara": "Vin v",
+    "dhammasangani": "Dhs", "vibhanga": "Vibh", "dhatukatha": "Dhātuk", "puggalapannatti": "Pp",
+    "kathavatthu": "Kv", "yamaka1": "Yam i", "yamaka2": "Yam ii", "patthana1": "Tikap",
+    "patthana2": "Tikap", "patthana3": "Tikap", "patthana_duka": "Dukap",
+    "khuddakapatha": "Khp", "dhammapada": "Dhp", "udana": "Ud", "itivuttaka": "It",
+    "suttanipata": "Sn", "vimanavatthu": "Vv", "petavatthu": "Pv", "theragatha": "Th",
+    "therigatha": "Thī", "apadana": "Ap", "buddhavamsa": "Bv", "cariyapitaka": "Cp",
+    "jataka1": "Ja i", "jataka2": "Ja ii", "jataka3": "Ja iii", "jataka4": "Ja iv",
+    "jataka5": "Ja v", "jataka6": "Ja vi", "mahaniddesa": "Nidd I", "cullaniddesa": "Nidd II",
+    "patisambhidamagga1": "Paṭis i", "patisambhidamagga2": "Paṭis ii",
+}
+
+
+# Texts whose GRETIL edition lacks page markers (the Jātaka verses) or lacks
+# them where the text starts: entries without a page take the PTS page of their
+# SuttaCentral segment (data/sc-markup/pts_refs.json); (book, cite volume?)
+SC_PAGE_FALLBACK = {"ja": ("Ja", True), "tha-ap": ("Ap", False), "thi-ap": ("Ap", False)}
+_PTS_REFS = None
+
+
+def fill_pages_from_sc(apparatus: list, segments: list, text_id: str) -> int:
+    """Give entries without a page the PTS page in force at their SC segment
+    (the last 'pts-vp-pli' reference at or before it); marks page_source."""
+    global _PTS_REFS
+    if _PTS_REFS is None:
+        f = DATA_DIR / "sc-markup" / "pts_refs.json"
+        _PTS_REFS = json.loads(f.read_text())["refs"] if f.exists() else {}
+    book, with_vol = SC_PAGE_FALLBACK[text_id]
+    # before the first reference: the first page referenced in the text
+    cur = next((_PTS_REFS[seg.get("id", "")] for seg in segments if seg.get("id", "") in _PTS_REFS), None)
+    at = {}
+    for seg in segments:
+        sid = seg.get("id", "")
+        if sid in _PTS_REFS:
+            cur = _PTS_REFS[sid]
+        if cur:
+            at[sid] = cur
+    n = 0
+    for e in apparatus:
+        if e.get("page") is None and e.get("sc_seg") in at:
+            vol, page = at[e["sc_seg"]]
+            e["page"] = f"{book} {roman(vol)} {page}" if with_vol else f"{book} {page}"
+            e["page_source"] = "sc_reference"
+            n += 1
+    return n
+
+
+def label_pages(text: str, gretil_stem: str) -> str:
+    """Prefix the page sentinels of one GRETIL file with its PTS volume."""
+    vol = PTS_VOLUME.get(gretil_stem)
+    if not vol:
+        return text
+    return core.PAGE_SENTINEL_RE.sub(lambda m: _sentinel(f"{vol} {m.group(1)}")
+                                     if not m.group(1).startswith(vol) else m.group(0), text)
+
+
 def clean_gretil_text(text: str) -> str:
     """Clean a GRETIL (PTS) text.
 
@@ -304,6 +398,7 @@ def clean_gretil_text(text: str) -> str:
     text = _RECTO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _VERSO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _strip_repeated_heads(text)
+    text = strip_pts_instructions(text)
     # PTS editorial abbreviations stand for repeated text: mark them as peyyāla
     text = _PTS_ABBREV_RE.sub(" …pe… ", text)
     text = _PTS_REF_RE.sub(" ", text)
@@ -313,6 +408,12 @@ def clean_gretil_text(text: str) -> str:
     # ('the', 'of', 'also', 'see', ...) are remnants of notes. None is a Pāli word.
     text = re.sub(r"(?<![^\W\d_])(?:[Rr]eading|[Rr]ead)(?![^\W\d_])", " …pe… ", text)
     text = re.sub(r"(?<![^\W\d_'’-])(?:[Tt]he|of|[Aa]lso|see|for|and|omits?|adds?)(?![^\W\d_'’-])", " ", text)
+    # note words left after the notes themselves were cut (strip_pts_instructions):
+    # instructions stand for abbreviated text, the rest are dropped
+    text = re.sub(r"(?<![^\W\d_'’-])(?:[Aa]bove|[Ii]nstead|[Oo]mitting|[Aa]nswer|[Oo]pposite|[Cc]ontinue|"
+                  r"[Ff]ollows?|[Ss]imilar(?:ly)?|[Pp]receding|[Ff]oregoing|[Ss]ubstituting|[Rr]epeated|"
+                  r"[Ss]ame)(?![^\W\d_'’-])", " …pe… ", text)
+    text = re.sub(r"(?<![^\W\d_'’-])(?:as|to|in|with|chap|ch|line|verses|categories|paragraph)(?![^\W\d_'’.-])", " ", text)
     text = _PTS_TABLE_RE.sub(" …pe… ", text)
     text = _PTS_WORD_ABBREV_RE.sub(_abbrev_word, text)
     text = _PTS_TRUNC_RE.sub(_trunc, text)
@@ -363,7 +464,12 @@ def clean_bjt_text(text: str) -> str:
     text = re.sub(r'(?m)^\s*(?:Sa|Pa)\.\s+', ' ', text)
     # the same labels inside a line, without the stop ("…pe… Sa sotāpannassa",
     # "Paṭi na hevaṃ"): capitalized label words standing alone
-    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Pu|Anu|Pā|Ni|Ṭha|Vi)'
+    # Kathāvatthu Ce source citations: "[A.] Suttanipāta - nāḷakasutta", "[B]"
+    text = re.sub(r'(?m)^\s*\[[A-F]\.?\]\s*[^\n]*\s-\s[^\n]*$', ' ', text)
+    text = re.sub(r'\[[A-F]\.?\]', ' ', text)
+    # single-letter labels ("Anu. Ā:", "Sa. A:", "Paṭi. Ā.") only with their stop or colon
+    text = re.sub(r'(?<![\w\'’-])[AĀBC][.:](?=\s)', ' ', text)
+    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Ṭiññā|Paṭu|Pu|Sapu|Anu|Pā|Ni|Niga|Ṭha|Vi)'
     # chained speaker labels too: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
     text = re.sub(r'(?<![\w\'’-])' + _L + r'(?:[.:]+' + _L + r')*[.:]*(?![\w\'’-])(?=\s)', ' ', text)
     # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")
@@ -442,7 +548,7 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
                     continue
                 gretil = json.loads(gf.read_text())
                 raw_text = gretil.get('text', '')
-                combined_text.append(clean_gretil_text(raw_text))
+                combined_text.append(label_pages(clean_gretil_text(raw_text), gf.stem))
             if combined_text:
                 full_text = ' '.join(combined_text)
 
@@ -674,7 +780,7 @@ def load_text_data_vinaya(name: str, gretil_name: str, vri_codes: list,
             gretil = json.loads(gretil_file.read_text())
             raw_text = gretil.get('text', '')
             data['gretil'] = {
-                'text': clean_gretil_text(raw_text),
+                'text': label_pages(clean_gretil_text(raw_text), gretil_name),
                 'raw_text': raw_text,
                 'volume': gretil.get('volume'),
             }
@@ -757,8 +863,9 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
             gretil = json.loads(gretil_file.read_text())
             raw_text = gretil.get('text', '')
             data['gretil'] = {
-                'text': (dense_abbreviations(clean_gretil_text(raw_text))
-                         if name in DENSE_ABBREVIATION_BOOKS else clean_gretil_text(raw_text)),
+                'text': label_pages(dense_abbreviations(clean_gretil_text(raw_text))
+                                    if name in DENSE_ABBREVIATION_BOOKS else clean_gretil_text(raw_text),
+                                    gretil_name),
                 'raw_text': raw_text,
                 'volume': gretil.get('volume'),
             }
@@ -771,7 +878,8 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
                 for gf in gretil_files:
                     g = json.loads(gf.read_text())
                     c = clean_gretil_text(g.get('text', ''))
-                    combined_text.append(dense_abbreviations(c) if name in DENSE_ABBREVIATION_BOOKS else c)
+                    c = dense_abbreviations(c) if name in DENSE_ABBREVIATION_BOOKS else c
+                    combined_text.append(label_pages(c, gf.stem))
                 data['gretil'] = {
                     'text': ' '.join(combined_text),
                     'files': [f.name for f in gretil_files]
@@ -902,6 +1010,10 @@ def sc_heading_markers(segments: list):
         if not seg.get("pali"):
             continue
         mask.extend([sid in hs] * len(core.tokenize_witness(sc_pali(seg), "sc")))
+    # the end of the unit: what the other witnesses have after M's last word is
+    # the next text's title leaking in at the unit boundary (an10.215 Ce
+    # 'Saṃsappaniyapariyāyasuttaṃ')
+    gaps.add(len(mask))
     return mask, gaps
 
 
@@ -938,10 +1050,27 @@ def load_unit(collection: str, unit_id: str) -> dict:
 
 
 def _unit_page_start(collection: str, unit_id: str):
-    """('A ii ', 1) from the concordance's PTS reference 'A ii 1–241'."""
-    rec = _witness_units().concordance(collection)["units"].get(unit_id, {})
+    """('A ii ', 156): the volume from the concordance's PTS reference ('A ii
+    1–241', the range of the GRETIL volume file) and the page in force where
+    the unit begins in that file (the last page marker before the unit's
+    span), so that entries before the unit's first page break do not all cite
+    the volume's first page."""
+    wu = _witness_units()
+    rec = wu.concordance(collection)["units"].get(unit_id, {})
     m = re.match(r"([A-Z][a-z]*)\s+([ivxl]+)\s+(\d+)", rec.get("pts") or "")
-    return (f"{m.group(1)} {m.group(2)} ", m.group(3)) if m else ("", None)
+    if not m:
+        return ("", None)
+    prefix, page = f"{m.group(1)} {m.group(2)} ", m.group(3)
+    spans = (rec.get("gretil") or {}).get("spans") or []
+    if spans:
+        f, s0 = spans[0][0], spans[0][1]
+        head = wu._file_text(f)[:s0]
+        best = -1
+        for rx in (_PAGE_RE, _RECTO_RE, _VERSO_RE):
+            for pm in rx.finditer(head):
+                if pm.start() > best:
+                    best, page = pm.start(), str(int(pm.group(1)))
+    return (prefix, page)
 
 
 def _neighbour_keys(collection: str, unit_id: str) -> dict:
@@ -1022,6 +1151,8 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
     res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
                               page_prefix=page_prefix, neighbours=neighbours, hub=hub,
                               sc_heading=sc_heading)
+    if sc_segments is not None and text_id in SC_PAGE_FALLBACK:
+        fill_pages_from_sc(res["apparatus"], present["sc"]["segments"], text_id)
     out = {
         "schema": "collation/2",
         "algorithm_version": core.ALGORITHM_VERSION,
@@ -1034,6 +1165,7 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
         "pts_page_breaks": len(toks["pts"].page_breaks),
         "alignment": res["alignment"],
         "alignment_hub": hub,
+        "suspect_witnesses": core.suspect_witnesses(res["alignment"]),
         "stats": res["stats"],
         "boundary_slips": res["boundary_slips"],
         "apparatus": res["apparatus"],

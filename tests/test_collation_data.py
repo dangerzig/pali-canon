@@ -55,8 +55,10 @@ def test_dn1_figure_entries():
     assert v["category"] == "orthographic" and v.get("page") == "D i 3"
     # Saṃghassa vs saṅghassa is recorded (no silent fold)
     assert any(e["category"] == "orthographic" for e in by_base["Saṃghassa"])
-    # yev' assa / yevassa: word division
-    assert any("word_division" in e["categories"] for e in by_base["yev' assa"])
+    # yev' assa / yevassa: word division (since 2.6 one unit with the preceding
+    # tumhaṃ, so Se tumhaññevassa is one reading, not a lexical reading plus an omission)
+    assert any("word_division" in e["categories"]
+               for k, es in by_base.items() if "yev' assa" in k for e in es)
     # Se's added bhikkhave (tatra ce tumhe bhikkhave assatha) is in the apparatus
     adds = [e for e in d["apparatus"] if e["category"] == "addition"
             and any(r["text"] == "bhikkhave" and r["wits"] == ["thai"] for r in e["readings"])]
@@ -179,3 +181,47 @@ def test_pe_readings_follow_per_reading_rule(collations):
                     continue
                 bad.append((d["id"], e["n"], e["base"][:40], r["text"][:40], r["category"]))
     assert not bad, (len(bad), bad[:10])
+
+
+def test_one_apparatus_status_file_read_everywhere(collations):
+    """A single status file (data/collation/_apparatus_status.json); the critical
+    files and the stats carry what it says, per book."""
+    import sys
+    sys.path.insert(0, str(ROOT.parent / "src"))
+    import build_critical_edition as bce
+    status_files = sorted(p.name for p in COLL.glob("*status*.json"))
+    assert status_files == ["_apparatus_status.json"], status_files
+    status = json.loads((COLL / "_apparatus_status.json").read_text())
+    if not CRIT.exists():
+        pytest.skip("no critical output")
+    for f in collations:
+        coll, cid = f.parent.name, f.name.replace("_collation.json", "")
+        ed = json.loads((CRIT / coll / f"{cid}_critical.json").read_text(encoding="utf-8"))
+        assert ed["apparatus_status"] == bce.apparatus_status(coll, cid), (coll, cid)
+    if "abhidhamma/kathavatthu" in status:
+        kv = json.loads((CRIT / "abhidhamma" / "kathavatthu_critical.json").read_text(encoding="utf-8"))
+        assert kv["apparatus_status"] == status["abhidhamma/kathavatthu"]["status"]
+    stats = json.loads((COLL / "_stats.json").read_text())
+    assert stats["apparatus_status"] == status
+
+
+def test_every_entry_cites_volume_and_page(collations):
+    """Each entry cites a PTS volume (or single-volume book) and page; at most 1%
+    of a collection's entries fall on page 1 of a volume (before 2.6 the SN and
+    AN units cited their volume's first page for entries before the unit's first
+    page break: 16% of SN entries)."""
+    import re
+    pat = re.compile(r"^[A-ZĀ-Ṭ][^\s\d]*(?: [ivxlIVX]+)? \d+$")
+    by = {}
+    for f in collations:
+        coll = f.parent.name
+        d = json.loads(f.read_text(encoding="utf-8"))
+        n = p1 = 0
+        for e in d["apparatus"]:
+            n += 1
+            assert e.get("page") and pat.match(e["page"]), (coll, d["id"], e["n"], e.get("page"))
+            p1 += e["page"].endswith(" 1")
+        a, b = by.get(coll, (0, 0))
+        by[coll] = (a + n, b + p1)
+    for coll, (n, p1) in by.items():
+        assert p1 <= 0.01 * n, (coll, p1, n)

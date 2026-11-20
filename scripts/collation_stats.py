@@ -13,8 +13,10 @@ and writes one JSON with, for each scope (collection, 'pitaka:<name>', ALL):
 - weak lexical pairings by witness;
 - DPD attestation of readings by category (all tokens in DPD vs not);
 - alignment quality by witness: token-weighted identical rate, and the texts
-  where a witness's identical rate is below --suspect (default 0.10), i.e. the
-  witness file is probably a different text (mapping problem, not variation).
+  where a witness is suspect: identical rate below --suspect (default 0.10), or
+  below 0.25 while M reaches 0.45 (relative screen, core.suspect_witnesses),
+  i.e. the witness file is probably a different text (mapping problem, not
+  variation).
 
 Texts marked excluded_from_stats by the collator (the Cullaniddesa: GRETIL has Part I
 only) are listed and left out. Boundary slips (readings caused by where a unit boundary
@@ -147,6 +149,18 @@ def git_commit():
         return None
 
 
+def provenance() -> dict:
+    """Inputs that are not in git: the SuttaCentral markup files (with the
+    bilara-data commit they were read from) and their checksums."""
+    import hashlib
+    out = {}
+    for f in sorted((REPO / "data" / "sc-markup").glob("*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        out[f"data/sc-markup/{f.name}"] = {"sha256": hashlib.sha256(f.read_bytes()).hexdigest(),
+                                           "bilara_commit": d.get("bilara_commit")}
+    return out
+
+
 def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
     scopes = {"all": defaultdict(_new_scope), "reliable": defaultdict(_new_scope),
               "headline": defaultdict(_new_scope)}
@@ -167,10 +181,12 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
             if d.get("excluded_from_stats"):
                 excluded.append({"collection": coll, "id": d["id"], "reason": d["excluded_from_stats"]})
                 continue
-            sus = {w for w, a in d["alignment"].items() if a["identical_rate"] < suspect}
+            reasons = core.suspect_witnesses(d["alignment"], absolute=suspect)
+            sus = set(reasons)
             for w in sorted(sus):
                 suspect_list.append({"collection": coll, "id": d["id"], "witness": w,
                                      "siglum": core.SIGLA[w], "identical_rate": d["alignment"][w]["identical_rate"],
+                                     "reason": reasons[w],
                                      "base_tokens": d["stats"]["base_tokens"]})
             for name, susp in (("all", set()), ("reliable", sus), ("headline", sus)):
                 if name == "headline" and is_provisional(coll, d["id"]):
@@ -181,6 +197,7 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
         "schema": "collation-stats/1",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "git_commit": git_commit(),
+        "provenance": provenance(),
         "collation_dir": str(collation_dir),
         "algorithm_versions": sorted(v for v in versions if v),
         "base": "pts",
