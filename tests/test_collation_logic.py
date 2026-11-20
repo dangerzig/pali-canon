@@ -610,6 +610,19 @@ class TestUnitAnchoring:
         assert all(h[a0] == w[b0] for a0, a1, b0, b1 in L)
 
 
+class TestJoinedWitnessWords:
+    def test_hub_merge_survives_composition(self):
+        toks = {"pts": T("satta bojjhaṃgā ariyo kileso ceva kilesasampayutto ca anottappaṃ", "pts"),
+                "sc": T("satta bojjhaṅgā ariyo kileso ceva kilesasampayutto ca anottappaṃ"),
+                "bjt": T("sattabojjhaṅgā ariyo kileso ceva kilesasampayutto ca anottappaṃ"),
+                "thai": T("satta bojjhaṅgā ariyo kilesocevakilesasampayuttoca anottappaṃ")}
+        res = cc.collate_tokens(toks, hub="sc")
+        cats = {r["text"]: r.get("category") for e in res["apparatus"] for r in e["readings"]}
+        assert cats["sattabojjhaṅgā"] == "word_division"
+        assert cats["kilesocevakilesasampayuttoca"] == "word_division"
+        assert "omission" not in cats.values()
+
+
 class TestTruncation:
     def test_cut_words_are_abbreviations(self):
         assert cc.classify_reading(("atthipaccayena",), ("atthi",))[0] == "peyyala"
