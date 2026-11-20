@@ -725,6 +725,7 @@ def _low_identity_units(toks, base, links, links_pre, sc_segments, min_tokens=30
 
 
 DISPLACED_MIN_RUN = 4
+DISPLACED_MIN_LETTERS = 8
 DISPLACED_WINDOW = 600
 
 
@@ -781,7 +782,11 @@ def repair_displaced(links: list, bk: list, wk: list,
         r = i
         while r < len(links) and links[r][3] == links[r][2] and links[r][1] > links[r][0]:
             r += 1
-        if r == i or links[r - 1][1] - a0 < min_run:
+        short = r > i and links[r - 1][1] - a0 < min_run
+        # a short run (one to three words) is tried only against a verbatim
+        # copy of at least DISPLACED_MIN_LETTERS letters (DN 11 'seyyathīdaṃ'
+        # left out in a deva list, the witness having it 15 words on)
+        if r == i or (short and len(ortho_key("".join(bk[a0:links[r - 1][1]]))) < DISPLACED_MIN_LETTERS):
             i = max(r, i + 1)
             continue
         lo, hi = max(0, b0 - window), min(len(wk), b0 + window)
@@ -792,12 +797,12 @@ def repair_displaced(links: list, bk: list, wk: list,
             starts = [ln[2] for ln in links]
         cands = []
         # (a) the nearest unpaired stretch of the witness
-        ins = [(q, t) for q, t, _ in ins_runs[_bl(ins_y, lo):_bl(ins_y, hi + 1)]]
+        ins = [] if short else [(q, t) for q, t, _ in ins_runs[_bl(ins_y, lo):_bl(ins_y, hi + 1)]]
         if ins:
             kq = min(ins, key=lambda qt: abs(links[qt[0]][2] - b0))
             cands.append(kq[1] if kq[0] > i else kq[0])
         # (b) the run's words verbatim in the witness, not identically paired
-        probe = ortho_key("".join(bk[a0:a0 + min_run]))
+        probe = ortho_key("".join(bk[a0:min(a0 + min_run, links[r - 1][1])]))
         chars, owner = [], []
         for t in range(lo, hi):
             o = ortho_key(wk[t])
@@ -1723,7 +1728,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         units = [x.split(":")[0] for x in sc_segments]
         unit_starts = [i for i in range(len(units)) if i == 0 or units[i] != units[i - 1]]
     links_pre = {}
-    displaced = 0
+    displaced = displaced_add = 0
     para_starts = None
     if sc_segments is not None and "sc" in toks and len(sc_segments) == len(toks["sc"]):
         para_starts = paragraph_starts(sc_segments)
@@ -1778,6 +1783,13 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
                     reanchored[unit] = reanchored.get(unit, 0) + gain
         links[w], nrep = repair_displaced(links[w], toks[base].keys, toks[w].keys)
         displaced += nrep
+        # the same for words the witness adds: seen from the witness, its
+        # unpaired words are a run the base 'lacks' here and has verbatim a
+        # little way off (an expansion placed at the wrong copy of a formula)
+        sw, nrep2 = repair_displaced(_swap(links[w]), toks[w].keys, toks[base].keys)
+        if nrep2:
+            links[w] = _swap(sw)
+            displaced_add += nrep2
         identical = pairs = merges = low = 0
         for a0, a1, b0, b1 in links[w]:
             if a1 - a0 == 1 and b1 - b0 == 1:
@@ -1852,6 +1864,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats["peyyala_contiguous_readings"] = peyyala_contiguous
     stats["truncations_without_marker_reclassified"] = truncations_undone
     stats["displaced_formula_repairs"] = displaced
+    stats["displaced_addition_repairs"] = displaced_add
     stats["split_word_units_merged"] = split_words
     stats["line_units_merged"] = line_units
     stats["boundary_slip_readings_flagged"] = sum(
