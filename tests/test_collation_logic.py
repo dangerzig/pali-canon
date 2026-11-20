@@ -959,6 +959,14 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestNidanaAbbreviation:
+    def test_place_nidanam_is_marker(self):
+        import collate_nikaya as cn
+        assert cn.mark_nidana("Sāvatthi nidānaṃ Atha kho").split() == ["Sāvatthi", "…pe…", "Atha", "kho"]
+        assert cn.mark_nidana("sāvatthinidānaṃ atha").split() == ["sāvatthi", "…pe…", "atha"]
+        assert cn.mark_nidana("dukkhassa nidānaṃ").split() == ["dukkhassa", "nidānaṃ"]
+
+
 class TestStaggeredNotWithBase:
     def test_base_and_witness_division_does_not_merge(self):
         toks = {"pts": T("avipākan ti āmantā kusalaṃ", "pts"), "sc": T("avipākanti āmantā"),
