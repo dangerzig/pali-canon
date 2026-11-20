@@ -1801,7 +1801,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         if m:
             e["heading"] = True
             e["heading_by"] = "markup"
-        elif _is_heading(e):
+        elif _title_words_apply(e, sc_heading) and _is_heading(e):
             e["heading"] = True
             e["heading_by"] = "title_words"
     apparatus = _merge_omission_runs(apparatus, base)
@@ -2034,12 +2034,11 @@ def _peyyala_runs(app, base="pts"):
 
 
 _HEADING_WORD_RE = re.compile(
-    r"(?:vaggo|vaggā|vaggaṃ|vaggassa|vagge|suttaṃ|suttāni|suttanto|sutta|uddānaṃ|uddānagāthā|"
-    r"niṭṭhito|niṭṭhitā|niṭṭhitaṃ|samatto|samattā|samattaṃ|paṇṇāsako|paṇṇāsakaṃ|"
-    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo|jātakaṃ|[aā]padānaṃ|ṭhapanā|catukkaṃ|cakukkaṃ|"
-    # colophon ordinals: paṭhamaṃ .. dasamaṃ, ekādasamaṃ .., vīsatimaṃ, tiṃsatimaṃ
-    r"paṭhamaṃ|dutiyaṃ|tatiyaṃ|catutthaṃ|pañcamaṃ|chaṭṭhaṃ|sattamaṃ|aṭṭhamaṃ|navamaṃ|"
-    r"dasamaṃ|[a-zāīūṭḍṇṅñṃḷ]+dasamaṃ|vīsatimaṃ|tiṃsatimaṃ)$")
+    # title words only; ordinals (paṭhamaṃ jhānaṃ, dutiyaṃ pi), suttanto, and
+    # samattaṃ are ordinary words of running text and are never title evidence
+    r"(?:vaggo|vaggā|vaggaṃ|vaggassa|vagge|suttaṃ|suttāni|uddānaṃ|uddānagāthā|"
+    r"niṭṭhito|niṭṭhitā|niṭṭhitaṃ|paṇṇāsako|paṇṇāsakaṃ|"
+    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo|jātakaṃ|[aā]padānaṃ)$")
 
 
 def _is_title_reading(keys) -> bool:
@@ -2091,6 +2090,24 @@ def _markup_heading(e, sc_heading) -> bool:
             return True
         _recategorize(e)
     return False
+
+
+TITLE_MAX_WORDS = 4
+
+
+def _title_words_apply(e, sc_heading) -> bool:
+    """The title-word fallback is used only where the markup cannot decide and
+    the place can structurally be a title: never when M has words here in a
+    segment the markup marks as body text (DN 1 'paṭhamajjhānaṃ' / 'paṭhamaṃ
+    jhānaṃ'), and only for short readings (a title is a few words, not a
+    clause)."""
+    if sc_heading is not None:
+        mask, _ = sc_heading
+        loc = e.get("loc", {}).get("sc")
+        if loc is not None and loc[1] > loc[0] and mask and not all(mask[loc[0]:loc[1]]):
+            return False
+    lens = [len(r.get("_keys") or ()) for r in e["readings"]]
+    return max(lens, default=0) <= TITLE_MAX_WORDS
 
 
 def _is_heading(e) -> bool:
