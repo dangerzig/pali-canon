@@ -134,11 +134,19 @@ preferred. Operational definitions, applied in this order:
    (*ubbillāvita-*/*ubbilāvita-*); ḷ/l; retroflex/dental ṭ ḍ ṇ / t d n
    (*paṭhavī*/*pathavī*); and vy/by (*vyākaroti*/*byākaroti*). The folds that
    apply are recorded (`features`).
-6. *morphological*: the same stem with a different ending: after folding, the
-   two words share at least their first three letters and at least half of the
-   shorter word, and each differs only in its last four letters or fewer
-   (*tumhe*/*tumhehi*, *bhikkhu*/*bhikkhū*, *ubbillāvitā*/*ubbilāvino*).
-   Word-final vowel length is therefore morphological, not orthographic.
+6. *morphological*: the same stem with a different ending: removing an
+   inflectional ending (a fixed list of nominal and verbal endings) from each
+   word leaves the same stem, doubled letters folded (*tumhe*/*tumhehi*,
+   *bhikkhu*/*bhikkhū*, *ubbillāvitā*/*ubbilāvino*, *paṭijāgaronti*/
+   *paṭijāgarenti*). Word-final vowel length is therefore morphological, not
+   orthographic. Stem-internal spellings (*santuṭṭo*/*santuṭṭho*,
+   *parisandeti*/*parisanneti*) and misspellings (*vattababo*/*vattabbo*) are
+   lexical. Enclitic particles are not endings: a particle added or dropped
+   (*mayaṃ*/*mayampi*, *musā ti*/*musā*) is an addition or omission with the
+   feature `particle`; one particle for another (*ajānīye ca*/*ājānīyeva*) is
+   lexical (`particle`); only a different boundary before the same particle is
+   word division. A geminate nasal (*kaṇṇikārā*) is gemination, not
+   assimilation, so *kaṇikārā*/*kaṇṇikārā* is orthographic.
 7. *lexical*: any other difference (including aspiration, voicing, b/p, and
    different words).
 

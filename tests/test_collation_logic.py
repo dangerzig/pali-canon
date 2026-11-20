@@ -617,6 +617,30 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestMorphologyStrict:
+    @pytest.mark.parametrize("b,r,cat", [
+        (("mayaṃ",), ("mayampi",), "addition"),            # enclitic pi added
+        (("musā", "ti"), ("musā",), "omission"),            # quotative ti dropped
+        (("ajānīye", "ca"), ("ājānīyeva",), "lexical"),     # ca exchanged for va
+        (("tassa",), ("tasseva",), "addition"),             # eva attached
+        (("santuṭṭo",), ("santuṭṭho",), "lexical"),         # stem-internal aspiration
+        (("parisandeti",), ("parisanneti",), "lexical"),    # stem-internal nd/nn
+        (("tatrūpapatti",), ("tatruppatti",), "lexical"),   # different stem
+        (("vattababo",), ("vattabbo",), "lexical"),         # misspelling
+        (("pariññeyayaṃ",), ("pariññeyyaṃ",), "lexical"),   # misspelling
+        (("kaṇikārā",), ("kaṇṇikārā",), "orthographic"),    # gemination, also of nasals
+        (("tumhe",), ("tumhehi",), "morphological"),
+        (("paṭijāgaronti",), ("paṭijāgarenti",), "morphological"),
+        (("ubbillāvitā",), ("ubbilāvino",), "morphological"),
+        (("bhagavā",), ("bhagavato",), "morphological"),
+    ])
+    def test_categories(self, b, r, cat):
+        c, f = cc.classify_reading(b, r)
+        assert c == cat, (b, r, c, f)
+        if cat in ("addition", "omission") or b == ("ajānīye", "ca"):
+            assert "particle" in f
+
+
 class TestDisplacedFormula:
     def test_copy_paired_with_the_wrong_repeat_is_realigned(self):
         b = "p q r s t a b c d e u v w x a b c d e k l m n o".split()

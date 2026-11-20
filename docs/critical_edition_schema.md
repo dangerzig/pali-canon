@@ -88,10 +88,10 @@ inside a word):
 | `peyyala` | either side contains the abbreviation marker (`…pe…`, `-pe-`, `.pe.`, `…la…`, `…pa…`, `[pe`, PTS `. . .`), or an addition/omission consists only of it, or an omission/addition lies in a run of adjacent entries containing the marker (feature `expansion`: one witness writes out what another abbreviates) |
 | `word_division` | the same letters divided differently: R and B concatenate to the same string, or to the same string up to the spelling folds below and vowel coalescence at a junction (*yev' assa* / *yevassa*; *evam āha* / *evamāha*; *yena āyasmā* / *yenāyasmā*) |
 | `orthographic` | same division, every word equal after the spelling folds: nasal (ṃ ṅ ñ ṇ n m before a consonant or word-finally; ṃ/m before a vowel), vowel length except word-final, geminate consonants, ḷ/l, retroflex/dental (ṭ ḍ ṇ / t d n), vy/by |
-| `morphological` | same stem, different ending: after the folds the readings share a prefix of at least 3 letters and at least half the shorter word, and each differs in at most its last 4 letters (*tumhe* / *tumhehi*; *bhikkhu* / *bhikkhū*) |
+| `morphological` | same stem, different ending: removing an inflectional ending (from a fixed list of nominal and verbal endings) from each word leaves the same stem (*tumhe* / *tumhehi*; *bhikkhu* / *bhikkhū*; *paṭijāgaronti* / *paṭijāgarenti*). Stem-internal spellings (*santuṭṭo* / *santuṭṭho*) and misspellings (*vattababo*) are lexical |
 | `lexical` | any other difference |
 
-Word-final vowel length is morphological, not orthographic. Retroflex/dental
+Word-final vowel length is morphological, not orthographic. An enclitic particle (*pi*, *api*, *va*, *eva*, *ca*, *ce*, *ti*, *iti*, *hi*, *nu*, *kho*) added or dropped is an addition or omission with the feature `particle` (*mayaṃ* / *mayampi*; *musā ti* / *musā*), one particle exchanged for another is lexical (`particle`), and only a changed boundary before the same particle is word division. Retroflex/dental
 (*paṭhavī*/*pathavī*) and vy/by (*vyākaroti*/*byākaroti*) are orthographic
 (features `retroflex_dental`, `vy_by`); other b/p and v/b alternations are
 lexical under these rules. The categories
