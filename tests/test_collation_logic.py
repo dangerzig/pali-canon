@@ -617,6 +617,24 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestMarkupHeadings:
+    def test_uddana_and_title_gap_by_markup(self):
+        toks = {"pts": T("evaṃ me sutaṃ ekaṃ samayaṃ bhagavā viharati", "pts"),
+                "sc": T("evaṃ me sutaṃ ekaṃ samayaṃ bhagavā viharati paṭhamaṃ khettaṃ vajjiputto"),
+                "bjt": T("kasisuttaṃ evaṃ me sutaṃ ekaṃ samayaṃ bhagavā viharati paṭhamaṃ khetto vajjiputto")}
+        mask = [False] * 7 + [True, True, True]
+        res = cc.collate_tokens(toks, sc_heading=(mask, {0}))
+        app = res["apparatus"]
+        assert app and all(e.get("heading") for e in app)
+        assert {e["heading_by"] for e in app} == {"markup"}
+        assert res["stats"]["heading_entries_by"] == {"markup": len(app)}
+
+    def test_text_variant_outside_markup_is_kept(self):
+        toks = {"pts": T("evaṃ me sutaṃ", "pts"), "sc": T("evaṃ me sūtaṃ")}
+        res = cc.collate_tokens(toks, sc_heading=([False, False, False], set()))
+        assert [e.get("heading") for e in res["apparatus"]] == [None]
+
+
 class TestPtsEnglishRemnants:
     def test_reading_is_peyyala_and_notes_dropped(self):
         import collate_nikaya as cn
