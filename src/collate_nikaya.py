@@ -175,10 +175,10 @@ _PTS_ABBREV_RE = re.compile(
 # (= vv. 6-7 above), (cf. ...)), numbered list markers ((i), (ii)), and section
 # numerals ((I--IV), I., IV.).
 _PTS_REF_RE = re.compile(
-    r"(?<![\w])[A-Z][A-Za-z]{0,7}_[^\s/|]*"
+    r"(?<![\w])[A-ZĀĪŪ][A-Za-zāīūṭḍṇṅñṃḷ]{0,9}_[^\s/|]*(?:\s\.\d[\d.,]*)?"
     r"|\((?:Cfr|cf|Cf|=|see|See|vide|Comp|The|This|N\.\s?B|Note|Read)\b[^)]{0,300}\)"
-    r"|\((?:[ivxlc]+|\d+|[IVXLC]+(?:\s*-+\s*[IVXLC]+)?)\)"
-    r"|(?<![\w'’-])(?=[IVXLC])X{0,3}(?:IX|IV|V?I{0,3})\.?(?![\w'’-])"
+    r"|\((?:[ivxlc]+|\d+|[a-z]|[IVXLC]+(?:\s*-+\s*[IVXLC]+)?)(?:\s*,\s*(?:[a-z]|\d+|[ivxlc]+))*\)"
+    r"|(?<![\w'’-])(?=[IVXLC])X{0,3}(?:IX|IV|V?I{0,3})\s?\.?-*(?![\w'’])"
     r"|(?<![\w'’-])(?=[ivxlc]{2})x{0,3}(?:ix|iv|v?i{0,3})(?:\.|(?=\s*[)\]]))(?![\w'’-])")
 # Paṭṭhāna count tables: "H 3 K 3 Āh 3 Avg 3", "Na-Ās 9", "No-Nat 1": the cells
 # abbreviate the computed combinations (marked as abbreviation).
@@ -192,7 +192,7 @@ SHORT_WORDS = frozenset("ca na vā pi hi te me so no ti ce sā yo tu ve mā ko v
 # "āp. saṃc. sukkav. pañc.": a one- or two-letter non-word, or a word ending in a
 # consonant other than ṃ (Pāli words end in a vowel or ṃ), followed by a full stop.
 _PTS_WORD_ABBREV_RE = re.compile(
-    rf"(?<![{_L_PTS}'’-])([{_L_PTS}]{{1,2}}|[{_L_PTS}]{{1,8}}[kgcjṭḍtdpbṅñṇyrlḷvsh])\.(?=[\s,;:)]|$)")
+    rf"(?<![{_L_PTS}'’-])([{_L_PTS}]{{1,2}}|[{_L_PTS}]{{1,8}}[kgcjṭḍtdpbṅñṇyrlḷvsh])\.(?=[\s,;:)\-]|$)")
 # Truncated words ending in a hyphen before a space ("a- a- maggam",
 # "nivāpabhojanā- pe --"): abbreviations of the rest of the word or phrase.
 _PTS_TRUNC_RE = re.compile(rf"(?<![{_L_PTS}])([{_L_PTS}]+)-(?=\s)")
@@ -205,6 +205,24 @@ _PTS_TRUNC_RE = re.compile(rf"(?<![{_L_PTS}])([{_L_PTS}]+)-(?=\s)")
 _PTS_STUB_RE = re.compile(
     rf"(?<![{_L_PTS}'’-])[{_L_PTS}]{{0,2}}[kgcjṭḍtdpbṅñṇyrlḷvshKGCJTDPBYRLVSH]"
     rf"(?![{_L_PTS}'’-])(?=\s+[^\saāiīuūeoAĀIĪUŪEO'’\x00]|\s*$)")
+
+
+# English editorial prose inside the PTS text (e.g. Paṭṭhāna: "The cases where
+# samanantarapaccayo obtains are the same as in 4."): a clause with three or more
+# English function words is removed. No Pāli clause contains three of these.
+_EN_WORDS = frozenset("the of and is are in as to with for this that where which same rest "
+                      "calls be by at from on see cases above below remark obtains there "
+                      "here these those it its an or not text sutta under following".split())
+_CLAUSE_RE = re.compile(r"[^.;:?!()\[\]\n]+")
+
+
+def _strip_english(text: str) -> str:
+    def repl(m):
+        words = re.findall(r"[A-Za-z]+", m.group(0))
+        if sum(1 for w in words if w.lower() in _EN_WORDS) >= 3:
+            return " "
+        return m.group(0)
+    return _CLAUSE_RE.sub(repl, text)
 
 
 def _abbrev_word(m):
@@ -266,6 +284,7 @@ def clean_gretil_text(text: str) -> str:
     # PTS editorial abbreviations stand for repeated text: mark them as peyyāla
     text = _PTS_ABBREV_RE.sub(" …pe… ", text)
     text = _PTS_REF_RE.sub(" ", text)
+    text = _strip_english(text)
     text = _PTS_TABLE_RE.sub(" …pe… ", text)
     text = _PTS_WORD_ABBREV_RE.sub(_abbrev_word, text)
     text = _PTS_TRUNC_RE.sub(_trunc, text)
