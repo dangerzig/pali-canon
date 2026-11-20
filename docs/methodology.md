@@ -278,7 +278,17 @@ Version 2.1 (November 2026, after a code review) adds six refinements:
 
 These change about 1.1% of tokens.
 
-The choice remains type-level and context-free. Coverage is unaffected (it changes which lemma a form receives, not whether it receives one). About 11.6% of tokens receive a different lemma than under version 1, most of them in a few very frequent forms (*ti*, *pe*, *vā*, *bhikkhave*). On the UD Pāli treebank (DN 14, which served as development data for these rules), agreement with the manual lemmas rose from 57.2% to 75.5% of compared words, and the share where the corpus had chosen a different DPD reading from the treebank's fell from 17.1% to 1.4%; most remaining disagreements are differences of lemma convention (verbs lemmatized to the present tense, pronoun citation stems). About 17% of tokens are ambiguous among DPD's readings and carry `lemma_alternatives`.
+Version 2.2 adds context rules, the first departure from purely type-level lemmatization:
+- *sati* next to a locative is the locative absolute of the participle *santa* ("when there is …"), not *sati* "mindfulness". Enclitics and words of address are skipped (*rūpe kho bhikkhave sati*, *sati vā upādisese*).
+- *te* is the second-person pronoun when the segment has a singular vocative or the next word is a second-person singular verb, it does not open the segment, and nothing marks it as the plural pronoun.
+- A final *ī* or *ū* lengthened before the quotative *ti* is lemmatized as the short form (*atthī ti*, *vijjatī ti*).
+- A segment-initial *vāti* is the verb "blows".
+
+The *sati* and *te* rules change 805 and 967 tokens, with precision of 40/40 (on the newly added cases) and 39/40 in random samples. About 5% of the remaining *sati* and 25% of the remaining *te* tokens are still missed. In the corpus as a whole, the locative absolute is about 60–65% of *sati* tokens.
+
+Version 2.2 also lemmatizes *assaṃ* as the optative of *atthi* ("I would be"), and refines the choice among DPD's splits so that a negation hidden in an elided vowel is not read where the plain reading fits.
+
+Apart from these context rules, the choice is type-level and context-free. Coverage is unaffected (it changes which lemma a form receives, not whether it receives one). About 11.6% of tokens receive a different lemma than under version 1, most of them in a few very frequent forms (*ti*, *pe*, *vā*, *bhikkhave*). On the UD Pāli treebank (DN 14, which served as development data for these rules), agreement with the manual lemmas rose from 57.2% to 75.5% of compared words, and the share where the corpus had chosen a different DPD reading from the treebank's fell from 17.1% to 1.4%; most remaining disagreements are differences of lemma convention (verbs lemmatized to the present tense, pronoun citation stems). About 17% of tokens are ambiguous among DPD's readings and carry `lemma_alternatives`.
 
 ## 6. Results
 
