@@ -240,6 +240,175 @@ PYTHONPATH=src python3 -m pytest tests/test_lemmatizer_v2.py
 `lemmatizer_v2_report.py` caches each stage under `work/lemmatizer_v2/` and
 resumes after an interruption.
 
+## v2.2 review fixes (review2-lemmatizer.md, R2-1 to R2-10)
+
+A change review of v2.2 (`~/pali-papers/lre/code-review-2026-11/review2-lemmatizer.md`) found nothing critical or high and ten medium or low issues. All are fixed here as general rules with tests (`TestReview2` in `tests/test_lemmatizer_v2.py`), on the same `context`, `splits2`, and `v22_overrides` rules, so `--v21` and `--v2` are unaffected.
+- The evidence is the review, DPD, and concordances of the forms concerned.
+- The held-out gold set was not opened, and DPD's example and source fields were not used.
+- Precision and recall samples are `docs/lemmatizer_v22r_*.tsv` (drawn by `scripts/review2_samples.py`) and summarised below. Every sample was judged by me in context.
+
+- **R2-1: negations hidden in an elided vowel** (about 200 tokens; avijjāhetuko, saṅkhārakkhandhapariyāpanno, saṅkhārahetukaṃ, cittahetukaṃ, vedanāhetukā, taṇhāhetukaṃ, napariyāpannaṃ, upetarūpaṃ, nāmahetuk-).
+  - *Rule (`_hides_negation`):* a candidate split that reads a part of DPD's first split as its a-/an- negation is never chosen when the first split is the plain concatenation of its parts AND either the part before ends in short a (saṅkhāra|hetuka: an elided a- would leave ā) or that part is spelled as its own lemma and the candidate only re-spells it (avijjā|hetuka vs avijja + ahetuka). Parts are compared with the stem-final vowel folded (ā/a, o/a, ī/i, ṃ).
+  - *Not blocked:* where the boundary vowel is an inflected form's long ā that really is the elided a-, the negated reading stays available (vipākābyākataṃ = vipāka + abyākata, kusalābyākate).
+  - The coordinator's simpler formulation ("never introduce a negation when a split without one reconstructs") would have broken those two, so the narrower rule is used.
+  - This also restores saṅkhāra (not saṅkhā).
+  - *Residuals, wrong before and after:* kiriyābyākata and kusalākusalābyākata get byākata where abyākata is meant, because DPD lists the plain split first and the prior margin does not move it.
+- **R2-2: atthī before the quotative.**
+  - *Rule (`_before_quotative`, context pass):* a free word ending in ī or ū directly before ti/iti is lemmatized as its short form, as the verb if the short form is a finite verb, else by the short form's own type-level choice. The lengthening is sandhi before the quotative (atthī ti = atthi + iti).
+  - It applies only when the short form gives a different lemma. **2,847 tokens**, far more than the 108 atthī: most are present-tense verbs that v2.x had given the participle lemma (vijjatī ti → vijjanta, now vijjati; viharatī, pabhāsatī, upapajjatī, gacchantī, hontī), plus atthī → atthi and dehī → deti.
+  - Precision on 40 random affected tokens (seed 1103): **39/40**. The miss is assū ti (optative 3rd pl of atthi), now assosi, which was also wrong before (assu).
+  - The atthī change in the frozen v2.2 came from the re-estimated priors and no rule: the assaṃ override anchored atthi as a verb and moved the noun mass. It was the one change no rule accounted for; with this rule every change below is attributed to a fix ("other" is 0).
+- **R2-3: sati recall.** The locative absolute is about 60–65% of sati, not 35% (corrected above).
+  - *Extended rule (`_sati_is_loc_abs`):* (a) the nearest word before sati, skipping enclitics and words of address (all DPD analyses vocative, or ADDRESS_WORDS: āvuso, bhante, bho, …), is a locative other than samaye; or (b) the nearest word after it, skipping enclitics and vā, is a locative.
+  - Examples: rūpe kho bhikkhave sati, roge hi bho gotama sati, sati vā upādisese, sati sati āyatane, sati antarāye, sati paccaye.
+  - **805 tokens** (was 602).
+  - Precision of the new firings: **40/40** on 40 of the 204 (seed 1101).
+  - Recall: 1 of 20 random untouched sati (seed 1102) is a locative absolute ("parihāyi sati uttariṃ karaṇīye", locative two words after). That suggests about 40 of the 783 remaining sati tokens are still missed.
+  - A clause-wide search for any earlier locative was not adopted: sati "mindfulness" often follows a locative of place or object in the same clause ("tasmiṃ tasmiṃ vatthusmiṃ sati sūpaṭṭhitā").
+- **R2-4: te.**
+  - Another te nearby no longer counts as a plural marker. Formulas such as "idaṃ te khāditabbaṃ idaṃ te na khāditabbaṃ" now get the same lemma throughout.
+  - *Plural cases:* te at the start of a segment is now the plural pronoun, because the 2nd-person te is an enclitic and does not open a clause ("te na sakkoma saññāpetuṃ", snp3.9, mn98). A 3rd plural verb spelled -un (gaccheyyun ti) is recognised.
+  - *Tried and rejected:* letting a 1st plural verb block the rule, as suggested. It would have reverted 19 right tvaṃ tokens ("nivesanaṃ te deva māpessāma", "we will build for you"; "sace te agaru vaseyyāma") to fix 2.
+  - **967 tokens.** Precision **39/40** (seed 1105; the miss, "apāhaṃ te na jānāmi", is unclear).
+  - Recall: 5 of 20 untouched te (seed 1106) are still "you" (tasmātiha te gahapati, yattha te vusitaṃ pure), about 25%, so about 3,100 tokens. These keep tvaṃ as an alternative.
+- **R2-5:** `_stats.json` `top_lemmas` now counts the lemmas as written to the corpus, after the context rules.
+- **R2-6:** a new `--priors PATH` option. The help text now says exactly what `--v2` and `--v21` reproduce: the corpus of that version, given that version's prior table from git, except the custom-lemma corrections (gandhāsā etc., nosi), which apply to every rule set.
+- **R2-7:** the split regressions it lists are the R2-1 cases and are fixed. aggīva (13 tokens, aggi + eva) remains, as documented in the v2.2 section.
+- **R2-8: assaṃ.**
+  - The override's pos is now opt, as in DPD (root √as 1 kept); this changes the pos of the 154 free assaṃ tokens and the 57 component ones, which the lemma-level table below does not count.
+  - Inside a split, assaṃ is atthi only when the other parts are ahaṃ or particles (cassaṃ, panassaṃ, vatassāhaṃ, ahampāssaṃ, assan ti); the neutral particles api/eva alone do not decide.
+  - assampi "the horse too", assamāruyha, soḷasaṃsaṃ, pīṇaṃsaṃ, and the futures in -issaṃ now get the ordinary choice. This is still ima, wrong but no longer the copula.
+  - 97 component tokens: 57 atthi (all right), 40 other.
+- **R2-9: KEEP_SPLIT.**
+  - The chāpi comment is corrected: DPD has no meaning_1, but meaning_2 "young of an animal; chick".
+  - *vāti:* the verb in verse opens the line ("vāti gandho disā sabbā", dhp56 "vāti devesu uttamo"), while the quotative vā + iti closes a list item. A segment-initial vāti followed by more text is therefore the verb "blows". All 8 such tokens are the verb; the other 206 stay vā + iti.
+  - From the earlier concordance of all 214, one mid-segment verb remains split: thag12.1 "yena vāti disodisaṃ".
+- **R2-10:** a split of three or more parts now "reconstructs" only if every part has a DPD reading and the parts' inner letters appear in order in the word. midhekacce is no longer m + idha + ekacca with a lemma-less "m".
+
+**Results**
+- **Change counts:** see the generated table below (3,594 tokens, 0.13%, all attributed to a fix).
+- **Prior table:** re-estimated, and unchanged: sha256 `d6195282037575221fcb7929d71e2ced51f8ac49e0bd671583ab1a9a075c4141`. The fixes act on splits, components, and context, not on the free-standing candidate sets.
+- **Coverage:** unchanged.
+- **DN 14 (development data):** 951/1,258 (75.6%), 17 other-DPD-reading, and 290 convention, identical to the frozen v2.2 token for token. No DN 14 compared word is touched by the fixes: its sati tokens were already caught, and its te and quotative tokens are unaffected.
+- **Fresh random sample:** 60 tokens, seed 20261126, `docs/lemmatizer_v22r_sample60_seed20261126.tsv`. **59/60 in both the frozen v2.2 and the fixed version**; no sampled token differs. The miss is #22 itthattāyā ti (ittha + tāyi instead of itthatta), wrong in both.
+
+<!-- BEGIN V2.2 REVIEW GENERATED by src/lemmatizer_v22_report.py; do not edit by hand -->
+
+### frozen v2.2 -> v2.2 with review fixes change counts (token by token)
+
+All 2,847,446 tokens at commit 2eb82571c compared with the working tree.
+
+| Fix | Tokens changed |
+|---|---:|
+| sati (R2-3) | 205 |
+| te (R2-4) | 95 |
+| before quotative (R2-2) | 2,847 |
+| vāti (R2-9) | 8 |
+| assaṃ (R2-8) | 37 |
+| splits (R2-1, R2-10) | 402 |
+| other | 0 |
+| **all** | **3,594** (0.13%) |
+
+#### sati (R2-3): top 25 changed types
+
+| Form | Tokens | before | after |
+|---|---:|---|---|
+| sati | 204 | sati | santa |
+| sati | 1 | santa | sati |
+
+#### te (R2-4): top 25 changed types
+
+| Form | Tokens | before | after |
+|---|---:|---|---|
+| te | 56 | ta | tvaṃ |
+| te | 39 | tvaṃ | ta |
+
+#### before quotative (R2-2): top 25 changed types
+
+| Form | Tokens | before | after |
+|---|---:|---|---|
+| vijjatī | 156 | vijjanta | vijjati |
+| viharatī | 154 | viharanta | viharati |
+| pabhāsatī | 133 | pabhāsanta | pabhāsati |
+| atthī | 108 | atthī | atthi |
+| upapajjatī | 107 | upapajjanta | upapajjati |
+| viharantī | 82 | viharanta | viharati |
+| gacchatī | 67 | gacchanta | gacchati |
+| passatī | 64 | passanta | passati |
+| hontī | 59 | honta | hoti |
+| tiṭṭhatī | 58 | tiṭṭhanta | tiṭṭhati |
+| dehī | 48 | dehī | deti |
+| pavedentī | 47 | pavedenta | pavedeti |
+| uppajjatī | 39 | uppajjanta | uppajjati |
+| karontī | 39 | karonta | karoti |
+| āgacchatī | 38 | āgacchanta | āgacchati |
+| upapajjantī | 37 | upapajjanta | upapajjati |
+| gacchantī | 36 | gacchanta | gacchati |
+| āpajjatī | 33 | āpajjanta | āpajjati |
+| bhaṇatī | 31 | bhaṇanta | bhaṇati |
+| pasavatī | 29 | pasavanta | pasavati |
+| maññatī | 29 | maññatī | maññati |
+| bhavissantī | 28 | bhavissantī | bhavati |
+| vandatī | 28 | vandanta | vandati |
+| paṭivijjhatī | 26 | paṭivijjhanta | paṭivijjhati |
+| paṭisaṃvedentī | 25 | paṭisaṃvedenta | paṭisaṃvedeti |
+
+#### vāti (R2-9): top 25 changed types
+
+| Form | Tokens | before | after |
+|---|---:|---|---|
+| vāti | 8 | vā+iti | vāti |
+
+#### assaṃ (R2-8): top 25 changed types
+
+| Form | Tokens | before | after |
+|---|---:|---|---|
+| pamādassaṃ | 8 | pamāda+atthi | pamāda+ima |
+| assampi | 6 | atthi+api | ima+api |
+| punarāvajissaṃ | 6 | puna+rāva+jī+atthi | puna+rāva+jī+ima |
+| soḷasaṃsaṃ | 5 | soḷasa+atthi | soḷasa+ima |
+| assamāruyha | 2 | atthi+āruyha | ima+āruyha |
+| pīṇaṃsaṃ | 2 | pīṇa+atthi | pīṇa+ima |
+| vatassaṃ | 2 | vata+atthi | vata+ima |
+| assamaddasa | 1 | atthi+addasa | ima+addasa |
+| pakittissaṃ | 1 | api+akitti+atthi | api+akitti+ima |
+| assamimaṃ | 1 | ima+ima | ima+ima |
+| assaṃva | 1 | atthi+eva | ima+eva |
+| tatthassaṃ | 1 | tattha+atthi | tattha+ima |
+| udakamāhissaṃ | 1 | udaka+atthi+atthi | udaka+atthi+ima |
+
+#### splits (R2-1, R2-10): top 25 changed types
+
+| Form | Tokens | before | after |
+|---|---:|---|---|
+| saṅkhārakkhandhapariyāpannā | 22 | saṅkhārakkhandha+apariyāpanna | saṅkhārakkhandha+pariyāpanna |
+| bījatthañca | 21 | bījī+attha+ca | bīja+attha+ca |
+| saṅkhārakkhandhapariyāpanno | 20 | saṅkhārakkhandha+apariyāpanna | saṅkhārakkhandha+pariyāpanna |
+| saṅkhārahetukaṃ | 17 | saṅkhā+ahetuka | saṅkhāra+hetuka |
+| cittahetukaṃ | 16 | citta+ahetuka | citta+hetuka |
+| avijjāhetuko | 16 | avijjā+ahetuka | avijjā+hetuka |
+| evamevāhaṃ | 16 | evaṃ+evaṃ+ahaṃ | evaṃ+eva+ahaṃ |
+| napariyāpannaṃ | 12 | nu+apariyāpanna | na+pariyāpanna |
+| vedanāhetukā | 12 | vedanā+ahetuka | vedanā+hetuka |
+| taṇhāhetukaṃ | 12 | taṇhā+ahetuka | taṇhā+hetuka |
+| taṃpayogappaṭippassaddhattā | 11 | ta+payoga+appaṭippassaddha+ttā | ta+payoga+appaṭippassaddha+atta |
+| cevāyaṃ | 9 | ca+evaṃ+ima | ca+eva+ima |
+| nacittasaṃsaṭṭhasamuṭṭhānasahabhuṃ | 8 | nu+acitta+tta+saṃsaṭṭha+samuṭṭhāna | nu+acitta+saṃsaṭṭha+samuṭṭhāna+sahabhū |
+| nacittasaṃsaṭṭhasamuṭṭhānānuparivattiṃ | 8 | nu+acitta+tta+saṃsaṭṭha+samuṭṭhāna+nu | nu+acitta+saṃsaṭṭha+samuṭṭhāna+nu+parivatti |
+| upetarūpaṃ | 8 | upeti+arūpa | upeta+rūpa |
+| pajānitattā | 8 | pajā+ānita+ttā | pajā+ānita+atta |
+| bhavamevābhinandati | 7 | bhavant+evaṃ+abhinandati | bhavant+eva+abhinandati |
+| saṅkhārakkhandhapariyāpannaṃ | 6 | saṅkhārakkhandha+apariyāpanna | saṅkhārakkhandha+pariyāpanna |
+| tenevāhaṃ | 6 | ta+evaṃ+ahaṃ | ta+eva+ahaṃ |
+| yānassu | 6 | ya+assosi | yāna+ssu |
+| saccārammaṇaññeva | 5 | sati+ārammaṇa+eva | sacca+ārammaṇa+eva |
+| napariyāpanno | 5 | nu+apariyāpanna | na+pariyāpanna |
+| nāmahetukaṃ | 5 | nāma+ahetuka | nāma+hetuka |
+| atthattā | 5 | atthi+atta | atthi+ttā |
+| nāmahetuko | 4 | nāma+ahetuka | nāma+hetuka |
+
+<!-- END V2.2 REVIEW GENERATED -->
+
 ## v2.1 -> v2.2 (ROUND9 residual errors)
 
 Fixes for the residual errors listed in `~/pali-papers/lre/code-review-2026-11/ROUND9.md` (Lemmatizer items 1 to 6), as **v2.2** (`LEMMATIZER_VERSION = "2.2"`, default `V22_RULES`; `--v21` reproduces v2.1). Every rule is general and documented in `src/lemmatize_canon.py`.
@@ -413,7 +582,7 @@ not opened. DPD's example and source fields were not used.
 - **B2 function words (L-2, L-3).**
   - *no* → the particle *no* (ind), with *ahaṃ* and *na* as alternatives. The reviewer's samples found the particle in 16–17 of 20 tokens canon-wide and 13–15 of 20 in the suttas.
   - *va* → *va* (ind), with alternatives eva, iva, and vā. Rule 3 had given all 132 tokens vāti "blows".
-  - *te* is unchanged (*ta*; *tvaṃ* is an alternative). The reviewer found the 2nd person in about 8 of 20 tokens, so about 40% of *te* is wrong. This belongs in the error analysis, with *sati* (about 35% locative absolute) and *no* (now right about 80% of the time instead of 20%).
+  - *te* is unchanged (*ta*; *tvaṃ* is an alternative). The reviewer found the 2nd person in about 8 of 20 tokens, so about 40% of *te* is wrong. This belongs in the error analysis, with *sati* (about 35% locative absolute by the first review's 20-token sample; the second review and the v2.2 rules put it at about 60-65%, see the review-fixes section) and *no* (now right about 80% of the time instead of 20%).
 - **B3 overrides inside split words (L-4).** satova → sata + eva; subhantveva → … + iti + eva; satiyāpi → sati.
 - **B4 components (L-5).** Letters, verbal endings, conjugational signs, roots, and suffixes are demoted inside components too ("in comps" readings and prefixes stay). Examples: cepi = ce + api (not ca), tañce, hīnañca = hīna + ca, lokahito = … + hita, yānasukhaṃ = yāna + ….
 - **B5 copula (CX-5).** Fused -asmi/-amhi/-osmi/-omhi is the copula *atthi* (pr, √as 1), as DPD gives asmi and amhi ("pr 1st sg of atthi"), not the pronoun attā. This affects 92 tokens in 32 types.
