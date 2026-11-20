@@ -617,6 +617,13 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestDocumentedFolds:
+    def test_retroflex_dental_and_vy_by_are_orthographic(self):
+        # docs/critical_edition_schema.md and docs/collation_method.md §5
+        assert cc.classify_reading(("paṭhavī",), ("pathavī",))[0] == "orthographic"
+        assert cc.classify_reading(("vyākaroti",), ("byākaroti",))[0] == "orthographic"
+
+
 class TestHeadingSegmentExtraction:
     def test_uddana_block_inside_other_section_closes(self):
         sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))

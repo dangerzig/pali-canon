@@ -179,3 +179,25 @@ def test_pe_readings_follow_per_reading_rule(collations):
                     continue
                 bad.append((d["id"], e["n"], e["base"][:40], r["text"][:40], r["category"]))
     assert not bad, (len(bad), bad[:10])
+
+
+def test_one_apparatus_status_file_read_everywhere(collations):
+    """A single status file (data/collation/_apparatus_status.json); the critical
+    files and the stats carry what it says, per book."""
+    import sys
+    sys.path.insert(0, str(ROOT.parent / "src"))
+    import build_critical_edition as bce
+    status_files = sorted(p.name for p in COLL.glob("*status*.json"))
+    assert status_files == ["_apparatus_status.json"], status_files
+    status = json.loads((COLL / "_apparatus_status.json").read_text())
+    if not CRIT.exists():
+        pytest.skip("no critical output")
+    for f in collations:
+        coll, cid = f.parent.name, f.name.replace("_collation.json", "")
+        ed = json.loads((CRIT / coll / f"{cid}_critical.json").read_text(encoding="utf-8"))
+        assert ed["apparatus_status"] == bce.apparatus_status(coll, cid), (coll, cid)
+    if "abhidhamma/kathavatthu" in status:
+        kv = json.loads((CRIT / "abhidhamma" / "kathavatthu_critical.json").read_text(encoding="utf-8"))
+        assert kv["apparatus_status"] == status["abhidhamma/kathavatthu"]["status"]
+    stats = json.loads((COLL / "_stats.json").read_text())
+    assert stats["apparatus_status"] == status
