@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.7.3)
+# Five-witness collation: method (algorithm 2.8.0)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -79,7 +79,7 @@ anchors is aligned with the Needleman–Wunsch algorithm. The score of pairing
 two words is 2s − 1, where s is their character similarity (1 minus the
 normalized edit distance after the spelling folds of section 4, 0.98 for words
 equal after folding, 1 for identical words); leaving a word unpaired costs 0.5.
-The alignment may also pair two or three words of one witness with one word of
+The alignment may also pair two to five words of one witness with one word of
 the other (and vice versa) when they differ only in word division (section 4),
 which models compounds and sandhi written as one word or several. Stretches too
 large for an exact dynamic programme without any exact anchor (a sign that the
@@ -224,9 +224,13 @@ collection, piṭaka, and the whole canon, apparatus entries by category, each
 witness's readings by category (relative to Ee), singular readings, added and
 omitted words, weak pairings, dictionary attestation by category, and the
 identity rate of each witness. Witness–text pairs in which fewer than 10% of
-Ee words have an identical partner are listed as probable file-mapping errors
-(the witness file is a different text); every count is reported with and
-without them (`all`, `reliable`).
+Ee words have an identical partner, or fewer than 25% while M reaches 45%
+(`collation_core.suspect_witnesses`), are listed as probable file-mapping
+errors (the witness file is a different text); every count is reported with
+and without them (`all`, `reliable`, and `headline`, which also leaves out the
+provisional books). Each entry is counted under its stored `category` (§5:
+the most significant non-peyyāla category), the same rule as the critical
+files.
 
 ## 8. Known limitations
 
@@ -290,9 +294,10 @@ without them (`all`, `reliable`).
   pairing is merged with it when together they match the base clearly better
   (similarity ≥ 0.7, gain ≥ 0.15).
 - Peyyāla needs an abbreviation marker in an entry at most 8 base words
-  away from the entry itself (no chaining through intermediate entries); a
-  written-out word against a base that keeps only its ending or beginning
-  needs the base marker within 2 words.
+  away from the entry itself; a written-out word against a base that keeps
+  only its ending or beginning needs the base marker within 2 words. (2.7
+  added the witness-own-text rules of §11; since 2.8 no rule chains more than
+  30 base words from an actual marker, §13.)
 - The PTS editors' English notes (parenthesized or bracketed notes with an
   English word, 'repeat from p. … to p. …', 'X substitute Y') become the
   peyyāla marker, with the Pāli words that belong to the instruction.
@@ -350,3 +355,33 @@ without them (`all`, `reliable`).
 - Morphological needs both forms to be inflections of a common DPD headword;
   a form DPD does not know (*paṭicci*) and a sandhi contraction (*metaṃ*/
   *me*) are lexical. (Without the DPD the ending list of §5 decides.)
+
+## 13. Changes in 2.8 (after the code review)
+
+- Particles: the same joined letters (after the folds), sandhi at a
+  junction, or the final niggahīta of a joined form are word division before
+  any particle test, so *saṃkhārā ti* / *saṅkhārāti* is never an omission. No
+  syllable is taken as elided before *ti* (*deseti* / *desesi* is an ending).
+  With the DPD, a one-word pair of known forms is a particle difference only
+  when DPD analyses the longer form as the shorter plus a particle
+  (*mayampi* = *mayaṃ* + *api*).
+- A single e/i or o/u vowel difference inside the word (*desissāmi* /
+  *desessāmi*) is a spelling, not an ending (lexical; 2.7.4).
+- Title words: ordinals, *suttanto*, *sutta*, *samattaṃ*, *ṭhapanā*,
+  *catukkaṃ* are no longer title words. The title-word fallback applies only
+  where the markup cannot decide (never where M has words in a body
+  segment) and only to readings of at most four words.
+- Peyyāla needs real abbreviation evidence: a word cut short is an
+  abbreviation (feature `truncation`) only in the Yamaka and Paṭṭhāna or
+  with a marker at most 8 base words away; the contiguity rule does not
+  chain beyond 30 base words from a marker. The PTS Apadāna colophon *a-ti*
+  is a marker.
+- Pages: for the Jātaka and Apadāna the SuttaCentral PTS reference replaces
+  a GRETIL page that lags behind it (the GRETIL Jātaka verses carry no page
+  breaks after Ja iv 440). A unit's start page comes from the volume file the
+  concordance names.
+- The Ce Kathāvatthu's speaker and section labels are removed only in the
+  Kathāvatthu (elsewhere *Sa* is the pronoun).
+- `_stats.json` counts entries by their stored category (§7).
+- A failed rerun removes the stale output and keeps the failure in the
+  collection summary. Provenance records the DPD release and dpd.db sha256.
