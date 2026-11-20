@@ -1,6 +1,7 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.7.4",
+ "algorithm_version": "2.8.1",
+ "sc_segments_realigned": false,
  "id": "sn56_1",
  "collection": "sn",
  "base": "pts",
@@ -79,37 +80,37 @@
   "units": 58,
   "varying_units": 30,
   "entries": 30,
-  "heading_entries": 3,
+  "heading_entries": 2,
   "heading_entries_by": {
-   "markup": 2,
-   "title_words": 1
+   "markup": 2
   },
   "heading_readings_flagged": 0,
   "entries_by_category": {
    "orthographic": 14,
    "word_division": 8,
    "morphological": 0,
-   "lexical": 1,
+   "lexical": 2,
    "omission": 0,
    "addition": 1,
    "peyyala": 3
   },
   "readings_by_witness": {
    "sc": {
+    "peyyala": 4,
     "orthographic": 14,
     "agrees_with_base": 1,
     "word_division": 8,
-    "peyyala": 3,
     "addition": 1
    },
    "vri": {
+    "peyyala": 4,
     "orthographic": 14,
     "agrees_with_base": 1,
     "word_division": 8,
-    "peyyala": 3,
     "addition": 1
    },
    "bjt": {
+    "lexical": 1,
     "orthographic": 14,
     "agrees_with_base": 1,
     "word_division": 8,
@@ -117,8 +118,8 @@
     "addition": 1
    },
    "thai": {
+    "lexical": 2,
     "orthographic": 14,
-    "lexical": 1,
     "word_division": 8,
     "peyyala": 3,
     "addition": 1
@@ -126,10 +127,19 @@
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 26
+    "base_reading": 27
+   },
+   "sc": {
+    "peyyala": 1
+   },
+   "vri": {
+    "peyyala": 1
+   },
+   "bjt": {
+    "lexical": 1
    },
    "thai": {
-    "lexical": 1,
+    "lexical": 2,
     "word_division": 1
    }
   },
@@ -147,10 +157,14 @@
     "added_tokens": 1
    }
   },
-  "weak_pairings": {},
+  "weak_pairings": {
+   "bjt": 1,
+   "thai": 1
+  },
   "boundary_slips_suppressed": 0,
   "staggered_units_merged": 0,
   "peyyala_contiguous_readings": 0,
+  "truncations_without_marker_reclassified": 0,
   "displaced_formula_repairs": 0,
   "split_word_units_merged": 0,
   "line_units_merged": 1,
@@ -178,7 +192,7 @@
  },
  "apparatus": [
 {"pts":[0,0],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Evaṃ me sutaṃ ekaṃ","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[0,0],"vri":[0,0],"bjt":[0,4],"thai":[0,0]},"page":"S v 414","sc_seg":"sn56.1:1.1","heading":true,"heading_by":"markup","n":1},
-{"pts":[0,6],"base":"SACCA-SAṂYUTTAM SAMĀDHIVAGGO PATHAMO Samādhi Sāvatthi …pe…","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"SACCA-SAṂYUTTAM SAMĀDHIVAGGO PATHAMO Samādhi Sāvatthi …pe…","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form",null,"form","form","form"]},{"text":"Sāvatthinidānaṃ …pe…","wits":["sc"],"category":"peyyala","features":["expansion","truncation"],"singular":true,"dpd":["form","form"]},{"text":"Sāvatthinidānaṃ","wits":["vri"],"category":"peyyala","features":["expansion","truncation"],"singular":true,"dpd":["form"]},{"text":"samayaṃ bhagavā sāvatthiyaṃ viharati jetavane anāthapiṇḍikassa ārāme Atha kho bhagavā bhikkhū āmantesi bhikkhavoti Bhadanteti kho te bhikkhū bhagavato paccassosuṃ bhagavā etadavoca","wits":["bjt"],"category":"lexical","features":["lexical","peyyala"],"sim":0.216,"weak_pairing":true,"singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"]},{"text":"sāvatthīnidānaṃ","wits":["thai"],"category":"lexical","features":["lexical","peyyala"],"sim":0.196,"weak_pairing":true,"singular":true,"dpd":["sandhi"]}],"loc":{"sc":[0,2],"vri":[0,1],"bjt":[4,25],"thai":[0,1]},"page":"S v 414","sc_seg":"sn56.1:1.1","heading":true,"heading_by":"title_words","n":2},
+{"pts":[0,6],"base":"SACCA-SAṂYUTTAM SAMĀDHIVAGGO PATHAMO Samādhi Sāvatthi …pe…","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"SACCA-SAṂYUTTAM SAMĀDHIVAGGO PATHAMO Samādhi Sāvatthi …pe…","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form",null,"form","form","form"]},{"text":"Sāvatthinidānaṃ …pe…","wits":["sc"],"category":"peyyala","features":["expansion","truncation"],"singular":true,"dpd":["form","form"]},{"text":"Sāvatthinidānaṃ","wits":["vri"],"category":"peyyala","features":["expansion","truncation"],"singular":true,"dpd":["form"]},{"text":"samayaṃ bhagavā sāvatthiyaṃ viharati jetavane anāthapiṇḍikassa ārāme Atha kho bhagavā bhikkhū āmantesi bhikkhavoti Bhadanteti kho te bhikkhū bhagavato paccassosuṃ bhagavā etadavoca","wits":["bjt"],"category":"lexical","features":["lexical","peyyala"],"sim":0.216,"weak_pairing":true,"singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"]},{"text":"sāvatthīnidānaṃ","wits":["thai"],"category":"lexical","features":["lexical","peyyala"],"sim":0.196,"weak_pairing":true,"singular":true,"dpd":["sandhi"]}],"loc":{"sc":[0,2],"vri":[0,1],"bjt":[4,25],"thai":[0,1]},"page":"S v 414","sc_seg":"sn56.1:1.1","n":2},
 {"pts":[6,7],"base":"Samādhim","category":"orthographic","categories":["orthographic"],"readings":[{"text":"Samādhim","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Samādhiṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[2,3],"vri":[1,2],"bjt":[25,26],"thai":[1,2]},"page":"S v 414","sc_seg":"sn56.1:1.3","n":3},
 {"pts":[12,13],"base":"yathābhūtam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"yathābhūtam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"yathābhūtaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[8,9],"vri":[7,8],"bjt":[31,32],"thai":[7,8]},"page":"S v 414","sc_seg":"sn56.1:1.4","n":4},
 {"pts":[14,15],"base":"Kiñca","category":"lexical","categories":["lexical"],"readings":[{"text":"Kiñca","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form"]},{"text":"kiñci","wits":["thai"],"category":"lexical","sim":0.8,"singular":true,"dpd":["form"]}],"loc":{"sc":[10,11],"vri":[9,10],"bjt":[33,34],"thai":[9,10]},"page":"S v 414","sc_seg":"sn56.1:1.5","n":5},

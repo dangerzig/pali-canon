@@ -1,6 +1,7 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.7.4",
+ "algorithm_version": "2.8.1",
+ "sc_segments_realigned": false,
  "id": "mn17",
  "collection": "mn",
  "base": "pts",
@@ -86,48 +87,45 @@
   "heading_readings_flagged": 0,
   "entries_by_category": {
    "orthographic": 17,
-   "word_division": 33,
+   "word_division": 34,
    "morphological": 3,
    "lexical": 13,
-   "omission": 2,
+   "omission": 1,
    "addition": 4,
    "peyyala": 85
   },
   "readings_by_witness": {
    "sc": {
-    "word_division": 28,
+    "word_division": 29,
     "agrees_with_base": 43,
     "lexical": 10,
-    "omission": 1,
     "orthographic": 11,
     "peyyala": 58,
     "addition": 4,
     "morphological": 2
    },
    "vri": {
-    "word_division": 28,
+    "word_division": 29,
     "agrees_with_base": 43,
     "lexical": 10,
-    "omission": 1,
     "orthographic": 11,
     "peyyala": 58,
     "addition": 4,
     "morphological": 2
    },
    "bjt": {
-    "word_division": 30,
+    "word_division": 31,
     "lexical": 11,
     "agrees_with_base": 17,
-    "omission": 2,
     "orthographic": 3,
     "peyyala": 87,
     "addition": 4,
-    "morphological": 3
+    "morphological": 3,
+    "omission": 1
    },
    "thai": {
     "agrees_with_base": 56,
-    "word_division": 32,
-    "omission": 1,
+    "word_division": 33,
     "orthographic": 7,
     "peyyala": 52,
     "lexical": 7,
@@ -140,10 +138,10 @@
    },
    "bjt": {
     "lexical": 4,
-    "omission": 2,
-    "word_division": 2,
+    "word_division": 3,
     "peyyala": 41,
     "morphological": 1,
+    "omission": 1,
     "orthographic": 2
    },
    "thai": {
@@ -155,19 +153,16 @@
   },
   "tokens_by_witness": {
    "sc": {
-    "omitted_base_tokens": 4,
     "added_tokens": 4
    },
    "vri": {
-    "omitted_base_tokens": 4,
     "added_tokens": 4
    },
    "bjt": {
-    "omitted_base_tokens": 5,
-    "added_tokens": 4
+    "added_tokens": 4,
+    "omitted_base_tokens": 1
    },
    "thai": {
-    "omitted_base_tokens": 4,
     "added_tokens": 2
    }
   },
@@ -177,6 +172,7 @@
   "boundary_slips_suppressed": 0,
   "staggered_units_merged": 1,
   "peyyala_contiguous_readings": 8,
+  "truncations_without_marker_reclassified": 0,
   "displaced_formula_repairs": 0,
   "split_word_units_merged": 0,
   "line_units_merged": 2,
@@ -209,7 +205,7 @@
 {"pts":[17,19],"base":"Bhadante ti","category":"word_division","categories":["word_division"],"readings":[{"text":"Bhadante ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"Bhadante”ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[17,18],"vri":[17,18],"bjt":[17,18],"thai":[17,18]},"page":"M i 104","sc_seg":"mn17:1.5","n":4},
 {"pts":[23,24],"base":"Bhagavā","category":"lexical","categories":["lexical"],"readings":[{"text":"Bhagavā","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"Bhavā","wits":["bjt"],"category":"lexical","sim":0.714,"singular":true,"dpd":["form"]}],"loc":{"sc":[22,23],"vri":[22,23],"bjt":[22,23],"thai":[22,23]},"page":"M i 104","sc_seg":"mn17:1.6","n":5},
 {"pts":[28,29],"base":"desissāmi","category":"lexical","categories":["lexical"],"readings":[{"text":"desissāmi","wits":["pts","bjt","thai"],"base":true,"dpd":["form"]},{"text":"desessāmi","wits":["sc","vri"],"category":"lexical","sim":0.875,"dpd":["form"]}],"loc":{"sc":[27,28],"vri":[27,28],"bjt":[27,28],"thai":[27,28]},"page":"M i 104","sc_seg":"mn17:2.1","n":6},
-{"pts":[32,36],"base":"manasikarotha bhāsissāmīti Evam-bhante ti","category":"omission","categories":["omission"],"readings":[{"text":"manasikarotha bhāsissāmīti Evam-bhante ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form","sandhi","form"]},{"text":"manasikarotha bhāsissāmī”ti Evaṃ bhante”ti","wits":["sc","vri","thai"],"category":"omission","features":["omission","particle"],"dpd":["form","form","form","form"]},{"text":"manasi karotha bhāsissāmīti Evaṃ bhanteti","wits":["bjt"],"category":"omission","features":["omission","particle"],"singular":true,"dpd":["form","form","form","form","form"]}],"loc":{"sc":[31,35],"vri":[31,35],"bjt":[31,36],"thai":[31,35]},"page":"M i 104","sc_seg":"mn17:2.2","n":7},
+{"pts":[32,36],"base":"manasikarotha bhāsissāmīti Evam-bhante ti","category":"word_division","categories":["word_division"],"readings":[{"text":"manasikarotha bhāsissāmīti Evam-bhante ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form","sandhi","form"]},{"text":"manasikarotha bhāsissāmī”ti Evaṃ bhante”ti","wits":["sc","vri","thai"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form","form","form","form"]},{"text":"manasi karotha bhāsissāmīti Evaṃ bhanteti","wits":["bjt"],"category":"word_division","features":["word_division","orthographic"],"singular":true,"dpd":["form","form","form","form","form"]}],"loc":{"sc":[31,35],"vri":[31,35],"bjt":[31,36],"thai":[31,35]},"page":"M i 104","sc_seg":"mn17:2.2","n":7},
 {"pts":[56,58],"base":"c' eva","category":"word_division","categories":["word_division"],"readings":[{"text":"c' eva","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"ceva","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[55,56],"vri":[55,56],"bjt":[56,57],"thai":[55,56]},"page":"M i 104","sc_seg":"mn17:3.2","n":8},
 {"pts":[65,66],"base":"aparikkhīṇā","category":"orthographic","categories":["orthographic"],"readings":[{"text":"aparikkhīṇā","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form"]},{"text":"apparikkhīṇā","wits":["thai"],"category":"orthographic","features":["gemination"],"singular":true,"dpd":["sandhi"]}],"loc":{"sc":[63,64],"vri":[63,64],"bjt":[64,65],"thai":[63,64]},"page":"M i 104","sc_seg":"mn17:3.2","n":9},
 {"pts":[76,78],"base":"c' ime","category":"lexical","categories":["lexical","word_division"],"readings":[{"text":"c' ime","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"ca kho ime","wits":["sc","vri"],"category":"lexical","features":["lexical","word_division"],"sim":0.5,"dpd":["form","form","form"]},{"text":"ca khome","wits":["bjt"],"category":"lexical","sim":0.429,"weak_pairing":true,"singular":true,"dpd":["form","form"]},{"text":"cime","wits":["thai"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[74,77],"vri":[74,77],"bjt":[75,77],"thai":[74,75]},"page":"M i 104","sc_seg":"mn17:3.3","n":10},
