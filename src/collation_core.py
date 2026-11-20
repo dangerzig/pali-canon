@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.9.3"
+ALGORITHM_VERSION = "2.9.5"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -352,11 +352,16 @@ def sandhi_equal(split: tuple, joined: tuple) -> bool:
         if x[0] in _VOWELS and y[0] in _VOWELS:
             used.update(js)
             continue
-        # nasal assimilated at the junction: paṭhamaṃ jhānaṃ / paṭhamajjhānaṃ
-        if x[0] not in _VOWELS and y[0] not in _VOWELS and \
-                x.replace("m", "") == y.replace("m", "") and x.replace("m", ""):
-            used.update(js)
-            continue
+        # nasal assimilated at the junction: paṭhamaṃ jhānaṃ / paṭhamajjhānaṃ;
+        # an elided final n (n' eva / neva, ten' upasaṃkami / tenupasaṅkami;
+        # the fold makes it m); ṃ + y assimilated to ññ (taṃ yev' ettha /
+        # taññevettha; ññ folds to ñ) (R3-4)
+        if x[0] not in _VOWELS and y[0] not in _VOWELS:
+            fx, fy = x.replace("n", "m"), y.replace("n", "m")
+            if (x.replace("m", "") == y.replace("m", "") and x.replace("m", "")) or fx == fy \
+                    or {fx, fy} == {"my", "ñ"}:
+                used.update(js)
+                continue
         return False
     return True
 
@@ -1435,6 +1440,16 @@ def _clitic_parts(keys: tuple) -> list:
                 if w.endswith(x) and len(w) - len(x) >= 3 and any(
                         len(p) == 2 and p[1] == x for p in SPLITS(keys[0])):
                     todo.append((w[:-len(x)], [x] + c))
+            # a short stem (up to four letters) with an attached particle where
+            # the DPD deconstructor gives that split (yepi = ye + api, meti =
+            # me + iti, teva = te + eva, ahudeva = ahu + eva, ceva = ca + eva):
+            # the letter rule above needs a stem of three letters and misses
+            # the sandhi consonant (R3-2). Longer forms keep the letter rules
+            # (jānanti is not jānaṃ + iti)
+            if w == keys[0]:
+                for p in SPLITS(keys[0]):
+                    if len(p) == 2 and 0 < len(p[0]) <= 4 and p[1] in _CLITICS_FREE:
+                        todo.append((p[0], [p[1]] + c))
     return out
 
 
@@ -1492,6 +1507,15 @@ def _particle_class(base: tuple, rdg: tuple):
     if nr[:len(nb)] == nb or nr[-len(nb):] == nb or not nb:
         return "addition", ["addition", "particle"]
     return "lexical", ["lexical", "particle"]
+
+
+def _sandhi_consonant(x: str, y: str) -> bool:
+    """The niggahīta and its sandhi consonant d before a vowel (yad / yaṃ,
+    tad / taṃ, etad / etaṃ): one word written in two sandhi forms, not two
+    endings (R3-2). (yan / yaṃ is already a nasal spelling.)"""
+    if len(x) != len(y) or len(x) < 2 or x[:-1] != y[:-1]:
+        return False
+    return {x[-1], y[-1]} == {"d", "ṃ"} or {x[-1], y[-1]} == {"d", "m"}
 
 
 def _soft_key(joined: str) -> str:
@@ -1659,6 +1683,10 @@ def classify_reading(base: tuple, rdg: tuple, allow_truncation: bool = True):
                 c = "word_division"
                 if "elision" not in feats:
                     feats.append("elision")
+            elif _sandhi_consonant(x, y):
+                c = "orthographic"
+                if "sandhi" not in feats:
+                    feats.append("sandhi")
             elif allow_truncation and _truncated(x, y):
                 c = "peyyala"
             elif _particle_class((x,), (y,)):
@@ -1881,18 +1909,42 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     peyyala_contiguous = _peyyala_contiguous(apparatus, toks, base)
     slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
     apparatus = [e for e in apparatus if not e.get("_slip_only")]
+    unit_end = []     # entries after M's last word: per-reading rule (_unit_end_heading)
     for e in apparatus:
         m = _markup_heading(e, sc_heading) if sc_heading is not None else None
-        if m:
+        if m == UNIT_END:
+            e["_unit_end"] = True
+            unit_end.append(e)
+        elif m:
             e["heading"] = True
             e["heading_by"] = "markup"
         elif _title_words_apply(e, sc_heading) and _is_heading(e):
             e["heading"] = True
             e["heading_by"] = "title_words"
+    # titles at the unit end: M's own heading words there (by the markup), the
+    # next unit's title, and the base words of the next-title run
+    titles = [_strip_title_ending("".join(r.get("_keys") or ())) for e in unit_end
+              for r in e["readings"] if "sc" in r["wits"] and r.get("_keys")]
     if next_title:
-        for e in _next_title_run(apparatus, n, next_title):
+        run = _next_title_run(apparatus, n, next_title)
+        if run:
+            titles.append(_strip_title_ending("".join(next_title)))
+            titles.append(_strip_title_ending("".join(
+                k for e in reversed(run) for r in e["readings"] if r.get("base")
+                for k in (r.get("_keys") or ()))))
+        unit_end += [e for e in run if not any(e is x for x in unit_end)]
+    # a witness that writes out an abbreviation at the unit end (peyyāla
+    # readings there) has its other text there counted as the same expansion
+    pey_wits = {w for e in unit_end for r in e["readings"]
+                if r.get("category") == "peyyala" and r.get("_keys") for w in r["wits"]}
+    for e in unit_end:
+        e.pop("_unit_end", None)
+        if _unit_end_heading(e, titles, pey_wits):
             e["heading"] = True
             e["heading_by"] = "markup"
+        else:
+            e.pop("heading", None)
+            e.pop("heading_by", None)
     apparatus = _merge_omission_runs(apparatus, base)
     duplicate_readings = sum(_merge_duplicate_readings(e, len(witnesses)) for e in apparatus)
     for e in apparatus:
@@ -1920,21 +1972,55 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats["line_units_merged"] = line_units
     stats["boundary_slip_readings_flagged"] = sum(
         1 for e in apparatus for r in e["readings"] if r.get("boundary_slip"))
+    stats["boundary_slip_witnesses_in_merged_readings"] = sum(
+        len(r.get("slip_wits") or ()) for e in apparatus for r in e["readings"])
     if low_units:
         stats["low_identity_units"] = low_units
     return {"apparatus": apparatus, "stats": stats, "alignment": diag,
             "witnesses": witnesses, "base": base, "boundary_slips": slips}
 
 
+def witness_category(r, w):
+    """The category of reading `r` for witness `w`: None for the base reading
+    and for a boundary-slip witness (not counted), 'peyyala' for a witness in
+    'expansion_wits' (the words are an abbreviation effect for it), else the
+    reading's category. After the duplicate-reading merge one reading can
+    stand for witnesses with different statuses; this is the per-witness view
+    that the statistics use."""
+    if r.get("base") or r.get("boundary_slip") or w in (r.get("slip_wits") or ()):
+        return None
+    if w in (r.get("expansion_wits") or ()):
+        return "peyyala"
+    return r.get("category")
+
+
+def _per_witness_status(x):
+    """{witness: (category, slipped)} of one (possibly already merged) reading."""
+    exp = set(x.get("expansion_wits") or ())
+    slip = set(x.get("slip_wits") or ())
+    return {w: ("peyyala" if w in exp else x.get("category"),
+                bool(x.get("boundary_slip")) or w in slip) for w in x["wits"]}
+
+
 def _merge_duplicate_readings(e, n_av: int) -> int:
     """One reading per text (schema invariant). The peyyāla rules decide per
     witness, so one text can end up in two readings (Ce's 'kho me' an
     expansion, Be's the same words an addition). Their witnesses are merged
-    into one reading; its category is the most significant non-peyyāla one
-    (as for entries), and the witnesses for which the words are a written-out
-    abbreviation are listed in 'expansion_wits'. A non-base reading with the
-    base text joins the base reading. Returns the number of readings merged."""
+    into one reading that keeps each witness's status:
+
+    - 'expansion_wits': witnesses for which the words are a peyyāla effect
+      (their own reading was classed peyyala); they count as peyyāla, not
+      under the reading's category;
+    - 'slip_wits': witnesses for which the reading is a boundary slip (not
+      counted); when every witness slipped, the reading is boundary_slip;
+    - 'category': the most significant non-peyyāla category of the counted
+      (non-slip) witnesses, as for entries; peyyala if they are all
+      abbreviation effects.
+
+    A non-base reading with the base text joins the base reading. Returns the
+    number of readings merged."""
     by_text, out, merged = {}, [], 0
+    status = {}
     for r in e["readings"]:
         t = r["text"]
         if t in by_text:
@@ -1943,12 +2029,8 @@ def _merge_duplicate_readings(e, n_av: int) -> int:
             if keep.get("base"):
                 keep["wits"] = sorted(set(keep["wits"]) | set(r["wits"]), key=WITNESSES.index)
                 continue
-            exp = set(keep.get("expansion_wits", []))
-            for x in (keep, r):
-                if x.get("category") == "peyyala" and "expansion" in (x.get("features") or []):
-                    exp |= set(x["wits"])
-            cats = [x.get("category") for x in (keep, r) if x.get("category")]
-            keep["category"] = _primary(cats)
+            st = status.setdefault(id(keep), _per_witness_status(keep))
+            st.update(_per_witness_status(r))
             feats = []
             for x in (keep, r):
                 for f in (x.get("features") or []):
@@ -1957,11 +2039,23 @@ def _merge_duplicate_readings(e, n_av: int) -> int:
             if feats:
                 keep["features"] = feats
             keep["wits"] = sorted(set(keep["wits"]) | set(r["wits"]), key=WITNESSES.index)
-            # a boundary slip stays one only when every merged witness slipped
-            if not (keep.get("boundary_slip") and r.get("boundary_slip")):
-                keep.pop("boundary_slip", None)
-            if exp and keep["category"] != "peyyala":
-                keep["expansion_wits"] = sorted(exp, key=WITNESSES.index)
+            # the same words at the same place: a heading for one witness is a
+            # heading for all
+            if r.get("heading"):
+                keep["heading"] = True
+            counted = [c for c, sl in st.values() if c and not sl]
+            keep["category"] = _primary(counted) or _primary([c for c, _ in st.values() if c])
+            slipped = [w for w, (_, sl) in st.items() if sl]
+            for k in ("boundary_slip", "slip_wits", "expansion_wits"):
+                keep.pop(k, None)
+            if slipped and len(slipped) == len(st):
+                keep["boundary_slip"] = True
+            elif slipped:
+                keep["slip_wits"] = sorted(slipped, key=WITNESSES.index)
+            if keep["category"] != "peyyala":
+                exp = [w for w, (c, sl) in st.items() if c == "peyyala" and not sl]
+                if exp:
+                    keep["expansion_wits"] = sorted(exp, key=WITNESSES.index)
             keep.pop("singular", None)
             if len(keep["wits"]) == 1 and n_av >= 3:
                 keep["singular"] = True
@@ -1977,6 +2071,11 @@ def _merge_duplicate_readings(e, n_av: int) -> int:
 def _recategorize(e):
     cats = [r["category"] for r in e["readings"]
             if not r.get("base") and not r.get("boundary_slip") and not r.get("heading")]
+    if not cats and e.get("heading"):
+        # a heading entry whose readings are all heading (or slip) readings keeps
+        # the category of those readings (never null; 724 entries at the first
+        # 2.9.4 run, where the per-reading unit-end rule flags every reading)
+        cats = [r["category"] for r in e["readings"] if not r.get("base") and r.get("category")]
     e["categories"] = sorted(set(cats), key=lambda c: _RANK[c])
     e["category"] = _primary(cats)
 
@@ -2023,19 +2122,28 @@ def _near_marker(e, mk, window) -> bool:
     return k < len(mk) and mk[k] <= e["pts"][1] + window
 
 
-def _evident_truncation(base_keys, rdg_keys) -> bool:
+def _elided_keys(*texts) -> set:
+    """Keys of the words written with an elision apostrophe (idh', tatth')."""
+    return {k for t in texts for w in (t or "").split() if re.search(r"[^\W\d_]['’]", w)
+            for k in tokenize_witness(w, "pts").keys}
+
+
+def _evident_truncation(base_keys, rdg_keys, elided=frozenset()) -> bool:
     """A cut that is evidently an abbreviation even without a marker: the
     shorter word ends in a consonant other than ṃ (no Pāli word does: PTS
-    'thullaccayāp' for 'thullaccayāpattikkhandhena'), or the longer is the
+    'thullaccayāp' for 'thullaccayāpattikkhandhena), or the longer is the
     shorter plus 'nidānaṃ' (the nidāna formula abbreviated to its place name:
-    'Sāvatthi' / 'Sāvatthinidānaṃ')."""
+    'Sāvatthi' / 'Sāvatthinidānaṃ'). Not a final m or n (the sandhi forms
+    idam, yam, pasaṭam before a vowel) and not a word written with an elision
+    apostrophe (idh', tatth'; `elided`), which end in a consonant without
+    being cut (R3-5)."""
     for x, y in zip(base_keys, rdg_keys):
         if x == y:
             continue
         s_, l_ = (x, y) if len(x) < len(y) else (y, x)
         if not l_.startswith(s_[:3]):
             continue
-        if s_ and s_[-1] not in "aāiīuūeoṃ" and l_.startswith(s_):
+        if s_ and s_[-1] not in "aāiīuūeoṃmn" and l_.startswith(s_) and s_ not in elided:
             return True
         if l_.endswith("nidānaṃ") and _stem_key(l_[:-len("nidānaṃ")]) == _stem_key(s_):
             return True
@@ -2058,7 +2166,8 @@ def _truncation_needs_marker(app) -> int:
         changed = False
         for r in e["readings"]:
             if r.get("category") == "peyyala" and "truncation" in (r.get("features") or []) \
-                    and r.get("_keys") is not None and not _evident_truncation(base_r["_keys"], r["_keys"]):
+                    and r.get("_keys") is not None and not _evident_truncation(
+                        base_r["_keys"], r["_keys"], _elided_keys(base_r.get("text"), r.get("text"))):
                 cat, feats = classify_reading(base_r["_keys"], r["_keys"], allow_truncation=False)
                 if cat:
                     r["category"] = cat
@@ -2284,15 +2393,20 @@ def _markup_heading(e, sc_heading) -> bool:
     if loc is None or not mask:
         return False
     lo, hi = loc
+    # the end of the unit: from here on M has only heading words (its colophon,
+    # 'Pañcamaṃ') or nothing; the other witnesses' text is judged per reading
+    # (_unit_end_heading): Ce's written-out ending is not a title because
+    # another witness's title stands at the same place (R3-3)
+    at_end = all(mask[lo:])
     if hi > lo:
-        return all(mask[lo:hi])
+        return (UNIT_END if at_end else True) if all(mask[lo:hi]) else False
     # M has nothing here: a title position if an uncollated SC title stood
     # here, or the place touches a heading word of M (just before or after it)
     if not (lo in gaps or (lo < len(mask) and mask[lo]) or (0 < lo <= len(mask) and mask[lo - 1])):
         return False
     base_r = next(r for r in e["readings"] if r.get("base"))
     if not base_r.get("_keys"):
-        return True
+        return UNIT_END if at_end else True
     # the base has text here and no witness has anything: the base's own title
     # or uddāna at a title position (AN 3.183-352: Ee prints the nipāta's vagga
     # uddānas after the last sutta, where M has only its colophon)
@@ -2303,7 +2417,7 @@ def _markup_heading(e, sc_heading) -> bool:
     # (the quotative 'ti' M attaches to the last word) keeps the per-reading rule
     m_empty = any(not r.get("_keys") and "sc" in r["wits"] for r in e["readings"])
     if m_empty and (len(base_r["_keys"]) >= 2 or len("".join(base_r["_keys"])) > 4):
-        return True
+        return UNIT_END if at_end else True
     # the base has text here: only the readings the other witnesses insert at the
     # title position are titles; omissions of the base text keep their category
     flagged = False
@@ -2336,8 +2450,8 @@ def _next_title_run(app, n, next_title) -> list:
         if e["pts"][1] != pos:
             break
         base_r = next(r for r in e["readings"] if r.get("base"))
-        if not e.get("heading") and any(r.get("_keys") for r in e["readings"]
-                                        if "sc" in r["wits"] and not r.get("base")):
+        if not (e.get("heading") or e.get("_unit_end")) and any(
+                r.get("_keys") for r in e["readings"] if "sc" in r["wits"] and not r.get("base")):
             break
         words = list(base_r.get("_keys") or ()) + words
         if len(words) > TITLE_MAX_WORDS:
@@ -2351,6 +2465,75 @@ def _next_title_run(app, n, next_title) -> list:
 
 
 TITLE_MAX_WORDS = 4
+UNIT_END = "unit_end"
+# colophon ordinals (paṭhamaṃ … dasamaṃ, ekādasamaṃ, vīsatimaṃ; -o forms)
+_ORDINAL_RE = re.compile(r"(?:paṭham|dutiy|tatiy|catutth|pañcam|chaṭṭh|sattam|aṭṭham|navam|"
+                         r"dasam|rasam|ḷasam|satim|tim)(?:aṃ|o)$")
+
+
+def _strip_title_ending(s):
+    return ortho_key(re.sub(r"(?:suttaṃ|suttanto|sutta|vaggo|vagga)$", "", s))
+
+
+def _title_like(keys, titles) -> bool:
+    """A reading that is itself a title: a title word (_is_title_reading), or
+    at most TITLE_MAX_WORDS words that are colophon ordinals or similar
+    (>= NEXT_TITLE_SIM, or containing it) to one of `titles` (ortho keys
+    without the sutta/vagga ending)."""
+    keys = [k for k in keys if k]
+    if not keys:
+        return False
+    if _is_title_reading(keys):
+        return True
+    if len(keys) > TITLE_MAX_WORDS:
+        return False
+    if all(_ORDINAL_RE.search(k) for k in keys):
+        return True
+    j = _strip_title_ending("".join(keys))
+    return bool(j) and any(t and (j == t or similarity(j, t) >= NEXT_TITLE_SIM
+                                  or (len(t) >= 4 and t in j) or (len(j) >= 2 and j in t))
+                           for t in titles)
+
+
+def _unit_end_heading(e, titles, pey_wits=frozenset()) -> bool:
+    """Per-reading heading rule after M's last word (R3-3). There the base's
+    words and M's are title or uddāna material (the markup rule). If M's
+    words in the entry are uddāna verse or other paratext (not title-like),
+    the entry stays a heading as a whole: the other witnesses have their
+    version of it. Otherwise a witness's written-out abbreviation (a peyyāla
+    reading, or any reading of a witness with a peyyāla reading in the
+    unit-end entries, `pey_wits`: Ce 'paññāya abhisamayo …', 'karaṇīyaṃ
+    sāvakānaṃ …') is not a heading because another witness's title stands at
+    the same place: it is counted as peyyāla. Every other reading there (a
+    title, a colophon ordinal, the next title, a homage formula, the text
+    not printed) stays a heading. Returns True when no counted reading is
+    left (a heading entry)."""
+    base_r = next(r for r in e["readings"] if r.get("base"))
+    bk = list(base_r.get("_keys") or ())
+    tl = list(titles) + ([_strip_title_ending("".join(bk))] if bk else [])
+    m_loc = e.get("loc", {}).get("sc") or (0, 0)
+    m_r = next((r for r in e["readings"] if "sc" in r["wits"]), None)
+    if m_loc[1] > m_loc[0] and m_r is not None and not m_r.get("base") \
+            and not _title_like(m_r.get("_keys") or (), tl):
+        return True
+    counted = False
+    for r in e["readings"]:
+        if r.get("base") or r.get("boundary_slip"):
+            continue
+        keys = list(r.get("_keys") or ())
+        expansion = r.get("category") == "peyyala" or set(r["wits"]) <= set(pey_wits)
+        if not keys or "sc" in r["wits"] or not expansion or _title_like(keys, tl):
+            r["heading"] = True
+            continue
+        r.pop("heading", None)
+        if r.get("category") != "peyyala":
+            r["category"] = "peyyala"
+            r["features"] = list(dict.fromkeys((r.get("features") or []) + ["expansion"]))
+        counted = True
+    if not counted:
+        return True
+    _recategorize(e)
+    return False
 
 
 def _title_words_apply(e, sc_heading) -> bool:
@@ -2406,6 +2589,15 @@ LONG_SLIP_SIM = 0.85
 
 def _okeys(keys):
     return tuple(ortho_key(k) for k in keys)
+
+
+def _not_a_slip(keys) -> bool:
+    """Readings that are never boundary slips (R3-8): a colophon ordinal
+    (Navamaṃ, Dasamaṃ, Aṭṭhārasamaṃ; the heading rules judge it) and an
+    abbreviated close ('…pe… amatadvāraṃ āhacca tiṭṭhati itipī”ti'; the
+    peyyāla rules judge it)."""
+    keys = [k for k in keys if k]
+    return bool(keys) and (PEYYALA_TOKEN in keys or all(_ORDINAL_RE.search(k) for k in keys))
 
 
 def _boundary_slips(app, n, base, neighbours, window=BOUNDARY_WINDOW):
@@ -2537,6 +2729,9 @@ def _boundary_slips(app, n, base, neighbours, window=BOUNDARY_WINDOW):
         new = []
         for r in e["readings"]:
             if r.get("base"):
+                new.append(r)
+                continue
+            if _not_a_slip(r.get("_keys") or ()):
                 new.append(r)
                 continue
             keep = [x for x in r["wits"] if x not in ws]
@@ -2698,17 +2893,21 @@ def _stats(app, base, witnesses, n_base, n_units, varying):
                     continue
                 if r.get("base"):
                     by_w[w]["agrees_with_base"] += 1
-                else:
-                    by_w[w][r["category"]] += 1
-                    if r.get("weak_pairing"):
-                        weak[w] += 1
-                    if r["category"] == "omission":
-                        tok[w]["omitted_base_tokens"] += e["pts"][1] - e["pts"][0]
-                    elif r["category"] == "addition":
-                        tok[w]["added_tokens"] += len(r["text"].split())
+                    continue
+                cat = witness_category(r, w)
+                if cat is None:
+                    continue
+                by_w[w][cat] += 1
+                if r.get("weak_pairing"):
+                    weak[w] += 1
+                if cat == "omission":
+                    tok[w]["omitted_base_tokens"] += e["pts"][1] - e["pts"][0]
+                elif cat == "addition":
+                    tok[w]["added_tokens"] += len(r["text"].split())
             if r.get("singular"):
-                c = "base_reading" if r.get("base") else r["category"]
-                sing[r["wits"][0]][c] += 1
+                c = "base_reading" if r.get("base") else witness_category(r, r["wits"][0])
+                if c:
+                    sing[r["wits"][0]][c] += 1
     return {
         "base_tokens": n_base,
         "units": n_units,

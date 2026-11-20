@@ -457,7 +457,24 @@ def label_pages(text: str, gretil_stem: str) -> str:
                                      if not m.group(1).startswith(vol) else m.group(0), text)
 
 
-_PB_HYPHEN_RE = re.compile(r"([^\W\d_]+)-[ \t]*((?:\s*\x00PB[^\x00]*\x00\s*)+)([^\W\d_])")
+# the hyphen may stand apart from the first half ('nīvaraṇasam - [page 252]
+# payuttā'), but not be part of a dash ('--')
+_PB_HYPHEN_RE = re.compile(r"([^\W\d_]+)[ \t]?(?<!-)-(?!-)[ \t]*((?:\s*\x00PB[^\x00]*\x00\s*)+)([^\W\d_])")
+
+
+def _pb_sentence_break(first: str, second: str) -> bool:
+    """A capitalised second half after a page break begins a new sentence when
+    both halves are words the DPD knows and the joined form is not (SN 36.8
+    'hoti- [page] Kathaṃ'); 'saha- Jāto' (sahajāto) and 'Nīvaraṇasampa- Yutte'
+    are one word. Without the DPD the halves are joined."""
+    if not second[:1].isupper():
+        return False
+    try:
+        known = lambda w: bool(dpd_headwords(w)) or bool(dpd_splits(w))
+        a, b = first.lower(), second.lower().rstrip("'’-")
+        return known(a) and known(b) and not known(a + b)
+    except Exception:
+        return False
 
 
 def join_page_break_hyphens(text: str) -> str:
@@ -472,6 +489,8 @@ def join_page_break_hyphens(text: str) -> str:
         j = m.end(3)
         while j < len(text) and (text[j].isalpha() or text[j] in "'’-" or unicodedata.combining(text[j])):
             j += 1
+        if _pb_sentence_break(m.group(1), text[m.start(3):j]):
+            continue
         out.append(text[pos:m.start()])
         out.append(m.group(1) + "-" + text[m.start(3):j] + " " + m.group(2).strip() + " ")
         pos = j

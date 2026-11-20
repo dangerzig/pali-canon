@@ -918,6 +918,44 @@ class TestMarkupHeadings:
         assert {e["heading_by"] for e in app} == {"markup"}
         assert res["stats"]["heading_entries_by"] == {"markup": len(app)}
 
+    def test_unit_end_heading_is_per_reading(self):
+        # R3-3: after M's last word Ee prints the next title, Se its colophon
+        # title, and Ce writes out the abbreviated text: Ce's reading is
+        # counted (peyyāla), the title readings are headings
+        e = {"pts": [9, 10], "readings": [
+            {"text": "Nāgo", "wits": ["pts"], "base": True, "_keys": ("nāgo",)},
+            {"text": "", "wits": ["sc", "vri"], "category": "omission", "_keys": ()},
+            {"text": "maggaṃ bhāveti", "wits": ["bjt"], "category": "lexical", "_keys": ("maggaṃ", "bhāveti")},
+            {"text": "nāgasuttaṃ", "wits": ["thai"], "category": "lexical", "_keys": ("nāgasuttaṃ",)}]}
+        assert cc._unit_end_heading(e, [cc._strip_title_ending("nāgasutta")], {"bjt"}) is False
+        h = {r["text"]: bool(r.get("heading")) for r in e["readings"] if not r.get("base")}
+        assert h == {"": True, "maggaṃ bhāveti": False, "nāgasuttaṃ": True}
+        assert e["category"] == "peyyala" and e["readings"][2]["category"] == "peyyala"
+
+    def test_unit_end_paratext_stays_heading(self):
+        # a homage formula or uddāna words (no abbreviation written out) stay
+        # headings; with M's uddāna in the entry the whole entry is a heading
+        e = {"pts": [9, 9], "readings": [
+            {"text": "", "wits": ["pts", "sc"], "base": True, "_keys": ()},
+            {"text": "Dasamaṃ", "wits": ["vri"], "category": "addition", "_keys": ("dasamaṃ",)},
+            {"text": "sammāsambuddhassa", "wits": ["bjt"], "category": "addition", "_keys": ("sammāsambuddhassa",)}]}
+        assert cc._unit_end_heading(e, []) is True
+        e = {"pts": [9, 9], "loc": {"sc": [3, 5]}, "readings": [
+            {"text": "", "wits": ["pts"], "base": True, "_keys": ()},
+            {"text": "Bālapaṇḍito devadūtañca", "wits": ["sc"], "category": "addition",
+             "_keys": ("bālapaṇḍito", "devadūtañca")},
+            {"text": "paṇḍitabhūmi devadūto", "wits": ["thai"], "category": "peyyala",
+             "_keys": ("paṇḍitabhūmi", "devadūto")}]}
+        assert cc._unit_end_heading(e, [], {"thai"}) is True
+
+    def test_unit_end_expansion_is_counted(self):
+        e = {"pts": [9, 9], "readings": [
+            {"text": "", "wits": ["pts", "sc"], "base": True, "_keys": ()},
+            {"text": "paññāya abhisamayo", "wits": ["bjt"], "category": "peyyala",
+             "features": ["addition", "expansion"], "_keys": ("paññāya", "abhisamayo")}]}
+        assert cc._unit_end_heading(e, []) is False
+        assert e["category"] == "peyyala" and not e["readings"][1].get("heading")
+
     def test_text_variant_outside_markup_is_kept(self):
         toks = {"pts": T("evaṃ me sutaṃ", "pts"), "sc": T("evaṃ me sūtaṃ")}
         res = cc.collate_tokens(toks, sc_heading=([False, False, False], set()))
@@ -1096,6 +1134,21 @@ class TestParticlesRound9:
         assert cc.classify_reading(("yaṃ", "rūpā"), ("ye", "rūpā"))[0] == "morphological"
         assert cc.classify_reading(("ca",), ("ce",))[0] == "lexical"
 
+    def test_short_form_plus_particle(self, monkeypatch):
+        # R3-2: a short form with an attached particle the DPD confirms is a
+        # particle addition, not morphology; yad / yaṃ is a sandhi spelling
+        import collate_nikaya as cn
+        if not cn.DPD_DB.exists():
+            pytest.skip("no DPD database")
+        monkeypatch.setattr(cc, "HEADWORDS", cn.dpd_headwords)
+        monkeypatch.setattr(cc, "SPLITS", cn.dpd_splits)
+        for a, b in (("ye", "yepi"), ("me", "meti"), ("te", "teva"), ("so", "sopi"), ("ahu", "ahudeva")):
+            assert cc.classify_reading((a,), (b,)) == ("addition", ["addition", "particle"]), (a, b)
+        assert cc.classify_reading(("yad",), ("yaṃ",))[0] == "orthographic"
+        assert cc.classify_reading(("yan",), ("yaṃ",))[0] == "orthographic"
+        assert cc.classify_reading(("yaṃ",), ("ye",))[0] == "morphological"
+        assert cc.classify_reading(("jānāti",), ("jānanti",))[0] == "morphological"
+
 
 class TestDuplicateWithSlip:
     def test_mixed_slip_merge_keeps_witness_counted(self):
@@ -1107,6 +1160,86 @@ class TestDuplicateWithSlip:
         assert r["wits"] == ["bjt", "thai"] and not r.get("boundary_slip")
         cc._recategorize(e)
         assert e["category"] == "omission"
+        assert r["slip_wits"] == ["thai"]
+        assert cc.witness_category(r, "thai") is None and cc.witness_category(r, "bjt") == "omission"
+
+    def test_slip_and_expansion_keep_entry_peyyala(self):
+        # M/Be/Se expand an abbreviation; Ce's same (empty) reading is a slip:
+        # the merged reading stays peyyāla and Ce is not counted (R3-1)
+        e = {"readings": [{"text": "me", "wits": ["pts"], "base": True},
+                          {"text": "", "wits": ["sc", "vri", "thai"], "category": "peyyala",
+                           "features": ["omission", "expansion"]},
+                          {"text": "", "wits": ["bjt"], "category": "omission", "boundary_slip": True}]}
+        cc._merge_duplicate_readings(e, 5)
+        r = e["readings"][1]
+        assert r["category"] == "peyyala" and r["slip_wits"] == ["bjt"]
+        assert not r.get("boundary_slip") and not r.get("expansion_wits")
+        assert e["category"] == "peyyala"
+        assert [cc.witness_category(r, w) for w in r["wits"]] == ["peyyala", "peyyala", None, "peyyala"]
+
+    def test_all_slipped_stays_slip(self):
+        e = {"readings": [{"text": "me", "wits": ["pts"], "base": True},
+                          {"text": "", "wits": ["sc"], "category": "omission", "boundary_slip": True},
+                          {"text": "", "wits": ["bjt"], "category": "peyyala", "boundary_slip": True}]}
+        cc._merge_duplicate_readings(e, 5)
+        r = e["readings"][1]
+        assert r.get("boundary_slip") and not r.get("slip_wits")
+
+    def test_three_way_merge_keeps_each_status(self):
+        e = {"readings": [{"text": "a", "wits": ["pts"], "base": True},
+                          {"text": "", "wits": ["sc"], "category": "peyyala", "features": ["expansion"]},
+                          {"text": "", "wits": ["vri"], "category": "omission"},
+                          {"text": "", "wits": ["thai"], "category": "omission", "boundary_slip": True}]}
+        assert cc._merge_duplicate_readings(e, 5) == 2
+        r = e["readings"][1]
+        assert r["category"] == "omission" and r["expansion_wits"] == ["sc"] and r["slip_wits"] == ["thai"]
+        st = cc._stats([dict(e, category="omission", pts=[0, 1])], "pts", ["pts", "sc", "vri", "thai"], 1, 1, 1)
+        rbw = st["readings_by_witness"]
+        assert rbw["sc"] == {"peyyala": 1} and rbw["vri"] == {"omission": 1} and rbw["thai"] == {}
+
+
+class TestEvidentTruncationSandhi:
+    def test_sandhi_m_and_elision_are_not_cuts(self):
+        # R3-5
+        assert cc._evident_truncation(("thullaccayāp",), ("thullaccayāpattikkhandhena",))
+        assert not cc._evident_truncation(("idam",), ("idampimassa",))
+        assert not cc._evident_truncation(("yam",), ("yampāyasmā",))
+        el = cc._elided_keys("Idh' āvuso")
+        assert "idh" in el and not cc._evident_truncation(("idh",), ("idhāvuso",), el)
+        assert cc._evident_truncation(("idh",), ("idhāvuso",))
+
+
+class TestSandhiDivision:
+    def test_assimilation_and_elided_n(self):
+        # R3-4: one word-division unit, not an omission plus a lexical reading
+        k = lambda t: tuple(cc.tokenize_witness(t, "pts").keys)
+        assert cc.sandhi_equal(k("taṃ yev' ettha"), k("taññevettha"))
+        assert cc.sandhi_equal(k("n' eva attavyābādhāya pi"), k("nevattabyābādhāyapi"))
+        assert not cc.sandhi_equal(k("Saṃkhatā ca dhātu"), k("saṅkhatādhātu"))
+        # the nasal rule still holds (a regression of the first 2.9.4 run)
+        assert cc.sandhi_equal(k("kathaṃ nu kho"), k("kathannukho"))
+        assert cc.sandhi_equal(k("kiṃ nānākaraṇaṃ"), k("kinnānākaraṇaṃ"))
+        toks = {"pts": T("evaṃ taṃ yev' ettha hoti", "pts"), "sc": T("evaṃ taññevettha hoti")}
+        app = cc.collate_tokens(toks)["apparatus"]
+        assert [(e["base"], e["category"]) for e in app] == [("taṃ yev' ettha", "word_division")]
+
+
+class TestNotASlip:
+    def test_ordinals_and_abbreviated_close(self):
+        # R3-8: colophon ordinals and an abbreviated close are not slips
+        assert cc._not_a_slip(("navamaṃ",)) and cc._not_a_slip(("aṭṭhārasamaṃ",))
+        assert cc._not_a_slip(("dasamo",)) and cc._not_a_slip(("vīsatimaṃ",))
+        assert cc._not_a_slip((cc.PEYYALA_TOKEN, "amatadvāraṃ", "āhacca"))
+        assert not cc._not_a_slip(("me", "bhikkhave")) and not cc._not_a_slip(())
+
+    def test_ordinal_kept_by_boundary_slips(self):
+        app = [{"pts": [5, 5], "readings": [
+            {"text": "", "wits": ["pts"], "base": True, "_keys": ()},
+            {"text": "Dasamaṃ", "wits": ["sc"], "category": "addition", "_keys": ("dasamaṃ",)}],
+            "category": "addition"}]
+        nb = {"pts": ((), ("dasamaṃ", "evaṃ")), "sc": ((), ("evaṃ", "me"))}
+        assert cc._boundary_slips(app, 5, "pts", nb) == []
+        assert not app[0]["readings"][1].get("boundary_slip")
 
 
 class TestUniqueReadings:
@@ -1128,6 +1261,18 @@ class TestPageBreakHyphen:
         assert tk.keys == ["sambuddho", "pathamābhisambuddho", "ti", "puna"]
         assert tk.page_breaks == [(2, "104")]
         assert "…pe…" not in t
+
+    def test_spaced_hyphen_and_sentence_break(self):
+        # R3-6: 'nīvaraṇasam - [page 252] payuttā' is one word; 'hoti- [page]
+        # Kathaṃ' (two known words, unknown joined form) is a sentence break;
+        # 'saha- [page] Jāto' (sahajāto) is one word
+        import collate_nikaya as cn
+        S = cn._sentinel
+        j = cn.join_page_break_hyphens
+        assert j(f"nīvaraṇasam - {S(252)} payuttā dhammā").split()[0] == "nīvaraṇasam-payuttā"
+        assert "Kathaṃ" in j(f"vedanā hoti- {S(10)} Kathaṃ ca").split()
+        assert j(f"saha- {S(3)} Jāto").split()[0] == "saha-Jāto"
+        assert j(f"word -- {S(5)} next").split()[:2] == ["word", "--"]
 
 
 class TestFailedRerunRemovesStaleOutput:
@@ -1231,6 +1376,18 @@ class TestHeadingKeepsCategory:
                           {"text": "niṭṭhito", "wits": ["bjt"], "category": "addition", "heading": True}]}
         cc._recategorize_after_merge(e)
         assert e["category"] == "addition"
+
+    def test_merged_heading_readings_never_null(self):
+        # an10.132 at the first 2.9.4 run: Ce's slip and Se's heading omission
+        # merged, every reading a heading -> the category was null
+        e = {"category": "lexical", "heading": True, "readings": [
+            {"text": "Dasa", "wits": ["pts"], "base": True},
+            {"text": "Dasamaṃ", "wits": ["sc", "vri"], "category": "lexical", "heading": True},
+            {"text": "", "wits": ["bjt"], "category": "omission", "boundary_slip": True},
+            {"text": "", "wits": ["thai"], "category": "omission", "heading": True}]}
+        cc._merge_duplicate_readings(e, 5)
+        cc._recategorize_after_merge(e)
+        assert e["category"] == "lexical"
 
     def test_non_heading_entry_is_recategorized(self):
         e = {"category": "addition", "categories": ["addition"],
