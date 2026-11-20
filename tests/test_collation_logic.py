@@ -1216,6 +1216,9 @@ class TestSandhiDivision:
         assert cc.sandhi_equal(k("taṃ yev' ettha"), k("taññevettha"))
         assert cc.sandhi_equal(k("n' eva attavyābādhāya pi"), k("nevattabyābādhāyapi"))
         assert not cc.sandhi_equal(k("Saṃkhatā ca dhātu"), k("saṅkhatādhātu"))
+        # the nasal rule still holds (a regression of the first 2.9.4 run)
+        assert cc.sandhi_equal(k("kathaṃ nu kho"), k("kathannukho"))
+        assert cc.sandhi_equal(k("kiṃ nānākaraṇaṃ"), k("kinnānākaraṇaṃ"))
         toks = {"pts": T("evaṃ taṃ yev' ettha hoti", "pts"), "sc": T("evaṃ taññevettha hoti")}
         app = cc.collate_tokens(toks)["apparatus"]
         assert [(e["base"], e["category"]) for e in app] == [("taṃ yev' ettha", "word_division")]
