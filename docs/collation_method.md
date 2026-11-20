@@ -1,4 +1,4 @@
-# Five-witness collation: method (algorithm 2.5.1)
+# Five-witness collation: method (algorithm 2.6.0)
 
 Code: `src/collation_core.py` (alignment, variation units, classification),
 `src/collate_nikaya.py` (loading and cleaning the witnesses, running whole
@@ -266,3 +266,39 @@ without them (`all`, `reliable`).
 - `agrees_with_base` counts witnesses that agree with Ee only inside entries
   that vary and are not headings, so it falls when headings are recognized or
   when a witness is re-aligned so that a unit stops varying.
+
+## 10. Changes in 2.6 (after the blind evaluation of 2.5.1)
+
+- Wrong-text units: a witness is suspect for a unit when less than 10% of
+  the base is identical (absolute), or less than 25% while M reaches 45%
+  (relative; e.g. Ce SN 45.150-169, where BJT writes out a peyyāla vagga).
+  Collation and critical files list `suspect_witnesses` with the reason; the
+  reliable and headline statistics leave those readings out.
+- Staggered additions: adjacent units in which two witnesses have the same
+  text over the run but differ unit by unit are merged (at most 6 units and
+  6 base words), so witnesses with the same extra text share one reading.
+- Compounds divided differently and sandhi (*kāḷāyapabhivattāni* / *kalāya
+  paṭibhastāni*; *hetu-dhammehi* / *hetūhi dhammehi*; *n' atth' ayyo* /
+  *natthāyyā*) are one unit: an addition or omission next to a differing
+  pairing is merged with it when together they match the base clearly better
+  (similarity ≥ 0.7, gain ≥ 0.15).
+- Peyyāla needs an abbreviation marker in an entry at most 8 base words
+  away from the entry itself (no chaining through intermediate entries); a
+  written-out word against a base that keeps only its ending or beginning
+  needs the base marker within 2 words.
+- The PTS editors' English notes (parenthesized or bracketed notes with an
+  English word, 'repeat from p. … to p. …', 'X substitute Y') become the
+  peyyāla marker, with the Pāli words that belong to the instruction.
+- Pages: DN-AN units take the page where the unit begins in the GRETIL
+  volume; Vinaya, Abhidhamma, and Khuddaka pages carry their volume (Vin
+  iii 23, Yam ii 5, Tikap 69, Nidd I 12); Jātaka pages come from the
+  SuttaCentral PTS references (`page_source: sc_reference`).
+- Kathāvatthu Ce speaker labels and source citations are removed; readings
+  touching a heading word of M or lying at the end of the unit are titles.
+- A run of at least 4 base words a witness leaves unpaired, with an
+  unpaired stretch of that witness nearby, is re-aligned locally (repeated
+  formula paired with the wrong copy).
+- Inputs outside git (the SuttaCentral markup) are recorded with the
+  bilara-data commit and checksums in `data/sources/manifest.json` and in
+  `_stats.json` (`provenance`). `scripts/install_collation.py` installs a run
+  without touching the curated `_apparatus_status.json`.
