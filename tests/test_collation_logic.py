@@ -959,6 +959,21 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestBaseGap:
+    def _e(self, p, k, wits=("sc", "vri", "bjt")):
+        return {"pts": [p, p], "readings": [{"text": "", "wits": ["pts"], "base": True},
+                                           {"text": " ".join(["x"] * k), "wits": list(wits)}]}
+
+    def test_long_run_without_base_is_gap(self):
+        app = [self._e(10, 300), self._e(10, 250), self._e(11, 40)]
+        assert cc.mark_base_gaps(app, "pts") == 2
+        assert app[0].get("base_gap") and app[1].get("base_gap") and not app[2].get("base_gap")
+
+    def test_one_witness_is_not_gap(self):
+        app = [self._e(10, 600, wits=("thai",))]
+        assert cc.mark_base_gaps(app, "pts") == 0
+
+
 class TestWitnessNonText:
     def test_bjt_page_labels(self):
         import collate_nikaya as cn
