@@ -959,6 +959,18 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestLongBoundarySlip:
+    def test_long_run_in_witness_previous_unit_is_a_slip(self):
+        b = "nāhaṃ bhikkhave sañcetanikānaṃ kammānaṃ katānaṃ upacitānaṃ appaṭisaṃveditvā byantībhāvaṃ vadāmi sa kho so"
+        se = "sa kho so"
+        toks = {"pts": T(b, "pts"), "thai": T(se)}
+        prev_tail_se = tuple(T("dukkhassantakiriyaṃ vadāmi " + " ".join(b.split()[:-3])).keys)
+        nb = {"pts": ((), ()), "thai": (prev_tail_se, ())}
+        res = cc.collate_tokens(toks, neighbours=nb)
+        assert not [e for e in res["apparatus"] if not e.get("heading")]
+        assert res["stats"]["boundary_slips_suppressed"] >= 1
+
+
 class TestParticlesRound9:
     def test_elided_single_consonant(self):
         assert cc.classify_reading(("na", "c", "attakilamatha"), ("na", "ca", "attakilamatha"))[0] == "word_division"

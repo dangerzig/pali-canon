@@ -2282,6 +2282,8 @@ def _is_heading(e) -> bool:
 
 
 BOUNDARY_WINDOW = 3
+LONG_SLIP_MIN = 4
+LONG_SLIP_SIM = 0.85
 
 
 def _okeys(keys):
@@ -2362,6 +2364,53 @@ def _boundary_slips(app, n, base, neighbours, window=BOUNDARY_WINDOW):
                         r2 = next(r for r in e2["readings"] if w in r["wits"])
                         if idx == 0 or r2.get("category") in ("omission", "addition"):
                             slipped.setdefault(id(e2), set()).add(w)
+    # long boundary differences: a run of base words a witness lacks at the
+    # start (end) of the unit that the witness's previous (next) unit has
+    # verbatim (AN 10.218: Se's AN 10.217 ends 25 words later), or words a
+    # witness adds at the start (end) that the base's previous (next) unit has
+    for w in others:
+        tail_b, head_b = neighbours.get(base, ((), ()))
+        tail_w, head_w = neighbours.get(w, ((), ()))
+        for edge in ("start", "end"):
+            seq = app if edge == "start" else list(reversed(app))
+            pos = 0 if edge == "start" else n
+            acc_om, acc_add, run = [], [], []
+            for e in seq:
+                if (edge == "start" and e["pts"][0] != pos) or (edge == "end" and e["pts"][1] != pos):
+                    break
+                rw = next((r for r in e["readings"] if w in r["wits"]), None)
+                rb = next(r for r in e["readings"] if r.get("base"))
+                if rw is None or rw.get("base"):
+                    break
+                if rw["_keys"] and rb["_keys"]:
+                    break
+                pos = e["pts"][1] if edge == "start" else e["pts"][0]
+                if edge == "start":
+                    acc_om += list(rb["_keys"])
+                    acc_add += list(rw["_keys"])
+                else:
+                    acc_om = list(rb["_keys"]) + acc_om
+                    acc_add = list(rw["_keys"]) + acc_add
+                run.append(e)
+            if not run:
+                continue
+            nb_w = tail_w if edge == "start" else head_w
+            nb_b = tail_b if edge == "start" else head_b
+            def matches(acc, nb):
+                # verbatim inside the neighbour, or (allowing a few spelling and
+                # reading differences) at its adjoining end
+                if len(acc) < LONG_SLIP_MIN or not nb:
+                    return False
+                a, t = concat(acc), concat(nb)
+                if a in t:
+                    return True
+                part = t[-len(a):] if edge == "start" else t[:len(a)]
+                return len(t) >= len(a) and similarity(a, part) >= LONG_SLIP_SIM
+            om_ok = matches(acc_om, nb_w)
+            add_ok = matches(acc_add, nb_b)
+            if om_ok or add_ok:
+                for e2 in run:
+                    slipped.setdefault(id(e2), set()).add(w)
     removed = []
     for e in app:
         ws = slipped.get(id(e))
