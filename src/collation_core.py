@@ -1935,12 +1935,11 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         unit_end += [e for e in run if not any(e is x for x in unit_end)]
     # a witness that writes out an abbreviation at the unit end (peyyāla
     # readings there) has its other text there counted as the same expansion
-    first = min((e["pts"][0] for e in unit_end), default=n)
-    pey_wits = {w for e in apparatus if e["pts"][1] >= first for r in e["readings"]
+    pey_wits = {w for e in unit_end for r in e["readings"]
                 if r.get("category") == "peyyala" and r.get("_keys") for w in r["wits"]}
     for e in unit_end:
         e.pop("_unit_end", None)
-        if _unit_end_heading(e, titles, neighbours or {}, base, pey_wits):
+        if _unit_end_heading(e, titles, pey_wits):
             e["heading"] = True
             e["heading_by"] = "markup"
         else:
@@ -2487,54 +2486,40 @@ def _title_like(keys, titles) -> bool:
                            for t in titles)
 
 
-NEIGHBOUR_REACH = 30   # letters into the next unit
-
-
-def _from_neighbour(keys, heads) -> bool:
-    """The reading's words stand (letters joined, spelling folded) at the
-    beginning of a following unit (within its first NEIGHBOUR_REACH letters):
-    the next text leaking in at the boundary (SN 1.51 Ce 'Kiṃ' of 'Kiṃsu')."""
-    j = ortho_key("".join(keys))
-    return len(j) >= 3 and any(0 <= ortho_key("".join(h)).find(j) <= NEIGHBOUR_REACH
-                               for h in heads if h)
-
-
-def _unit_end_heading(e, titles, neighbours, base, pey_wits=frozenset()) -> bool:
+def _unit_end_heading(e, titles, pey_wits=frozenset()) -> bool:
     """Per-reading heading rule after M's last word (R3-3). There the base's
-    words are title material (M has only its colophon or nothing; the markup
-    rule), and so are M's own words. Another witness's reading is a heading
-    only if it is itself title-like (_title_like against M's heading words,
-    the next unit's title, and the base words); a reading that begins the
-    next unit is a boundary slip; any other text (Ce's written-out ending,
-    'paññāya abhisamayo …') stays counted: a peyyāla expansion stays peyyāla,
-    as does other text of a witness that writes out an abbreviation there
-    (pey_wits); anything else is an addition where the base has only title
-    words. Empty
-    readings (the title not printed) are headings. Returns True when no
-    counted reading is left (a heading entry)."""
+    words and M's are title or uddāna material (the markup rule). If M's
+    words in the entry are uddāna verse or other paratext (not title-like),
+    the entry stays a heading as a whole: the other witnesses have their
+    version of it. Otherwise a witness's written-out abbreviation (a peyyāla
+    reading, or any reading of a witness with a peyyāla reading in the
+    unit-end entries, `pey_wits`: Ce 'paññāya abhisamayo …', 'karaṇīyaṃ
+    sāvakānaṃ …') is not a heading because another witness's title stands at
+    the same place: it is counted as peyyāla. Every other reading there (a
+    title, a colophon ordinal, the next title, a homage formula, the text
+    not printed) stays a heading. Returns True when no counted reading is
+    left (a heading entry)."""
     base_r = next(r for r in e["readings"] if r.get("base"))
     bk = list(base_r.get("_keys") or ())
     tl = list(titles) + ([_strip_title_ending("".join(bk))] if bk else [])
+    m_loc = e.get("loc", {}).get("sc") or (0, 0)
+    m_r = next((r for r in e["readings"] if "sc" in r["wits"]), None)
+    if m_loc[1] > m_loc[0] and m_r is not None and not m_r.get("base") \
+            and not _title_like(m_r.get("_keys") or (), tl):
+        return True
     counted = False
     for r in e["readings"]:
         if r.get("base") or r.get("boundary_slip"):
             continue
         keys = list(r.get("_keys") or ())
-        m_title = "sc" in r["wits"] and (e.get("loc", {}).get("sc") or (0, 0))[1] > \
-            (e.get("loc", {}).get("sc") or (0, 0))[0]     # M's words here are a heading by the markup
-        if not keys or m_title or _title_like(keys, tl):
+        expansion = r.get("category") == "peyyala" or set(r["wits"]) <= set(pey_wits)
+        if not keys or "sc" in r["wits"] or not expansion or _title_like(keys, tl):
             r["heading"] = True
             continue
-        heads = [neighbours.get(w, ((), ()))[1] for w in list(r["wits"]) + [base]]
-        if r.get("category") != "peyyala" and _from_neighbour(keys, heads):
-            r["boundary_slip"] = True
-            continue
         r.pop("heading", None)
-        if r.get("category") != "peyyala" and set(r["wits"]) <= set(pey_wits):
+        if r.get("category") != "peyyala":
             r["category"] = "peyyala"
             r["features"] = list(dict.fromkeys((r.get("features") or []) + ["expansion"]))
-        elif bk and r.get("category") != "peyyala":
-            r["category"] = "addition"
         counted = True
     if not counted:
         return True
