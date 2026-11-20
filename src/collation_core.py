@@ -1857,7 +1857,9 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
             r.pop("_keys", None)
     for i, e in enumerate(apparatus, 1):
         e["n"] = i
+    base_gaps = mark_base_gaps(apparatus, base)
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
+    stats["base_gap_entries"] = base_gaps
     stats["boundary_slips_suppressed"] = len(slips)
     stats["staggered_units_merged"] = staggered
     stats["duplicate_readings_merged"] = duplicate_readings
@@ -2585,6 +2587,35 @@ def _merge_omission_runs(app, base):
                 continue
         out.append(e)
     return out
+
+
+BASE_GAP_MIN_WORDS = 500
+BASE_GAP_MIN_WITNESSES = 3
+
+
+def mark_base_gaps(app, base) -> int:
+    """Text the base edition does not print (the PTS Paṭṭhāna stops before
+    the later divisions, so the other witnesses' text piles up at a few Ee
+    points). A base position where the entries of zero base width, each with
+    text in at least three non-base witnesses, add up to at least 500 words
+    (the longest reading of each) is a gap in the base: those entries get
+    base_gap: true. The Ee base and the categories are unchanged. Returns the
+    number of entries marked."""
+    words = Counter()
+    for e in app:
+        if e["pts"][0] != e["pts"][1] or e.get("heading"):
+            continue
+        rs = [r for r in e["readings"] if not r.get("base") and r["text"].strip()]
+        if sum(len([w for w in r["wits"] if w != base]) for r in rs) < BASE_GAP_MIN_WITNESSES:
+            continue
+        words[e["pts"][0]] += max(len(r["text"].split()) for r in rs)
+    gaps = {p for p, n in words.items() if n >= BASE_GAP_MIN_WORDS}
+    k = 0
+    for e in app:
+        if e["pts"][0] == e["pts"][1] and e["pts"][0] in gaps and not e.get("heading"):
+            e["base_gap"] = True
+            k += 1
+    return k
 
 
 def _stats(app, base, witnesses, n_base, n_units, varying):
