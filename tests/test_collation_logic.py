@@ -617,6 +617,21 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestDisplacedFormula:
+    def test_copy_paired_with_the_wrong_repeat_is_realigned(self):
+        b = "p q r s t a b c d e u v w x a b c d e k l m n o".split()
+        w = list(b)
+        n = len(b)
+        # displaced: base's first 'a b c d e' unpaired, witness's second copy unpaired
+        L = [(i, i + 1, i, i + 1) for i in range(5)]
+        L += [(i, i + 1, 5, 5) for i in range(5, 10)]
+        L += [(i, i + 1, i - 5, i - 4) for i in range(10, 19)]
+        L += [(19, 19, 14 + d, 15 + d) for d in range(5)]
+        L += [(i, i + 1, i, i + 1) for i in range(19, n)]
+        fixed, k = cc.repair_displaced(L, b, w)
+        assert k >= 1 and cc._n_ident(fixed, b, w) == n
+
+
 class TestStaggeredAdditions:
     def test_same_added_text_placed_apart_is_merged(self):
         toks = {"pts": T("ca", "pts"), "sc": T("ca yaṃ taṃ ariyā"),

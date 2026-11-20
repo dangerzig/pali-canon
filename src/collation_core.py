@@ -717,6 +717,81 @@ def _low_identity_units(toks, base, links, links_pre, sc_segments, min_tokens=30
     return sorted(out, key=lambda x: x["before"] - x["median"])
 
 
+DISPLACED_MIN_RUN = 4
+DISPLACED_WINDOW = 400
+
+
+def _insertion_runs(links, min_run):
+    """(first link, last link, witness start) of each run of witness-only links
+    covering at least min_run witness words."""
+    out, q = [], 0
+    while q < len(links):
+        t = q
+        while t < len(links) and links[t][1] == links[t][0] and links[t][3] > links[t][2]:
+            t += 1
+        if t > q and links[t - 1][3] - links[q][2] >= min_run:
+            out.append((q, t - 1, links[q][2]))
+        q = max(t, q + 1)
+    return out
+
+
+def repair_displaced(links: list, bk: list, wk: list,
+                     min_run: int = DISPLACED_MIN_RUN, window: int = DISPLACED_WINDOW):
+    """Repeated formula paired with the wrong copy (sn40.10, Mahāvagga
+    kaṭhina): a run of base words the witness is recorded as omitting, and an
+    unpaired stretch of the witness a little way off. The stretch from the one
+    to the other is re-aligned on its own (between identical pairs on either
+    side) and kept if it pairs more identical words. Returns (links, number
+    of repairs)."""
+    def ident(i):
+        a0, a1, b0, b1 = links[i]
+        return a1 - a0 == 1 and b1 - b0 == 1 and bk[a0] == wk[b0]
+    repairs, i, ins_runs, ins_y = 0, 0, None, []
+    while i < len(links):
+        a0, a1, b0, b1 = links[i]
+        # a run of consecutive base-only links
+        r = i
+        while r < len(links) and links[r][3] == links[r][2] and links[r][1] > links[r][0]:
+            r += 1
+        if r == i or links[r - 1][1] - a0 < min_run:
+            i = max(r, i + 1)
+            continue
+        # an unpaired stretch of the witness (an insertion of at least min_run
+        # words) nearby: the other half of a displaced pairing
+        lo, hi = max(0, b0 - window), min(len(wk), b0 + window)
+        if ins_runs is None:
+            ins_runs = _insertion_runs(links, min_run)
+            ins_y = [y for _, _, y in ins_runs]
+        from bisect import bisect_left as _bl
+        c0, c1 = _bl(ins_y, lo), _bl(ins_y, hi + 1)
+        ins = [(q, t) for q, t, _ in ins_runs[c0:c1]]
+        if not ins:
+            i = r
+            continue
+        kq = min(ins, key=lambda qt: abs(links[qt[0]][2] - b0))
+        k = kq[1] if kq[0] > i else kq[0]
+        s_i, e_i = min(i, k), max(r - 1, k)
+        s_i = next((q for q in range(s_i - 1, -1, -1) if ident(q) and links[s_i][0] - links[q][0] >= 3), -1)
+        e_i = next((q for q in range(e_i + 1, len(links)) if ident(q) and links[q][0] - links[e_i][1] >= 3), len(links))
+        bs = links[s_i][1] if s_i >= 0 else 0
+        ws = links[s_i][3] if s_i >= 0 else 0
+        be = links[e_i][0] if e_i < len(links) else len(bk)
+        we = links[e_i][2] if e_i < len(links) else len(wk)
+        if be - bs > 3 * window or we - ws > 3 * window:
+            i = r
+            continue
+        old = links[s_i + 1:e_i]
+        new = [(x0 + bs, x1 + bs, y0 + ws, y1 + ws) for x0, x1, y0, y1 in align_pair(bk[bs:be], wk[ws:we])]
+        if _n_ident(new, bk, wk) > _n_ident(old, bk, wk):
+            links = links[:s_i + 1] + new + links[e_i:]
+            repairs += 1
+            ins_runs = None
+            i = s_i + 1 + len(new)
+        else:
+            i = r
+    return links, repairs
+
+
 def merge_best(l1: list, l2: list, bk: list, wk: list):
     """Piecewise best of two base-witness alignments. The identical one-to-one
     pairs that both alignments make cut them into corresponding pieces (each
@@ -1381,6 +1456,10 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
             diag[w]["reanchored_identical_gain"] = sum(reanchored.values())
             diag[w]["reanchored_units"] = dict(sorted(reanchored.items(), key=lambda x: -x[1]))
 
+    displaced = 0
+    for w in others:
+        links[w], nrep = repair_displaced(links[w], toks[base].keys, toks[w].keys)
+        displaced += nrep
     low_units = _low_identity_units(toks, base, links, links_pre, sc_segments) \
         if para_starts and "sc" in links else []
     units = build_units(base, toks, links)
@@ -1418,6 +1497,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
     stats["boundary_slips_suppressed"] = len(slips)
     stats["staggered_units_merged"] = staggered
+    stats["displaced_formula_repairs"] = displaced
     stats["split_word_units_merged"] = split_words
     stats["boundary_slip_readings_flagged"] = sum(
         1 for e in apparatus for r in e["readings"] if r.get("boundary_slip"))
