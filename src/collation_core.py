@@ -1574,6 +1574,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         apparatus.append(_entry(u, keys, toks, base, witnesses, dpd, sc_segments,
                                 page_prefix))
     _peyyala_runs(apparatus, base)
+    peyyala_contiguous = _peyyala_contiguous(apparatus, toks, base)
     slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
     apparatus = [e for e in apparatus if not e.get("_slip_only")]
     for e in apparatus:
@@ -1594,6 +1595,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
     stats["boundary_slips_suppressed"] = len(slips)
     stats["staggered_units_merged"] = staggered
+    stats["peyyala_contiguous_readings"] = peyyala_contiguous
     stats["displaced_formula_repairs"] = displaced
     stats["split_word_units_merged"] = split_words
     stats["boundary_slip_readings_flagged"] = sum(
@@ -1630,6 +1632,79 @@ def _base_mark_adjacent(e, marks, base, reach=2):
     the window (sn22.85 Ee 'ham āvuso' / Se 'ahamāvuso' is a word division)."""
     return any(base in ws and m0 - e["pts"][1] <= reach and e["pts"][0] - m1 <= reach
                for m0, m1, ws in marks)
+
+
+PEYYALA_OWN_REACH = 3
+
+
+def _split_reading(e, r, hit, cat):
+    """Replace reading r of entry e by its part for the witnesses in hit,
+    recategorized peyyala (features [cat, 'expansion']), and the rest."""
+    rest = [w for w in r["wits"] if w not in hit]
+    i = e["readings"].index(r)
+    new = [dict(r, wits=list(hit), category="peyyala", features=[cat, "expansion"])]
+    if rest:
+        new.append(dict(r, wits=rest))
+    e["readings"][i:i + 1] = new
+
+
+def _peyyala_contiguous(app, toks, base="pts", reach=PEYYALA_OWN_REACH):
+    """Abbreviation seen from each witness's own text (DN 1, MN 119, MN 12,
+    SN 44.7): an omission or addition by a witness is peyyāla
+      - if that witness has the marker in its own text within `reach` words of
+        the reading (it abbreviates right there), or, for an addition, the
+        base has its marker within `reach` words, or the addition is a passage
+        of 4+ words and another witness has its marker there;
+      - or if the entry touches (at most one base word away) an entry in which
+        the same witness's reading is already peyyāla (the next words of the
+        same written-out or abbreviated stretch).
+    Returns the number of readings recategorized."""
+    def own_mark(w, e):
+        lo, hi = e["pts"] if w == base else e["loc"].get(w, (None, None))
+        if lo is None:
+            return False
+        k = toks[w].keys
+        return PEYYALA_TOKEN in k[max(0, lo - reach):min(len(k), hi + reach)]
+
+    def peyyala_wits(e):
+        return {w for r in e["readings"] if r.get("category") == "peyyala" for w in r["wits"]}
+
+    n = 0
+    for e in app:
+        for r in list(e["readings"]):
+            cat = r.get("category")
+            if cat not in ("omission", "addition") or r.get("heading") or r.get("boundary_slip"):
+                continue
+            hit = [w for w in r["wits"] if w != base and own_mark(w, e)]
+            if cat == "addition" and not hit:
+                # written out where the base abbreviates, or a passage (4+ words)
+                # written out where another witness abbreviates; a single added
+                # word next to another witness's marker stays an addition
+                others = [x for rr in e["readings"] if rr is not r for x in rr["wits"]]
+                if own_mark(base, e) or (len(r["_keys"]) >= 4 and any(own_mark(x, e) for x in others)):
+                    hit = [w for w in r["wits"] if w != base]
+            if hit:
+                _split_reading(e, r, hit, cat)
+                n += len(hit)
+    changed = True
+    while changed:
+        changed = False
+        for i, e in enumerate(app):
+            near = [app[j] for j in (i - 1, i + 1) if 0 <= j < len(app)
+                    and (app[j]["pts"][0] - e["pts"][1] <= 1 if j > i else e["pts"][0] - app[j]["pts"][1] <= 1)]
+            pw = set().union(*[peyyala_wits(x) for x in near]) if near else set()
+            if not pw:
+                continue
+            for r in list(e["readings"]):
+                if r.get("category") in ("omission", "addition") and not r.get("heading"):
+                    hit = [w for w in r["wits"] if w in pw and w != base]
+                    if hit:
+                        _split_reading(e, r, hit, r["category"])
+                        n += len(hit)
+                        changed = True
+    for e in app:
+        _recategorize(e)
+    return n
 
 
 def _peyyala_runs(app, base="pts"):

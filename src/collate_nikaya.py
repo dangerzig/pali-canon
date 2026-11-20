@@ -399,6 +399,8 @@ def clean_gretil_text(text: str) -> str:
     text = _VERSO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _strip_repeated_heads(text)
     text = strip_pts_instructions(text)
+    # the PTS marker fused to the quotative: 'loko tipe' = 'loko ti pe'
+    text = re.sub(r"(?<![^\W\d_])([^\W\d_]*?)tipe(?![^\W\d_])", r"\1ti …pe… ", text)
     # PTS editorial abbreviations stand for repeated text: mark them as peyyāla
     text = _PTS_ABBREV_RE.sub(" …pe… ", text)
     text = _PTS_REF_RE.sub(" ", text)

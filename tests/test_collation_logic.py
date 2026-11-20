@@ -617,6 +617,21 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestPeyyalaOwnMarker:
+    def test_omission_next_to_the_witness_own_marker(self):
+        # Ee writes out a long list; M abbreviates with pe right where it lacks
+        # the words, far (> 8 base words) from any marker in the base
+        b = "ime diṭṭhiṭṭhānā evaṃgahitā evaṃparāmaṭṭhā evaṃgatikā bhavissanti evaṃabhisamparāyā ti tañca tathāgato pajānāti tato ca uttaritaraṃ pajānāti"
+        m = "ime diṭṭhiṭṭhānā pe tato ca uttaritaraṃ pajānāti"
+        res = collate(pts=b, sc=m)
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if not r.get("base")}
+        assert "omission" not in cats and "peyyala" in cats
+
+    def test_fused_pts_marker(self):
+        import collate_nikaya as cn
+        assert cn.clean_gretil_text("sassato loko tipe asassato").split() == ["sassato", "loko", "ti", "…pe…", "asassato"]
+
+
 class TestMorphologyStrict:
     @pytest.mark.parametrize("b,r,cat", [
         (("mayaṃ",), ("mayampi",), "addition"),            # enclitic pi added
