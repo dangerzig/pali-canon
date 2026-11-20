@@ -138,10 +138,29 @@ def get_dpd() -> "core.DpdAnnotator":
     if _dpd is None:
         _dpd = core.DpdAnnotator(DPD_DB)
         core.HEADWORDS = dpd_headwords
+        core.SPLITS = dpd_splits
     return _dpd
 
 
 _hw_conn = None
+
+
+@functools.lru_cache(maxsize=1 << 18)
+def dpd_splits(key: str) -> tuple:
+    """DPD's sandhi analyses of a form (lookup.deconstructor), as tuples of
+    parts: 'mayampi' -> (('mayaṃ', 'api'),)."""
+    global _hw_conn
+    if _hw_conn is None:
+        import sqlite3
+        _hw_conn = sqlite3.connect(f"file:{DPD_DB}?mode=ro", uri=True, check_same_thread=False)
+    row = _hw_conn.execute("SELECT deconstructor FROM lookup WHERE lookup_key = ?", (key,)).fetchone()
+    if not row or not row[0] or row[0] == "[]":
+        return ()
+    try:
+        items = json.loads(row[0])
+    except ValueError:
+        return ()
+    return tuple(tuple(x.strip() for x in it.split("+")) for it in items if isinstance(it, str))
 
 
 @functools.lru_cache(maxsize=1 << 18)
@@ -161,9 +180,26 @@ def dpd_headwords(key: str):
     return frozenset(ids) or None
 
 
+@functools.lru_cache(maxsize=1)
 def get_dpd_validation_source() -> str:
-    """Path of the DPD database used for attestation (provenance)."""
-    return str(DPD_DB)
+    """The DPD database used for attestation and morphology, by release
+    version and SHA-256 (not a machine-local path)."""
+    import hashlib
+    import sqlite3
+    version = None
+    try:
+        conn = sqlite3.connect(f"file:{DPD_DB}?mode=ro", uri=True)
+        row = conn.execute("SELECT value FROM db_info WHERE key IN "
+                           "('dpd_release_version','release_version') LIMIT 1").fetchone()
+        version = row[0] if row else None
+        conn.close()
+    except Exception:
+        pass
+    h = hashlib.sha256()
+    with open(DPD_DB, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return f"DPD {version or 'unknown version'} (dpd.db sha256 {h.hexdigest()})"
 
 
 def is_valid_word(word: str) -> bool:
@@ -384,12 +420,31 @@ def fill_pages_from_sc(apparatus: list, segments: list, text_id: str) -> int:
             at[sid] = cur
     n = 0
     for e in apparatus:
-        if e.get("page") is None and e.get("sc_seg") in at:
-            vol, page = at[e["sc_seg"]]
+        if e.get("sc_seg") not in at:
+            continue
+        vol, page = at[e["sc_seg"]]
+        ref = (vol if with_vol else 0, page)
+        # the SC reference wins when the GRETIL page sequence has stopped or
+        # lags behind (the GRETIL Jātaka verses carry no breaks after Ja iv 440)
+        if e.get("page") is None or _page_tuple(e["page"], with_vol) < ref:
             e["page"] = f"{book} {roman(vol)} {page}" if with_vol else f"{book} {page}"
             e["page_source"] = "sc_reference"
             n += 1
     return n
+
+
+_ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7}
+
+
+def _page_tuple(label: str, with_vol: bool):
+    """('Ja iv 440', True) -> (4, 440); ('Ap 515', False) -> (0, 515)."""
+    parts = label.split()
+    try:
+        page = int(parts[-1])
+    except (ValueError, IndexError):
+        return (0, 0)
+    vol = _ROMAN.get(parts[-2].lower(), 0) if with_vol and len(parts) >= 3 else 0
+    return (vol, page)
 
 
 def label_pages(text: str, gretil_stem: str) -> str:
@@ -421,6 +476,8 @@ def clean_gretil_text(text: str) -> str:
     text = _VERSO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _strip_repeated_heads(text)
     text = strip_pts_instructions(text)
+    # the PTS Apadāna colophon abbreviation 'a-ti' (imā gāthāyo abhāsitthāti)
+    text = re.sub(r"(?<![^\W\d_-])a-ti(?![^\W\d_-])", " …pe… ", text)
     # the PTS marker fused to the quotative: 'loko tipe' = 'loko ti pe'
     text = re.sub(r"(?<![^\W\d_])([^\W\d_]*?)tipe(?![^\W\d_])", r"\1ti …pe… ", text)
     # PTS editorial abbreviations stand for repeated text: mark them as peyyāla
@@ -491,13 +548,13 @@ def clean_vri_text(text: str) -> str:
     return text
 
 
-def clean_bjt_text(text: str) -> str:
-    """Remove BJT-specific markers (section/sutta numbers)."""
+def clean_bjt_text(text: str, kathavatthu: bool = False) -> str:
+    """Remove BJT-specific markers (section/sutta numbers). The speaker and
+    section labels of the Kathāvatthu are removed only for the Kathāvatthu
+    (kathavatthu=True): elsewhere 'Sa' is the pronoun and 'Anuyogo' a noun."""
     text = strip_title_lines(text)
     # speaker labels in parentheses: "(Devatā:)", "(Bhagavā:)"
     text = re.sub(r"\(\s*[^\s()]{2,20}\s*:\s*\)", " ", text)
-    # Kathāvatthu section labels after the speaker: "Pa. Anuyogo:", "Sa. Paṭikammaṃ:"
-    text = re.sub(r"(?m)^\s*(?:\d+\.\s*)?(?:Sa|Pa)\.?\s*[A-ZĀĪŪṬḌṆÑṄ][^\s:]{1,20}:", " ", text)
     # transcribers' notes in English ("[Page 24 of BJT is Missing]", "[Two and
     # half pages missing 2.]", "[Para missing 3.]", "[a. PTS Page 258]") and the
     # filler typed over missing pages ("kakakaka…", "aaaaaa")
@@ -506,23 +563,29 @@ def clean_bjt_text(text: str) -> str:
     text = re.sub(r'(?<![^\W\d_])(?:ka){3,}(?![^\W\d_])|(?<![^\W\d_])a{4,}(?![^\W\d_])', ' ', text)
     text = re.sub(r'^\s*\d+\.\s*$', '', text, flags=re.MULTILINE)
     text = re.sub(r'^\d+\.[ ]+\d+\.[ ]+\d+(?:\.[ ]+\d+)?\.?\s*$', '', text, flags=re.MULTILINE)
-    # Kathāvatthu speaker and section labels: "Sa." (sakavādī), "Pa." (paravādī),
-    # "Pu:", "Anu:", "Paṭiññā:", "Paṭikkhepo:", "Paravādipaṭikammaṃ:", "Nigamana-1."
+    if kathavatthu:
+        text = _clean_kathavatthu_labels(text)
+    # stray single Latin letters (Kv "ārakā'ti a attheva"): no Pāli word is one letter
+    text = re.sub(r"(?<![\w'’-])[A-Za-z](?![\w'’-])", " ", text)
+    # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")
+    text = re.sub(r'-\s*pe\s*-?(?=[^\W\d_])', ' …pe… ', text)
+    return text
+
+
+def _clean_kathavatthu_labels(text: str) -> str:
+    """The Ce Kathāvatthu's speaker and section labels and source citations."""
+    # section labels after the speaker: "Pa. Anuyogo:", "Sa. Paṭikammaṃ:"
+    text = re.sub(r"(?m)^\s*(?:\d+\.\s*)?(?:Sa|Pa)\.?\s*[A-ZĀĪŪṬḌṆÑṄ][^\s:]{1,20}:", " ", text)
+    # speaker labels: "Sa." (sakavādī), "Pa." (paravādī)
     text = re.sub(r'(?m)^\s*(?:Sa|Pa)\.\s+', ' ', text)
-    # the same labels inside a line, without the stop ("…pe… Sa sotāpannassa",
-    # "Paṭi na hevaṃ"): capitalized label words standing alone
-    # Kathāvatthu Ce source citations: "[A.] Suttanipāta - nāḷakasutta", "[B]"
+    # source citations: "[A.] Suttanipāta - nāḷakasutta", "[B]"
     text = re.sub(r'(?m)^\s*\[[A-F]\.?\]\s*[^\n]*\s-\s[^\n]*$', ' ', text)
     text = re.sub(r'\[[A-F]\.?\]', ' ', text)
     # single-letter labels ("Anu. Ā:", "Sa. A:", "Paṭi. Ā.") only with their stop or colon
     text = re.sub(r'(?<![\w\'’-])[AĀBC][.:](?=\s)', ' ', text)
-    # stray single Latin letters (Kv "ārakā'ti a attheva"): no Pāli word is one letter
-    text = re.sub(r"(?<![\w'’-])[A-Za-z](?![\w'’-])", " ", text)
     _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Ṭiññā|Paṭu|Pu|Sapu|Anu|Anuyogo|Pā|Ni|Niga|Ṭha|Vi)'
-    # chained speaker labels too: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
+    # labels standing alone, also chained: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
     text = re.sub(r'(?<![\w\'’-])' + _L + r'(?:[.:]+' + _L + r')*[.:]*(?![\w\'’-])(?=\s)', ' ', text)
-    # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")
-    text = re.sub(r'-\s*pe\s*-?(?=[^\W\d_])', ' …pe… ', text)
     text = re.sub(r'(?m)(?:^|(?<=\s))(?:Pu|Anu|Paṭiññā|Paṭikkhepo|Ṭhapanā|Pāpanā|Ropanā|Upanayana|'
                   r'Niggaho|Nigamana|[A-ZĀ][a-zāīūṭḍṇṅñṃḷ]*paṭikammaṃ)(?:-\d+)?\s*[:.](?=\s)', ' ', text)
     return text
@@ -996,7 +1059,7 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
         if bjt_texts:
             raw_text = ' '.join(bjt_texts)
             data['bjt'] = {
-                'text': clean_bjt_text(raw_text),
+                'text': clean_bjt_text(raw_text, kathavatthu=(name == 'kathavatthu')),
                 'raw_text': raw_text,
             }
 
@@ -1017,6 +1080,51 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
 
 
 # ==================== Collation of one text ====================
+
+def realign_sc_segments(segments: list, joined_keys: list):
+    """(segment id per joined SC token, (heading mask, title gaps)) when the
+    segment-wise tokenization does not match the joined text token for token:
+    the per-segment keys are matched to the joined keys (difflib), unmatched
+    joined tokens take the segment of the token before them."""
+    import difflib
+    hs = heading_segments()
+    seg_keys, seg_ids, order = [], [], {}
+    excluded = []
+    for k, seg in enumerate(segments):
+        sid = seg.get("id", "")
+        order[sid] = k
+        if is_sc_heading(sid):
+            excluded.append(k)
+            continue
+        if not seg.get("pali"):
+            continue
+        for key in core.tokenize_witness(sc_pali(seg), "sc").keys:
+            seg_keys.append(key)
+            seg_ids.append(sid)
+    out = [None] * len(joined_keys)
+    sm = difflib.SequenceMatcher(a=seg_keys, b=joined_keys, autojunk=False)
+    for a0, b0, size in sm.get_matching_blocks():
+        for d in range(size):
+            out[b0 + d] = seg_ids[a0 + d]
+    last = seg_ids[0] if seg_ids else ""
+    for i, sid in enumerate(out):
+        if sid is None:
+            out[i] = last
+        else:
+            last = sid
+    mask = [sid in hs for sid in out]
+    gaps = set()
+    prev = -1
+    for i, sid in enumerate(out):
+        cur = order.get(sid, prev)
+        if any(prev < x < cur for x in excluded):
+            gaps.add(i)
+        prev = max(prev, cur)
+    if any(x > prev for x in excluded):
+        gaps.add(len(out))
+    gaps.add(len(out))
+    return out, (mask, gaps)
+
 
 def sc_token_segments(segments: list):
     """SC segment id of every SC token (same tokenization as the joined text)."""
@@ -1112,13 +1220,29 @@ def _unit_page_start(collection: str, unit_id: str):
     prefix, page = f"{m.group(1)} {m.group(2)} ", m.group(3)
     spans = (rec.get("gretil") or {}).get("spans") or []
     if spans:
-        f, s0 = spans[0][0], spans[0][1]
-        head = wu._file_text(f)[:s0]
+        # the span in the volume file the concordance names (DN 14's first span
+        # is the end of the D i file; its text starts in the D ii file)
+        vol_n = _ROMAN.get(m.group(2))
+        chosen = next((sp for sp in spans if vol_n and re.search(rf"_vol{vol_n}\.json$", sp[0])), spans[0])
+        f, s0 = chosen[0], chosen[1]
+        full = wu._file_text(f)
+        head = full[:s0]
         best = -1
         for rx in (_PAGE_RE, _RECTO_RE, _VERSO_RE):
             for pm in rx.finditer(head):
                 if pm.start() > best:
                     best, page = pm.start(), str(int(pm.group(1)))
+        # the page marker before the unit can belong to the previous volume
+        # (DN 14 opens D ii, but the file's preceding marker is D i 253): if the
+        # next marker after the unit start is lower, the unit begins on the
+        # page before that one
+        nxt = None
+        for rx in (_PAGE_RE,):
+            m2 = rx.search(full, s0)
+            if m2:
+                nxt = int(m2.group(1))
+        if nxt is not None and nxt < int(page):
+            page = str(max(1, nxt - 1))
     return (prefix, page)
 
 
@@ -1190,21 +1314,28 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
     if len(toks) < 2:
         return {"error": "No witness besides PTS has text"}
     sc_segments = None
-    if "sc" in present and present["sc"].get("segments"):
-        sc_segments = sc_token_segments(present["sc"]["segments"])
-        if len(sc_segments) != len(toks.get("sc", [])):
-            sc_segments = None
+    sc_realigned = False
     sc_heading = None
-    if sc_segments is not None:
-        sc_heading = sc_heading_markers(present["sc"]["segments"])
+    if "sc" in present and present["sc"].get("segments") and "sc" in toks:
+        sc_segments = sc_token_segments(present["sc"]["segments"])
+        if len(sc_segments) == len(toks["sc"]):
+            sc_heading = sc_heading_markers(present["sc"]["segments"])
+        else:
+            # the segment-wise and the joined tokenization differ (a word split
+            # or joined across a segment boundary): map the segment ids onto the
+            # joined tokens instead of dropping the map (DN 7)
+            sc_segments, sc_heading = realign_sc_segments(present["sc"]["segments"], toks["sc"].keys)
+            sc_realigned = True
     res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
                               page_prefix=page_prefix, neighbours=neighbours, hub=hub,
-                              sc_heading=sc_heading)
+                              sc_heading=sc_heading,
+                              dense_abbreviation=text_id in DENSE_ABBREVIATION_BOOKS)
     if sc_segments is not None and text_id in SC_PAGE_FALLBACK:
         fill_pages_from_sc(res["apparatus"], present["sc"]["segments"], text_id)
     out = {
         "schema": "collation/2",
         "algorithm_version": core.ALGORITHM_VERSION,
+        "sc_segments_realigned": sc_realigned,
         "id": text_id,
         "collection": collection,
         "base": "pts",
@@ -1317,6 +1448,7 @@ def run_collection(collection: str, out_dir: Path = None, force: bool = False,
         jobs.append((text_id, fn, args, out_path))
     print(f"{collection}: {len(jobs)} to collate, {len(skipped_current)} already current", flush=True)
     errors = {}
+    paths = {j[0]: j[3] for j in jobs}
     if workers > 1 and len(jobs) > 1:
         import multiprocessing as mp
         ctx = mp.get_context("fork")
@@ -1327,6 +1459,13 @@ def run_collection(collection: str, out_dir: Path = None, force: bool = False,
         for job in jobs:
             text_id, res, dt = _run_job(job)
             _report(collection, text_id, res, dt, errors)
+    # a text that failed in this run must not keep an older output file: it
+    # would hide the failure (the summary lists only texts without a file)
+    for text_id in errors:
+        p = paths.get(text_id)
+        if p is not None and p.exists():
+            p.unlink()
+            errors[text_id] = f"{errors[text_id]} (stale output from an earlier run removed)"
     return write_collection_summary(collection, out_dir, errors)
 
 

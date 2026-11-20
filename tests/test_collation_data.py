@@ -225,3 +225,56 @@ def test_every_entry_cites_volume_and_page(collations):
         by[coll] = (a + n, b + p1)
     for coll, (n, p1) in by.items():
         assert p1 <= 0.01 * n, (coll, p1, n)
+
+
+def test_stats_categories_equal_recount_of_critical(collations):
+    """_stats.json (scope all) counts each entry under the category stored in
+    data/critical (one definition: the most significant non-peyyāla category)."""
+    from collections import Counter
+    if not CRIT.exists():
+        pytest.skip("no critical output")
+    stats = json.loads((COLL / "_stats.json").read_text())
+    excluded = {(x["collection"], x["id"]) for x in stats["excluded_texts"]}
+    count = Counter()
+    for f in collations:
+        coll, cid = f.parent.name, f.name.replace("_collation.json", "")
+        if (coll, cid) in excluded:
+            continue
+        ed = json.loads((CRIT / coll / f"{cid}_critical.json").read_text(encoding="utf-8"))
+        for e in ed["apparatus"]:
+            if e.get("heading"):
+                continue
+            if any(not r.get("base") and not r.get("heading") and not r.get("boundary_slip")
+                   and any(w != "pts" for w in r["wits"]) for r in e["readings"]):
+                count[e["category"]] += 1
+    got = {k: v for k, v in stats["scopes"]["all"]["ALL"]["entries_by_category"].items() if v}
+    assert dict(count) == got
+
+
+def test_no_page_dominates_a_long_text(collations):
+    """A text spanning at least 100 PTS pages has no page cited by more than 5%
+    of its entries (a stuck page sequence: 2.7.4 Jātaka 'Ja iv 440' had 62%).
+    Natural peaks reach about 3% (pages dense with variants, Jātakas with few
+    SuttaCentral page references). The Paṭṭhāna is excluded: the PTS has no
+    text for its later divisions, whose entries all fall at Dukap 353
+    (documented; the book is provisional)."""
+    from collections import Counter
+    for f in collations:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        if d["id"] == "patthana":
+            continue
+        pages = Counter(e.get("page") for e in d["apparatus"])
+        if len(pages) < 100:
+            continue
+        page, n = pages.most_common(1)[0]
+        assert n <= 0.05 * len(d["apparatus"]), (d["id"], page, n, len(d["apparatus"]))
+
+
+def test_dn_pages_do_not_go_backwards(collations):
+    import re
+    for f in collations:
+        if f.parent.name != "dn":
+            continue
+        d = json.loads(f.read_text(encoding="utf-8"))
+        nums = [int(re.search(r"(\d+)$", e["page"]).group(1)) for e in d["apparatus"] if e.get("page")]
+        assert all(b >= a for a, b in zip(nums, nums[1:])), d["id"]
