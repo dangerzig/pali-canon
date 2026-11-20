@@ -317,6 +317,66 @@ def strip_pts_instructions(text: str):
     return text
 
 
+# PTS volume of each GRETIL file of the Vinaya, Abhidhamma, and Khuddaka texts
+# (page sentinels carry it: 'Vin iii 23', 'Ja ii 293'); the DN-AN units take
+# theirs from the concordance. Tikapaṭṭhāna and Apadāna are paginated
+# continuously across their parts.
+PTS_VOLUME = {
+    "suttavibhanga1": "Vin iii", "suttavibhanga2": "Vin iv", "mahavagga": "Vin i",
+    "cullavagga": "Vin ii", "parivara": "Vin v",
+    "dhammasangani": "Dhs", "vibhanga": "Vibh", "dhatukatha": "Dhātuk", "puggalapannatti": "Pp",
+    "kathavatthu": "Kv", "yamaka1": "Yam i", "yamaka2": "Yam ii", "patthana1": "Tikap",
+    "patthana2": "Tikap", "patthana3": "Tikap", "patthana_duka": "Dukap",
+    "khuddakapatha": "Khp", "dhammapada": "Dhp", "udana": "Ud", "itivuttaka": "It",
+    "suttanipata": "Sn", "vimanavatthu": "Vv", "petavatthu": "Pv", "theragatha": "Th",
+    "therigatha": "Thī", "apadana": "Ap", "buddhavamsa": "Bv", "cariyapitaka": "Cp",
+    "jataka1": "Ja i", "jataka2": "Ja ii", "jataka3": "Ja iii", "jataka4": "Ja iv",
+    "jataka5": "Ja v", "jataka6": "Ja vi", "mahaniddesa": "Nidd I", "cullaniddesa": "Nidd II",
+    "patisambhidamagga1": "Paṭis i", "patisambhidamagga2": "Paṭis ii",
+}
+
+
+# Texts whose GRETIL edition lacks page markers (the Jātaka verses) or lacks
+# them where the text starts: entries without a page take the PTS page of their
+# SuttaCentral segment (data/sc-markup/pts_refs.json); (book, cite volume?)
+SC_PAGE_FALLBACK = {"ja": ("Ja", True), "tha-ap": ("Ap", False), "thi-ap": ("Ap", False)}
+_PTS_REFS = None
+
+
+def fill_pages_from_sc(apparatus: list, segments: list, text_id: str) -> int:
+    """Give entries without a page the PTS page in force at their SC segment
+    (the last 'pts-vp-pli' reference at or before it); marks page_source."""
+    global _PTS_REFS
+    if _PTS_REFS is None:
+        f = DATA_DIR / "sc-markup" / "pts_refs.json"
+        _PTS_REFS = json.loads(f.read_text()) if f.exists() else {}
+    book, with_vol = SC_PAGE_FALLBACK[text_id]
+    at, cur = {}, None
+    for seg in segments:
+        sid = seg.get("id", "")
+        if sid in _PTS_REFS:
+            cur = _PTS_REFS[sid]
+        if cur:
+            at[sid] = cur
+    n = 0
+    for e in apparatus:
+        if e.get("page") is None and e.get("sc_seg") in at:
+            vol, page = at[e["sc_seg"]]
+            e["page"] = f"{book} {roman(vol)} {page}" if with_vol else f"{book} {page}"
+            e["page_source"] = "sc_reference"
+            n += 1
+    return n
+
+
+def label_pages(text: str, gretil_stem: str) -> str:
+    """Prefix the page sentinels of one GRETIL file with its PTS volume."""
+    vol = PTS_VOLUME.get(gretil_stem)
+    if not vol:
+        return text
+    return core.PAGE_SENTINEL_RE.sub(lambda m: _sentinel(f"{vol} {m.group(1)}")
+                                     if not m.group(1).startswith(vol) else m.group(0), text)
+
+
 def clean_gretil_text(text: str) -> str:
     """Clean a GRETIL (PTS) text.
 
@@ -481,7 +541,7 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
                     continue
                 gretil = json.loads(gf.read_text())
                 raw_text = gretil.get('text', '')
-                combined_text.append(clean_gretil_text(raw_text))
+                combined_text.append(label_pages(clean_gretil_text(raw_text), gf.stem))
             if combined_text:
                 full_text = ' '.join(combined_text)
 
@@ -713,7 +773,7 @@ def load_text_data_vinaya(name: str, gretil_name: str, vri_codes: list,
             gretil = json.loads(gretil_file.read_text())
             raw_text = gretil.get('text', '')
             data['gretil'] = {
-                'text': clean_gretil_text(raw_text),
+                'text': label_pages(clean_gretil_text(raw_text), gretil_name),
                 'raw_text': raw_text,
                 'volume': gretil.get('volume'),
             }
@@ -796,8 +856,9 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
             gretil = json.loads(gretil_file.read_text())
             raw_text = gretil.get('text', '')
             data['gretil'] = {
-                'text': (dense_abbreviations(clean_gretil_text(raw_text))
-                         if name in DENSE_ABBREVIATION_BOOKS else clean_gretil_text(raw_text)),
+                'text': label_pages(dense_abbreviations(clean_gretil_text(raw_text))
+                                    if name in DENSE_ABBREVIATION_BOOKS else clean_gretil_text(raw_text),
+                                    gretil_name),
                 'raw_text': raw_text,
                 'volume': gretil.get('volume'),
             }
@@ -810,7 +871,8 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
                 for gf in gretil_files:
                     g = json.loads(gf.read_text())
                     c = clean_gretil_text(g.get('text', ''))
-                    combined_text.append(dense_abbreviations(c) if name in DENSE_ABBREVIATION_BOOKS else c)
+                    c = dense_abbreviations(c) if name in DENSE_ABBREVIATION_BOOKS else c
+                    combined_text.append(label_pages(c, gf.stem))
                 data['gretil'] = {
                     'text': ' '.join(combined_text),
                     'files': [f.name for f in gretil_files]
@@ -977,10 +1039,27 @@ def load_unit(collection: str, unit_id: str) -> dict:
 
 
 def _unit_page_start(collection: str, unit_id: str):
-    """('A ii ', 1) from the concordance's PTS reference 'A ii 1–241'."""
-    rec = _witness_units().concordance(collection)["units"].get(unit_id, {})
+    """('A ii ', 156): the volume from the concordance's PTS reference ('A ii
+    1–241', the range of the GRETIL volume file) and the page in force where
+    the unit begins in that file (the last page marker before the unit's
+    span), so that entries before the unit's first page break do not all cite
+    the volume's first page."""
+    wu = _witness_units()
+    rec = wu.concordance(collection)["units"].get(unit_id, {})
     m = re.match(r"([A-Z][a-z]*)\s+([ivxl]+)\s+(\d+)", rec.get("pts") or "")
-    return (f"{m.group(1)} {m.group(2)} ", m.group(3)) if m else ("", None)
+    if not m:
+        return ("", None)
+    prefix, page = f"{m.group(1)} {m.group(2)} ", m.group(3)
+    spans = (rec.get("gretil") or {}).get("spans") or []
+    if spans:
+        f, s0 = spans[0][0], spans[0][1]
+        head = wu._file_text(f)[:s0]
+        best = -1
+        for rx in (_PAGE_RE, _RECTO_RE, _VERSO_RE):
+            for pm in rx.finditer(head):
+                if pm.start() > best:
+                    best, page = pm.start(), str(int(pm.group(1)))
+    return (prefix, page)
 
 
 def _neighbour_keys(collection: str, unit_id: str) -> dict:
@@ -1061,6 +1140,8 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
     res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
                               page_prefix=page_prefix, neighbours=neighbours, hub=hub,
                               sc_heading=sc_heading)
+    if sc_segments is not None and text_id in SC_PAGE_FALLBACK:
+        fill_pages_from_sc(res["apparatus"], present["sc"]["segments"], text_id)
     out = {
         "schema": "collation/2",
         "algorithm_version": core.ALGORITHM_VERSION,

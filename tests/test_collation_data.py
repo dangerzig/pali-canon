@@ -201,3 +201,25 @@ def test_one_apparatus_status_file_read_everywhere(collations):
         assert kv["apparatus_status"] == status["abhidhamma/kathavatthu"]["status"]
     stats = json.loads((COLL / "_stats.json").read_text())
     assert stats["apparatus_status"] == status
+
+
+def test_every_entry_cites_volume_and_page(collations):
+    """Each entry cites a PTS volume (or single-volume book) and page; at most 1%
+    of a collection's entries fall on page 1 of a volume (before 2.6 the SN and
+    AN units cited their volume's first page for entries before the unit's first
+    page break: 16% of SN entries)."""
+    import re
+    pat = re.compile(r"^[A-ZĀ-Ṭ][^\s\d]*(?: [ivxlIVX]+)? \d+$")
+    by = {}
+    for f in collations:
+        coll = f.parent.name
+        d = json.loads(f.read_text(encoding="utf-8"))
+        n = p1 = 0
+        for e in d["apparatus"]:
+            n += 1
+            assert e.get("page") and pat.match(e["page"]), (coll, d["id"], e["n"], e.get("page"))
+            p1 += e["page"].endswith(" 1")
+        a, b = by.get(coll, (0, 0))
+        by[coll] = (a + n, b + p1)
+    for coll, (n, p1) in by.items():
+        assert p1 <= 0.01 * n, (coll, p1, n)
