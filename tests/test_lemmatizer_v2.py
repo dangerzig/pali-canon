@@ -281,7 +281,14 @@ class TestOverrides:
     def test_every_override_is_a_dpd_headword_with_reason(self, v2):
         for word, (lemma, pos, reason) in READING_OVERRIDES.items():
             rows = [v2._headword_row(i) for i in v2._headwords_for_lemma(lemma)]
-            assert any(r["pos"] == pos for r in rows), (word, lemma, pos)
+            assert rows, (word, lemma)
+            if word == "assaṃ":
+                # pos is the form's own: DPD assa 3.1 is "opt of atthi"
+                hid = v2.conn.execute("select id from dpd_headwords where lemma_1='assa 3.1'").fetchone()[0]
+                assert v2._headword_row(hid)["pos"] == pos
+                assert v2._override_reading(word).root == "√as 1"
+            else:
+                assert any(r["pos"] == pos for r in rows), (word, lemma, pos)
             assert len(reason) > 20
 
     def test_free_ti_is_iti(self, v2):
@@ -502,3 +509,124 @@ class TestV21Exports:
         v = Vocabulary(tmp_path)
         assert v._sutta_export_text("dn99", True) == "dhamma hoti"
         assert "pe" not in v._sutta_export_text("dn99", False).split()
+
+
+# =============================================================================
+# v2.2 (ROUND9 residual errors)
+# =============================================================================
+
+def _seg_lemmas(lem, text, word):
+    seg = lem.lemmatize_segment({"id": "t:1", "pali": text})
+    return [(t.get("lemma"), t.get("lemma_alternatives")) for t in seg["tokens"] if t["word"] == word]
+
+
+@requires_dpd
+@requires_priors
+class TestV22Context:
+    def test_sati_locative_absolute(self, v2):
+        assert _seg_lemmas(v2, "imasmiṃ sati idaṃ hoti", "sati")[0][0] == "santa"
+        assert _seg_lemmas(v2, "phasse sati vedanā hoti", "sati")[0][0] == "santa"
+        assert _seg_lemmas(v2, "jātiyā kho sati jarāmaraṇaṃ hoti", "sati")[0][0] == "santa"
+
+    def test_sati_noun_kept(self, v2):
+        assert _seg_lemmas(v2, "katamā tasmiṃ samaye sati hoti", "sati")[0][0] == "sati"
+        assert _seg_lemmas(v2, "sati upaṭṭhitā hoti", "sati")[0][0] == "sati"
+        # the type-level lemma is unchanged
+        assert v2.lookup_word("sati").lemma == "sati"
+
+    def test_te_second_person(self, v2):
+        lemma, alts = _seg_lemmas(v2, "namo te purisuttama", "te")[0]
+        assert lemma == "tvaṃ" and "ta" in alts
+        assert _seg_lemmas(v2, "upamaṃ te karissāmi brāhmaṇa", "te")[0][0] == "tvaṃ"
+
+    def test_te_plural_kept(self, v2):
+        assert _seg_lemmas(v2, "ye te ānanda dhammā", "te")[0][0] == "ta"
+        assert _seg_lemmas(v2, "te bhikkhū evamāhaṃsu", "te")[0][0] == "ta"
+        assert _seg_lemmas(v2, "na te samathamajjhagū", "te")[0][0] == "ta"
+
+    def test_context_rule_switch(self):
+        from lemmatize_canon import V21_RULES
+        with Lemmatizer(rules=V21_RULES) as lem:
+            assert _seg_lemmas(lem, "imasmiṃ sati idaṃ hoti", "sati")[0][0] == "sati"
+
+
+@requires_dpd
+@requires_priors
+class TestV22Words:
+    def test_assam_is_atthi(self, v2):
+        t = v2.lookup_word("assaṃ")
+        assert t.lemma == "atthi" and "ima" in t.lemma_alternatives
+
+    def test_split_compares_with_first(self, v2):
+        assert v2.lookup_word("saccaṭṭhena").sandhi == ["sacca", "aṭṭhena"]
+
+    def test_negation_reconstructs(self, v2):
+        assert v2.lookup_word("anajjavo").sandhi == ["na", "ajjavo"]
+
+    def test_keep_split_entries_documented(self):
+        from lemmatize_canon import KEEP_SPLIT
+        assert all("DPD" in reason for reason in KEEP_SPLIT.values())
+
+
+def test_custom_lemma_yaml_has_only_strings():
+    """YAML turns bare no/yes/on/off into booleans (nosi once had part False)."""
+    from pali import custom_lemmas
+    for word, (parts, comps) in custom_lemmas.SANDHI_DECOMPOSITIONS.items():
+        assert all(isinstance(p, str) for p in parts), word
+        assert all(isinstance(c.get("lemma"), str) for c in comps), word
+
+
+# =============================================================================
+# v2.2 review fixes (review2-lemmatizer.md, R2-1 to R2-10)
+# =============================================================================
+
+@requires_dpd
+@requires_priors
+class TestReview2:
+    def test_no_hidden_negation(self, v2):
+        assert _comp_lemmas(v2.lookup_word("avijjāhetuko")) == ["avijjā", "hetuka"]
+        assert _comp_lemmas(v2.lookup_word("saṅkhārakkhandhapariyāpanno")) == [
+            "saṅkhārakkhandha", "pariyāpanna"]
+        assert _comp_lemmas(v2.lookup_word("saṅkhārahetukaṃ")) == ["saṅkhāra", "hetuka"]
+        assert _comp_lemmas(v2.lookup_word("napariyāpannaṃ")) == ["na", "pariyāpanna"]
+
+    def test_visible_elision_keeps_negation(self, v2):
+        assert _comp_lemmas(v2.lookup_word("vipākābyākataṃ")) == ["vipāka", "abyākata"]
+
+    def test_lengthened_before_quotative(self, v2):
+        assert _seg_lemmas(v2, "taṃ santamidaṃ atthī ti pajānāti", "atthī")[0][0] == "atthi"
+
+    def test_sati_recall_patterns(self, v2):
+        for text in ("rūpe kho bhikkhave sati", "roge hi bho gotama sati",
+                     "aññā sati vā upādisese", "pāpuṇāti sati sati āyatane"):
+            assert all(l == "santa" for l, _ in _seg_lemmas(v2, text, "sati")), text
+        assert _seg_lemmas(v2, "bhante sati upaṭṭhitā", "sati")[0][0] == "sati"
+
+    def test_te_not_blocked_by_other_te(self, v2):
+        lemmas = [l for l, _ in _seg_lemmas(
+            v2, "idaṃ te khāditabbaṃ idaṃ te na khāditabbaṃ", "te")]
+        assert len(set(lemmas)) == 1
+
+    def test_te_first_plural_verb(self, v2):
+        assert _seg_lemmas(v2, "te na sakkoma ñāpetuṃ bhante", "te")[0][0] == "ta"
+
+    def test_assam(self, v2):
+        assert (v2.lookup_word("assaṃ").lemma, v2.lookup_word("assaṃ").pos) == ("atthi", "opt")
+        assert _comp_lemmas(v2.lookup_word("cassaṃ")) == ["ca", "atthi"]
+        assert "atthi" not in _comp_lemmas(v2.lookup_word("assampi"))
+
+    def test_vati_verse_initial(self, v2):
+        seg = v2.lemmatize_segment({"id": "t:1", "pali": "vāti gandho disā sabbā"})
+        assert seg["tokens"][0]["lemma"] == "vāti"
+        seg = v2.lemmatize_segment({"id": "t:2", "pali": "sallapeyya vāti"})
+        assert seg["tokens"][1]["sandhi"] == ["vā", "iti"]
+
+    def test_multipart_split_needs_lemmas(self, v2):
+        t = v2.lookup_word("midhekacce")
+        assert all(c.get("lemma") for c in t.components)
+
+    def test_stats_count_context_rules(self):
+        with Lemmatizer() as lem:
+            lem.lemmatize_segment({"id": "t:1", "pali": "imasmiṃ sati idaṃ hoti"})
+            top = dict(lem.get_stats()["top_lemmas"])
+            assert top.get("santa") == 1 and "sati" not in top

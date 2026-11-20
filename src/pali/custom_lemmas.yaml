@@ -773,10 +773,12 @@ sandhi_decompositions:
 
   # Negation sandhi
   nosi:
-    parts: [no, asi]
+    # "no" must be quoted: bare no is YAML for false (v2.2 fix; v1-v2.1
+    # released the part as false)
+    parts: ["no", asi]
     components:
       - {lemma: na, pos: ind}
-      - {lemma: atthi, pos: verb}
+      - {lemma: atthi, pos: pr}
 
   # Particle combinations
   iccā:
