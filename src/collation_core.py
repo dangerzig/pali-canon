@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.7.2"
+ALGORITHM_VERSION = "2.7.3"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -210,7 +210,8 @@ def ortho_key(k: str) -> str:
     Folds: (a) nasals: ṃ ṅ ñ ṇ n m before a consonant or word-finally -> 'm', and
     ṃ before a vowel -> 'm' (anusvāra/homorganic nasal conventions, evaṃ/evam,
     saṃgha/saṅgha); (b) vowel length except word-final (word-final length is
-    morphological: bhikkhu/bhikkhū); (c) geminate consonants (incl. aspirates,
+    (b) vowel length, also word-finally (udāyi/udāyī; editions differ in final
+    length, so it is not taken as an ending); (c) geminate consonants (incl. aspirates,
     kkh/kh); (d) ḷ/l; (e) retroflex/dental ṭ/t, ḍ/d, ṇ/n (paṭhavī/pathavī,
     Pāṭika/Pāthika); (f) vy/by (vyākaroti/byākaroti). Everything else (b/p, d/t,
     jj/ññ, ...) is kept.
@@ -221,7 +222,7 @@ def ortho_key(k: str) -> str:
     k = re.sub(r"([ṃṅñṇnm])(?!\1)(?=[^aāiīuūeo]|$)", "M", k)
     k = k.replace("ṃ", "m").replace("M", "m")
     if len(k) > 1:
-        k = re.sub(r"[āīū](?!$)", lambda m: _SHORT[m.group(0)], k)
+        k = re.sub(r"[āīū]", lambda m: _SHORT[m.group(0)], k)
     k = k.replace("ḷ", "l")
     k = k.replace("ṭ", "t").replace("ḍ", "d").replace("ṇ", "n")
     k = k.replace("by", "vy")
@@ -255,7 +256,12 @@ def _fold_vb(k):
     return k.replace("by", "vy")
 
 
+def _fold_final_length(k):
+    return re.sub(r"[āīū]$", lambda m: _SHORT[m.group(0)], k) if len(k) > 1 else k
+
+
 _FOLDS = (("nasal", _fold_nasal), ("vowel_length", _fold_length),
+          ("final_vowel_length", _fold_final_length),
           ("gemination", _fold_gem), ("l_retroflex", _fold_l),
           ("retroflex_dental", _fold_retroflex), ("vy_by", _fold_vb))
 
@@ -1309,7 +1315,7 @@ def _stems(w: str) -> set:
     return out
 
 
-def _morph(x: str, y: str) -> bool:
+def _morph(x: str, y: str, dpd: bool = False) -> bool:
     """Same stem, different ending: stripping an inflectional ending
     (_ENDINGS) from each word leaves the same stem (compared without the
     gemination fold). Stem-internal spellings (santuṭṭo/santuṭṭho,
@@ -1317,60 +1323,90 @@ def _morph(x: str, y: str) -> bool:
     pariññeyayaṃ/pariññeyyaṃ) are not morphological."""
     if x == y:
         return False
+    if dpd:
+        # DPD says they are forms of one word; the ending test only checks that
+        # the forms share their first letters (not a suppletive or sandhi form)
+        return x[:3] == y[:3]
     # stems compared with doubled letters folded (ubbillāvitā / ubbilāvino)
     return bool({_fold_gem(t) for t in _stems(x)} & {_fold_gem(t) for t in _stems(y)})
 
 
 # Enclitic particles. Attached or dropped, they are not an ending.
-_CLITICS_ATTACHED = ("api", "pi", "eva", "va", "ca", "ce")
+_CLITICS_ATTACHED = ("api", "pi", "yeva", "ñeva", "eva", "va", "ca", "ce")
 _CLITICS_FREE = _CLITICS_ATTACHED + ("ti", "iti", "hi", "nu", "kho")
+_VOWELS = "aāiīuūeo"
 
 
-def _clitic_parts(keys: tuple):
-    """(stem, clitics) of a reading: the folded letters without the enclitics
-    at its end. A free-standing particle token (musā ti) is a clitic; an
-    attached one (mayampi, ājānīyeva, tasseva) is split off; quotative ti
-    only after a long vowel (sahetukāti)."""
-    toks = [ortho_key(k) for k in keys]
+def _stem_key(w: str) -> str:
+    """Comparison key of a stem left after removing clitics: folded spelling
+    (without the gemination fold, so paṭicca is not paṭic+ca), and a final nasal of any kind
+    (ṃ, m, n, ñ: the niggahīta before the clitic) as 'm'."""
+    w = re.sub(r"[ṃmnñṅ]$", "m", w)
+    return _fold_final_length(_light_fold(w))
+
+
+def _clitic_parts(keys: tuple) -> list:
+    """Possible (stem, clitics) splits of a reading: its letters without the
+    enclitic particles at its end, split off sandhi-aware. A free-standing
+    particle token (musā ti) is a clitic; an attached one is split off:
+    mayampi, tañca, taññeva, taṃyeva, ājānīyeva (ājānīye+va), tasseva;
+    quotative ti after a vowel (lengthened: sahetukāti, gacchatīti) or after
+    n from the niggahīta (saddhammanti = saddhammaṃ ti). The unsplit reading
+    comes first."""
+    toks = list(keys)
     cl = []
     while len(toks) > 1 and toks[-1] in _CLITICS_FREE:
         cl.insert(0, toks.pop())
-    w = "".join(toks)
-    changed = True
-    while changed and len(w) > 3:
-        changed = False
-        for c in _CLITICS_ATTACHED:
-            if w.endswith(c) and len(w) - len(c) >= 3:
-                w, changed = w[:-len(c)], True
-                cl.insert(0, c)
-                break
-        if not changed and re.search(r"[āīūeo]ti$", w) and len(w) > 5:
-            w, changed = w[:-2], True
-            cl.insert(0, "ti")
-    return w, cl
+    out, todo = [], [("".join(toks), cl)]
+    while todo:
+        w, c = todo.pop(0)
+        if (w, c) in out:
+            continue
+        out.append((w, c))
+        if len(c) >= 3 or len(w) <= 3:
+            continue
+        for x in _CLITICS_ATTACHED:
+            if w.endswith(x) and len(w) - len(x) >= 3:
+                todo.append((w[:-len(x)], [x] + c))
+        if len(w) > 4 and re.search(r"(?:[āīūeo]|n)ti$", w):
+            todo.append((w[:-2], ["ti"] + c))
+    return out
 
 
-def _same_stem(a: str, b: str) -> bool:
-    """Stems equal, allowing the vowel lost or lengthened in clitic sandhi
-    (tassa+eva -> tasseva, musā+ti) and m/ṃ before the clitic."""
-    a, b = a.rstrip("m"), b.rstrip("m")
+def _same_stem(a: str, b: str, allow_elision: bool = False) -> bool:
+    """Stems equal after the folds (_stem_key), allowing the vowel lost or
+    lengthened in clitic sandhi (tassa+eva -> tasseva); with allow_elision
+    also a short final syllable lost before the quotative (sakkosi ti ->
+    sakko'ti)."""
+    a, b = _stem_key(a), _stem_key(b)
     if a == b:
         return True
-    s, l = (a, b) if len(a) < len(b) else (b, a)
-    return len(l) - len(s) == 1 and l.startswith(s) and l[-1] in "aāiīuūeo"
+    s_, l_ = (a, b) if len(a) < len(b) else (b, a)
+    if len(l_) - len(s_) == 1 and l_.startswith(s_) and l_[-1] in _VOWELS:
+        return True
+    return (allow_elision and len(l_) - len(s_) == 2 and l_.startswith(s_)
+            and l_[-1] in _VOWELS and l_[-2] not in _VOWELS and len(s_) >= 3)
 
 
 def _particle_class(base: tuple, rdg: tuple):
     """A particle added, dropped, or exchanged (mayaṃ/mayampi, musā ti/musā,
-    ajānīye ca/ājānīyeva, sahetukā cā/sahetukāti): (category, features) or
-    None. Added -> addition, dropped -> omission, exchanged -> lexical; the
-    feature 'particle' says the difference is an enclitic, not an ending."""
-    sb, cb = _clitic_parts(base)
-    sr, cr = _clitic_parts(rdg)
-    if cb == cr or not _same_stem(sb, sr):
+    saddhammaṃ/saddhammanti, ajānīye ca/ājānīyeva, sahetukā cā/sahetukāti):
+    (category, features) or None. Added -> addition, dropped -> omission,
+    exchanged -> lexical; the feature 'particle' says the difference is an
+    enclitic, not an ending."""
+    norm = {"api": "pi", "eva": "va", "yeva": "va", "ñeva": "va", "iti": "ti"}
+    found = None
+    for sb, cb in _clitic_parts(base):
+        for sr, cr in _clitic_parts(rdg):
+            nb, nr = [norm.get(c, c) for c in cb], [norm.get(c, c) for c in cr]
+            if nb != nr and (cb or cr) and _same_stem(sb, sr, allow_elision="ti" in nb + nr):
+                found = (nb, nr)
+                break
+        if found:
+            break
+    if not found:
         return None
-    norm = {"api": "pi", "eva": "va", "iti": "ti"}
-    nb, nr = [norm.get(c, c) for c in cb], [norm.get(c, c) for c in cr]
+    nb, nr = found
     if nb == nr:
         return "word_division", ["word_division", "particle"]
     if nb[:len(nr)] == nr or nb[-len(nr):] == nr or not nr:
@@ -1378,6 +1414,41 @@ def _particle_class(base: tuple, rdg: tuple):
     if nr[:len(nb)] == nb or nr[-len(nb):] == nb or not nb:
         return "addition", ["addition", "particle"]
     return "lexical", ["lexical", "particle"]
+
+
+def _soft_key(joined: str) -> str:
+    """Joined letters with a final niggahīta dropped (evam eva / evamevaṃ)."""
+    return ortho_key(re.sub(r"(?<=[aāiīuūeo])[ṃm]$", "", joined))
+
+
+def _elided(x: str, y: str) -> bool:
+    """One word is the other with its final vowel elided (ām' ayya / āma
+    ayya): Pāli words end in a vowel or ṃ, so a key ending in another
+    consonant has lost its vowel."""
+    s_, l_ = (x, y) if len(x) < len(y) else (y, x)
+    return (len(l_) - len(s_) == 1 and l_.startswith(s_) and l_[-1] in _VOWELS
+            and s_[-1:] not in _VOWELS + "ṃ" and len(s_) >= 2)
+
+
+# Morphology from the Digital Pāḷi Dictionary: a callable key -> set of
+# headword ids (None if the form is unknown). Set by the collator
+# (collate_nikaya.get_dpd); without it the ending list decides.
+HEADWORDS = None
+
+
+def _is_morph(x: str, y: str) -> bool:
+    """Same word, different ending. With the DPD (HEADWORDS): both forms are
+    known inflections sharing a headword; a form DPD does not know
+    (paṭicci, a misspelling) is lexical. Without the DPD: the ending test
+    (_morph). Stems of fewer than three letters never count."""
+    if x == y or min(len(x), len(y)) < 4:
+        return False
+    if HEADWORDS is not None:
+        hx, hy = HEADWORDS(x), HEADWORDS(y)
+        if not hx or not hy:
+            return False
+        return bool(hx & hy) and _morph(_light_fold(x), _light_fold(y), dpd=True)
+    return _morph(_light_fold(x), _light_fold(y))
 
 
 def _classify_around_peyyala(base: tuple, rdg: tuple):
@@ -1468,6 +1539,9 @@ def classify_reading(base: tuple, rdg: tuple):
             elif jb != jr:
                 feats.append("orthographic")
             return "word_division", feats
+    if len(base) != len(rdg) and _soft_key(jb) == _soft_key(jr):
+        # evam eva / evamevaṃ: division plus the final niggahīta of the compound
+        return "word_division", ["word_division", "niggahita"]
     if len(base) == len(rdg):
         worst, feats = None, []
         for x, y in zip(base, rdg):
@@ -1476,9 +1550,17 @@ def classify_reading(base: tuple, rdg: tuple):
             ox, oy = ortho_key(x), ortho_key(y)
             if ox == oy:
                 c = "orthographic"
+            elif _elided(x, y):
+                c = "word_division"
+                if "elision" not in feats:
+                    feats.append("elision")
             elif _truncated(x, y):
                 c = "peyyala"
-            elif _morph(_light_fold(x), _light_fold(y)):
+            elif _particle_class((x,), (y,)):
+                c = _particle_class((x,), (y,))[0]
+                if "particle" not in feats:
+                    feats.append("particle")
+            elif _is_morph(x, y):
                 c = "morphological"
             else:
                 c = "lexical"
@@ -1493,7 +1575,7 @@ def classify_reading(base: tuple, rdg: tuple):
         if "peyyala" in feats:
             feats = [x if x != "peyyala" else "truncation" for x in feats]
         return worst, feats
-    c = "morphological" if _morph(_light_fold(jb), _light_fold(jr)) else "lexical"
+    c = "morphological" if _is_morph(jb, jr) else "lexical"
     return c, [c, "word_division"]
 
 

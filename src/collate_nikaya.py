@@ -25,6 +25,7 @@ the current algorithm version are skipped unless --force.
 """
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -136,7 +137,28 @@ def get_dpd() -> "core.DpdAnnotator":
     global _dpd
     if _dpd is None:
         _dpd = core.DpdAnnotator(DPD_DB)
+        core.HEADWORDS = dpd_headwords
     return _dpd
+
+
+_hw_conn = None
+
+
+@functools.lru_cache(maxsize=1 << 18)
+def dpd_headwords(key: str):
+    """DPD headword ids of an inflected form (lookup.headwords), or None."""
+    global _hw_conn
+    if _hw_conn is None:
+        import sqlite3
+        _hw_conn = sqlite3.connect(f"file:{DPD_DB}?mode=ro", uri=True, check_same_thread=False)
+    row = _hw_conn.execute("SELECT headwords FROM lookup WHERE lookup_key = ?", (key,)).fetchone()
+    if not row or not row[0] or row[0] == "[]":
+        return None
+    try:
+        ids = json.loads(row[0])
+    except ValueError:
+        return None
+    return frozenset(ids) or None
 
 
 def get_dpd_validation_source() -> str:
