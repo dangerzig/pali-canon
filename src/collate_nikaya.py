@@ -25,6 +25,7 @@ the current algorithm version are skipped unless --force.
 """
 
 import argparse
+import unicodedata
 import functools
 import json
 import os
@@ -456,6 +457,28 @@ def label_pages(text: str, gretil_stem: str) -> str:
                                      if not m.group(1).startswith(vol) else m.group(0), text)
 
 
+_PB_HYPHEN_RE = re.compile(r"([^\W\d_]+)-[ \t]*((?:\s*\x00PB[^\x00]*\x00\s*)+)([^\W\d_])")
+
+
+def join_page_break_hyphens(text: str) -> str:
+    """A word divided by a page break ('pathamā- [page 104] bhisambuddho') is
+    one word: the halves are joined (with the hyphen, which the tokenizer
+    joins, so a compound divided at its member boundary stays one token) and
+    the page sentinel moves after it, so the word keeps the page it starts
+    on and no half is taken for a truncated (abbreviated) word."""
+    out, pos = [], 0
+    for m in _PB_HYPHEN_RE.finditer(text):
+        # find the end of the second half
+        j = m.end(3)
+        while j < len(text) and (text[j].isalpha() or text[j] in "'’-" or unicodedata.combining(text[j])):
+            j += 1
+        out.append(text[pos:m.start()])
+        out.append(m.group(1) + "-" + text[m.start(3):j] + " " + m.group(2).strip() + " ")
+        pos = j
+    out.append(text[pos:])
+    return "".join(out)
+
+
 def clean_gretil_text(text: str) -> str:
     """Clean a GRETIL (PTS) text.
 
@@ -475,6 +498,7 @@ def clean_gretil_text(text: str) -> str:
     text = _RECTO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _VERSO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
     text = _strip_repeated_heads(text)
+    text = join_page_break_hyphens(text)
     text = strip_pts_instructions(text)
     # the PTS Apadāna colophon abbreviation 'a-ti' (imā gāthāyo abhāsitthāti)
     text = re.sub(r"(?<![^\W\d_-])a-ti(?![^\W\d_-])", " …pe… ", text)
@@ -553,6 +577,8 @@ def clean_bjt_text(text: str, kathavatthu: bool = False) -> str:
     section labels of the Kathāvatthu are removed only for the Kathāvatthu
     (kathavatthu=True): elsewhere 'Sa' is the pronoun and 'Anuyogo' a noun."""
     text = strip_title_lines(text)
+    # Sinhala page labels typed into the text: "Piṭuva: 22", "Piṭu aṃka:112"
+    text = _BJT_PAGE_LABEL_RE.sub(" ", text)
     # speaker labels in parentheses: "(Devatā:)", "(Bhagavā:)"
     text = re.sub(r"\(\s*[^\s()]{2,20}\s*:\s*\)", " ", text)
     # transcribers' notes in English ("[Page 24 of BJT is Missing]", "[Two and
@@ -591,8 +617,25 @@ def _clean_kathavatthu_labels(text: str) -> str:
     return text
 
 
+_BJT_PAGE_LABEL_RE = re.compile(r"(?<![^\W\d_])Piṭu(?:va|\s*aṃka)?\s*:?\s*\d*(?![^\W\d_])")
+_THAI_TATA_RE = re.compile(r"(?<![^\W\d_])([^\W\d_]{2,})tata(?![^\W\d_])")
+
+
+def _fix_thai_tata(m) -> str:
+    """Se's transcoding renders word-final -tuṃ as -tata (gantata, dātata,
+    tikkhattata): restored to -tuṃ unless the DPD knows the -tata form
+    (vitata, ātata, santata)."""
+    w = m.group(0)
+    if DPD_DB.exists() and dpd_headwords(w.lower()):
+        return w
+    return m.group(1) + "tuṃ"
+
+
 def clean_thai_text(text: str) -> str:
     """Remove Thai Royal Edition-specific markers."""
+    # transcoding: -tata for -tuṃ; a stray 'h' after the full stop ('.h', '.pe.h')
+    text = _THAI_TATA_RE.sub(_fix_thai_tata, text)
+    text = re.sub(r"(?<=\.)h(?![^\W\d_])", " ", text)
     # Strip bracketed page numbers [N]
     text = re.sub(r'\[\d+\]', '', text)
     # Strip editorial variant annotations (#sī., #ma., #yu., #a., etc.)
@@ -1177,7 +1220,7 @@ def sc_heading_markers(segments: list):
 # ==================== Concordance units (DN, MN, SN, AN) ====================
 
 UNIT_COLLECTIONS = ("dn", "mn", "sn", "an")
-NEIGHBOUR_WORDS = 6
+NEIGHBOUR_WORDS = 80   # long boundary differences reach about 30 words
 # Texts collated but left out of corpus statistics, with the reason.
 EXCLUDED_FROM_STATS = {
     ("kn", "cnd"): "GRETIL PTS Cullaniddesa has Part I only (the Suttanipāta verses); "
@@ -1279,7 +1322,8 @@ def collate_unit(collection: str, unit_id: str) -> dict:
     if first_page is not None:
         data["gretil"] = dict(data["gretil"], text=_sentinel(first_page) + data["gretil"]["text"])
     res = collate_loaded(unit_id.replace(".", "_"), collection, data, page_prefix=prefix,
-                         neighbours=_neighbour_keys(collection, unit_id))
+                         neighbours=_neighbour_keys(collection, unit_id),
+                         next_title=_next_unit_title(collection, unit_id))
     if "error" not in res:
         res["unit"] = unit_id
         res["concordance_scores"] = {LOADER_TO_WITNESS[k]: v.get("score") for k, v in data.items()
@@ -1295,13 +1339,44 @@ def _marked(data: dict) -> dict:
     out = {}
     for k, v in data.items():
         if k in LOADER_TO_WITNESS and isinstance(v, dict) and v.get("text"):
-            v = dict(v, text=peyyala.mark(v["text"], k))
+            t = peyyala.mark(v["text"], k)
+            if k in ("vri", "bjt", "thai"):
+                t = mark_nidana(t)
+            v = dict(v, text=t)
         out[k] = v
     return out
 
 
+# Places named in nidāna formulas. 'Sāvatthi nidānaṃ' / 'Sāvatthinidānaṃ'
+# stands for the written-out opening (Tena samayena … Sāvatthiyaṃ viharati …).
+_NIDANA_PLACES = (r"(?:sāvatthi|sāvatthī|sāvatthiyaṃ|rājagaha|rājagahe|rājagahaṃ|vesāli|vesāliyaṃ|"
+                  r"kapilavatthu|kosambi|kosambiyaṃ|bārāṇasi|bārāṇasiyaṃ|campā|campāyaṃ|ālavi|āḷavi|"
+                  r"sāketa|sākete|kammāsadhamma|nāḷandā|pāṭaliputta|kusinārā|uruvelā|gayā)")
+_NIDANA_RE = re.compile(r"(?<![^\W\d_])(" + _NIDANA_PLACES + r")[\s-]*nidānaṃ(?![^\W\d_])", re.IGNORECASE)
+
+
+def mark_nidana(text: str) -> str:
+    """The stock abbreviation of the opening, 'Sāvatthi nidānaṃ', in Be, Ce,
+    and Se: the place name stays, 'nidānaṃ' becomes the peyyāla marker."""
+    return _NIDANA_RE.sub(lambda m: m.group(1) + " …pe… ", text)
+
+
+def _next_unit_title(collection: str, unit_id: str):
+    """M's title of the next unit (its last uncollated title segment), or None."""
+    ids = unit_ids(collection)
+    try:
+        i = ids.index(unit_id)
+    except ValueError:
+        return None
+    if i + 1 >= len(ids):
+        return None
+    segs = _witness_units()._sc_index(collection).get(ids[i + 1]) or []
+    titles = [sc_pali(sg) for sg in segs if is_sc_heading(sg.get("id", "")) and sc_pali(sg)]
+    return titles[-1] if titles else None
+
+
 def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str = "",
-                   neighbours: dict = None, hub: str = None) -> dict:
+                   neighbours: dict = None, hub: str = None, next_title: str = None) -> dict:
     """Collate the loaded witness texts of one unit."""
     data = _marked(data)
     present = {LOADER_TO_WITNESS[k]: v for k, v in data.items() if k in LOADER_TO_WITNESS}
@@ -1329,7 +1404,9 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
     res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
                               page_prefix=page_prefix, neighbours=neighbours, hub=hub,
                               sc_heading=sc_heading,
-                              dense_abbreviation=text_id in DENSE_ABBREVIATION_BOOKS)
+                              dense_abbreviation=text_id in DENSE_ABBREVIATION_BOOKS,
+                              next_title=(core.tokenize_witness(next_title, "sc").keys
+                                          if next_title else None))
     if sc_segments is not None and text_id in SC_PAGE_FALLBACK:
         fill_pages_from_sc(res["apparatus"], present["sc"]["segments"], text_id)
     out = {

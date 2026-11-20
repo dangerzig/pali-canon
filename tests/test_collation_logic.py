@@ -959,6 +959,177 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestBaseGap:
+    def _e(self, p, k, wits=("sc", "vri", "bjt")):
+        return {"pts": [p, p], "readings": [{"text": "", "wits": ["pts"], "base": True},
+                                           {"text": " ".join(["x"] * k), "wits": list(wits)}]}
+
+    def test_long_run_without_base_is_gap(self):
+        app = [self._e(10, 300), self._e(10, 250), self._e(11, 40)]
+        assert cc.mark_base_gaps(app, "pts") == 2
+        assert app[0].get("base_gap") and app[1].get("base_gap") and not app[2].get("base_gap")
+
+    def test_one_witness_is_not_gap(self):
+        app = [self._e(10, 600, wits=("thai",))]
+        assert cc.mark_base_gaps(app, "pts") == 0
+
+
+class TestWitnessNonText:
+    def test_bjt_page_labels(self):
+        import collate_nikaya as cn
+        t = cn.clean_bjt_text("sacchikātabbā. \n\nPiṭuva:474\n\nKatame tayo ahosi. Piṭu aṃka:112 Atha")
+        assert "Piṭu" not in t and "474" not in t and "Katame" in t and "Atha" in t
+
+    def test_thai_tata_and_stray_h(self):
+        import collate_nikaya as cn
+        t = cn.clean_thai_text("gantata vā tikkhattata .pe.h [142] bhikkhuṃ .h atha")
+        assert t.split()[:3] == ["gantuṃ", "vā", "tikkhattuṃ"]
+        assert " h " not in f" {t} " and ".h" not in t
+
+
+class TestDisplacedAdditionAndShortRun:
+    # both extensions are experimental and off by default (2.9.1); the
+    # function itself is exercised here directly
+    def test_switches_off_by_default(self):
+        assert cc.DISPLACED_ADDITIONS is False and cc.DISPLACED_SHORT_RUNS is False
+
+    def test_addition_at_wrong_copy_realigned(self):
+        b = "p q r s t a b c d e u v w x a b c d e k l m n o".split()
+        w = list(b)
+        n = len(b)
+        # witness-first view of a displaced addition: the witness's first copy
+        # unpaired, the base's second copy unpaired
+        L = [(i, i + 1, i, i + 1) for i in range(5)]
+        L += [(i, i + 1, 5, 5) for i in range(5, 10)]
+        L += [(i, i + 1, i - 5, i - 4) for i in range(10, 19)]
+        L += [(19, 19, 14 + d, 15 + d) for d in range(5)]
+        L += [(i, i + 1, i, i + 1) for i in range(19, n)]
+        base_first = cc._swap(L)          # as collate_tokens holds it
+        fixed, k = cc.repair_displaced(cc._swap(base_first), w, b)
+        assert k >= 1 and cc._n_ident(cc._swap(fixed), b, w) == n
+
+    def test_short_run_with_long_word_is_tried(self, monkeypatch):
+        monkeypatch.setattr(cc, "DISPLACED_SHORT_RUNS", True)
+        b = "paṭhavīdhātu āpodhātu tejodhātu nirujjhanti seyyathīdaṃ paṭhavīdhātu āpodhātu".split()
+        w = "paṭhavīdhātu āpodhātu tejodhātu nirujjhanti seyyathīdaṃ paṭhavīdhātu āpodhātu".split()
+        L = [(0, 1, 0, 1), (1, 2, 1, 2), (2, 3, 2, 3), (3, 4, 3, 4), (4, 5, 4, 4),
+             (5, 5, 4, 5), (5, 6, 5, 6), (6, 7, 6, 7)]
+        fixed, k = cc.repair_displaced(L, b, w)
+        assert cc._n_ident(fixed, b, w) == len(b)
+        monkeypatch.setattr(cc, "DISPLACED_SHORT_RUNS", False)
+        _, k = cc.repair_displaced(L, b, w)
+        assert k == 0
+
+
+class TestNidanaAbbreviation:
+    def test_place_nidanam_is_marker(self):
+        import collate_nikaya as cn
+        assert cn.mark_nidana("Sāvatthi nidānaṃ Atha kho").split() == ["Sāvatthi", "…pe…", "Atha", "kho"]
+        assert cn.mark_nidana("sāvatthinidānaṃ atha").split() == ["sāvatthi", "…pe…", "atha"]
+        assert cn.mark_nidana("dukkhassa nidānaṃ").split() == ["dukkhassa", "nidānaṃ"]
+
+
+class TestStaggeredNotWithBase:
+    def test_merge_does_not_swallow_word_division(self):
+        toks = {"pts": T("avipākan ti āmantā kusalaṃ", "pts"), "sc": T("avipākanti āmantā"),
+                "bjt": T("avipākanti kusalaṃ āmantā")}
+        U = cc.Unit
+        units = [U((0, 2), {"pts": (0, 2), "sc": (0, 1), "bjt": (0, 1)}),
+                 U((2, 3), {"pts": (2, 3), "sc": (1, 2), "bjt": (1, 3)}),
+                 U((3, 4), {"pts": (3, 4), "sc": (2, 2), "bjt": (3, 3)})]
+        out, n = cc.merge_staggered(units, toks, "pts")
+        assert all(u.base != (0, 4) for u in out) and (0, 2) in [u.base for u in out]
+
+    def _units(self, first):
+        toks = {"pts": T(first + " sādh āvuso ti", "pts"), "sc": T("kho sādhāvusoti"),
+                "bjt": T("kho sādhāvusoti")}
+        U = cc.Unit
+        units = [U((0, 1), {"pts": (0, 1), "sc": (0, 1), "bjt": (0, 0)}),
+                 U((1, 4), {"pts": (1, 4), "sc": (1, 2), "bjt": (0, 2)})]
+        return cc.merge_staggered(units, toks, "pts")
+
+    def test_division_guard_stops_merge_outside_peyyala(self):
+        out, n = self._units("ca")
+        assert n == 0 and len(out) == 2
+
+    def test_division_guard_not_inside_peyyala_window(self):
+        # a written-out formula against Ee '…pe… Sādh' āvuso ti' stays one entry
+        out, n = self._units("…pe…")
+        assert n == 1 and len(out) == 1
+
+
+class TestNextUnitTitle:
+    def test_next_title_at_unit_end_is_heading(self):
+        toks = {"pts": T("pajānātīti Eso attā", "pts"), "sc": T("pajānātīti")}
+        res = cc.collate_tokens(toks, next_title=T("Soattāsutta").keys)
+        assert all(e.get("heading") for e in res["apparatus"])
+        res2 = cc.collate_tokens(toks, next_title=T("Kammasutta").keys)
+        assert not all(e.get("heading") for e in res2["apparatus"])
+
+
+class TestLongBoundarySlip:
+    def test_long_run_in_witness_previous_unit_is_a_slip(self):
+        b = "nāhaṃ bhikkhave sañcetanikānaṃ kammānaṃ katānaṃ upacitānaṃ appaṭisaṃveditvā byantībhāvaṃ vadāmi sa kho so"
+        se = "sa kho so"
+        toks = {"pts": T(b, "pts"), "thai": T(se)}
+        prev_tail_se = tuple(T("dukkhassantakiriyaṃ vadāmi " + " ".join(b.split()[:-3])).keys)
+        nb = {"pts": ((), ()), "thai": (prev_tail_se, ())}
+        res = cc.collate_tokens(toks, neighbours=nb)
+        assert not [e for e in res["apparatus"] if not e.get("heading")]
+        assert res["stats"]["boundary_slips_suppressed"] >= 1
+
+
+class TestParticlesRound9:
+    def test_elided_single_consonant(self):
+        assert cc.classify_reading(("na", "c", "attakilamatha"), ("na", "ca", "attakilamatha"))[0] == "word_division"
+
+    def test_ca_eva_fused(self):
+        assert cc.classify_reading(("adhammakamman", "ca"), ("adhammakammañceva",)) == ("addition", ["addition", "particle"])
+
+    def test_dpd_particles_and_pronouns(self, monkeypatch):
+        import collate_nikaya as cn
+        if not cn.DPD_DB.exists():
+            pytest.skip("no DPD database")
+        monkeypatch.setattr(cc, "HEADWORDS", cn.dpd_headwords)
+        monkeypatch.setattr(cc, "SPLITS", cn.dpd_splits)
+        assert cc.classify_reading(("katamaṃ", "nu"), ("katamannu",))[0] == "word_division"
+        assert cc.classify_reading(("yaṃ", "rūpā"), ("ye", "rūpā"))[0] == "morphological"
+        assert cc.classify_reading(("ca",), ("ce",))[0] == "lexical"
+
+
+class TestDuplicateWithSlip:
+    def test_mixed_slip_merge_keeps_witness_counted(self):
+        e = {"readings": [{"text": "dhamme", "wits": ["pts", "sc"], "base": True},
+                          {"text": "", "wits": ["bjt"], "category": "omission"},
+                          {"text": "", "wits": ["thai"], "category": "peyyala", "boundary_slip": True}]}
+        cc._merge_duplicate_readings(e, 4)
+        r = [x for x in e["readings"] if not x.get("base")][0]
+        assert r["wits"] == ["bjt", "thai"] and not r.get("boundary_slip")
+        cc._recategorize(e)
+        assert e["category"] == "omission"
+
+
+class TestUniqueReadings:
+    def test_same_text_one_reading(self):
+        e = {"readings": [{"text": "", "wits": ["pts", "sc"], "base": True},
+                          {"text": "kho me", "wits": ["bjt"], "category": "peyyala", "features": ["addition", "expansion"]},
+                          {"text": "kho me", "wits": ["vri", "thai"], "category": "addition"}]}
+        assert cc._merge_duplicate_readings(e, 5) == 1
+        assert [r["text"] for r in e["readings"]] == ["", "kho me"]
+        r = e["readings"][1]
+        assert r["wits"] == ["vri", "bjt", "thai"] and r["category"] == "addition" and r["expansion_wits"] == ["bjt"]
+
+
+class TestPageBreakHyphen:
+    def test_word_divided_by_page_break_is_one_token(self):
+        import collate_nikaya as cn
+        t = cn.clean_gretil_text("sambuddho pathamā- [page 104] bhisambuddho ti puna")
+        tk = cc.tokenize_witness(t, "pts")
+        assert tk.keys == ["sambuddho", "pathamābhisambuddho", "ti", "puna"]
+        assert tk.page_breaks == [(2, "104")]
+        assert "…pe…" not in t
+
+
 class TestFailedRerunRemovesStaleOutput:
     def test_stale_file_removed_and_failure_kept(self, tmp_path, monkeypatch):
         import collate_nikaya as cn
@@ -1051,3 +1222,19 @@ class TestPeyyalaRuns:
         cats = {r.get("category") for e in res["apparatus"] for r in e["readings"]}
         assert "addition" not in cats and "omission" not in cats
         assert "peyyala" in cats
+
+
+class TestHeadingKeepsCategory:
+    def test_heading_entry_with_only_heading_readings_keeps_category(self):
+        e = {"category": "addition", "categories": ["addition"], "heading": True,
+             "readings": [{"text": "", "wits": ["pts"], "base": True},
+                          {"text": "niṭṭhito", "wits": ["bjt"], "category": "addition", "heading": True}]}
+        cc._recategorize_after_merge(e)
+        assert e["category"] == "addition"
+
+    def test_non_heading_entry_is_recategorized(self):
+        e = {"category": "addition", "categories": ["addition"],
+             "readings": [{"text": "", "wits": ["pts"], "base": True},
+                          {"text": "x", "wits": ["bjt"], "category": "lexical"}]}
+        cc._recategorize_after_merge(e)
+        assert e["category"] == "lexical"

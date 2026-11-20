@@ -1,6 +1,6 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.8.1",
+ "algorithm_version": "2.9.3",
  "sc_segments_realigned": false,
  "id": "sn56_114-116",
  "collection": "sn",
@@ -97,9 +97,10 @@
   "readings_by_witness": {
    "sc": {
     "word_division": 1,
-    "peyyala": 4,
+    "peyyala": 3,
     "agrees_with_base": 3,
-    "lexical": 1
+    "lexical": 1,
+    "omission": 1
    },
    "vri": {
     "word_division": 1,
@@ -109,8 +110,9 @@
    },
    "bjt": {
     "word_division": 1,
-    "peyyala": 7,
-    "lexical": 1
+    "peyyala": 6,
+    "lexical": 1,
+    "omission": 1
    },
    "thai": {
     "word_division": 1,
@@ -127,19 +129,26 @@
    }
   },
   "tokens_by_witness": {
-   "sc": {},
+   "sc": {
+    "omitted_base_tokens": 1
+   },
    "vri": {},
-   "bjt": {},
+   "bjt": {
+    "omitted_base_tokens": 1
+   },
    "thai": {
     "omitted_base_tokens": 1
    }
   },
   "weak_pairings": {},
+  "base_gap_entries": 0,
   "boundary_slips_suppressed": 1,
   "staggered_units_merged": 0,
+  "duplicate_readings_merged": 1,
   "peyyala_contiguous_readings": 1,
   "truncations_without_marker_reclassified": 0,
   "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
   "split_word_units_merged": 0,
   "line_units_merged": 0,
   "boundary_slip_readings_flagged": 0
@@ -233,6 +242,6 @@
 {"pts":[26,26],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","thai"],"base":true},{"text":"…pe…","wits":["sc","vri","bjt"],"category":"peyyala","dpd":["form"]}],"loc":{"sc":[27,28],"vri":[27,28],"bjt":[68,69],"thai":[25,25]},"page":"S v 476","sc_seg":"sn56.114-116:1.1","n":7},
 {"pts":[26,26],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"yogo","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form"],"features":["addition","expansion"]}],"loc":{"sc":[27,27],"vri":[27,27],"bjt":[69,70],"thai":[25,25]},"page":"S v 476","sc_seg":"sn56.114-116:1.1","n":8},
 {"pts":[26,27],"base":"Pañcagati","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Pañcagati","wits":["pts"],"base":true,"singular":true,"dpd":["sandhi"]},{"text":"Pannarasamaṃ","wits":["sc","vri"],"category":"lexical","sim":0.364,"weak_pairing":true,"dpd":["form"]},{"text":"karaṇīyoti","wits":["bjt"],"category":"lexical","sim":0.3,"weak_pairing":true,"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[28,29],"vri":[28,29],"bjt":[70,71],"thai":[25,25]},"page":"S v 476","sc_seg":"sn56.114-116:1.2","heading":true,"heading_by":"markup","n":9},
-{"pts":[27,28],"base":"Evam","category":"omission","categories":["omission","peyyala"],"readings":[{"text":"Evam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","bjt"],"category":"peyyala","features":["omission","expansion"]},{"text":"","wits":["thai"],"category":"omission"},{"text":"…pe…","wits":["vri"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[29,29],"vri":[29,30],"bjt":[71,71],"thai":[25,25]},"page":"S v 476","sc_seg":"sn56.114-116:1.2","n":10}
+{"pts":[27,28],"base":"Evam","category":"omission","categories":["omission"],"readings":[{"text":"Evam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","bjt","thai"],"category":"omission","features":["omission","expansion"],"expansion_wits":["sc","bjt"]},{"text":"…pe…","wits":["vri"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[29,29],"vri":[29,30],"bjt":[71,71],"thai":[25,25]},"page":"S v 476","sc_seg":"sn56.114-116:1.2","n":10}
  ]
 }
