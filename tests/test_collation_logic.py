@@ -1195,6 +1195,18 @@ class TestPageBreakHyphen:
         assert tk.page_breaks == [(2, "104")]
         assert "…pe…" not in t
 
+    def test_spaced_hyphen_and_sentence_break(self):
+        # R3-6: 'nīvaraṇasam - [page 252] payuttā' is one word; 'hoti- [page]
+        # Kathaṃ' (two known words, unknown joined form) is a sentence break;
+        # 'saha- [page] Jāto' (sahajāto) is one word
+        import collate_nikaya as cn
+        S = cn._sentinel
+        j = cn.join_page_break_hyphens
+        assert j(f"nīvaraṇasam - {S(252)} payuttā dhammā").split()[0] == "nīvaraṇasam-payuttā"
+        assert "Kathaṃ" in j(f"vedanā hoti- {S(10)} Kathaṃ ca").split()
+        assert j(f"saha- {S(3)} Jāto").split()[0] == "saha-Jāto"
+        assert j(f"word -- {S(5)} next").split()[:2] == ["word", "--"]
+
 
 class TestFailedRerunRemovesStaleOutput:
     def test_stale_file_removed_and_failure_kept(self, tmp_path, monkeypatch):
