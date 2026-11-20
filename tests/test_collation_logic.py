@@ -617,6 +617,21 @@ class TestCeChainedLabels:
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
+class TestWitnessLabelsAndTitles:
+    def test_bjt_titles_labels_letters(self):
+        import collate_nikaya as cn
+        t = ("ādikammikassāti. \n\nPañcamasikkhāpadaṃ\n\n1. Tena samayena\n\n(Devatā:)\n\nKathañca bhikkhu"
+             "\n\nPa. Anuyogo: nanu vuttaṃ ārakā'ti a attheva\n\nKaṇṭakīsuttaṃ\n\nevaṃ vutte")
+        out = cn.clean_bjt_text(t).split()
+        for w in ("Pañcamasikkhāpadaṃ", "(Devatā:)", "Devatā", "Anuyogo:", "a", "Kaṇṭakīsuttaṃ"):
+            assert w not in out
+        assert out[-2:] == ["evaṃ", "vutte"] and "attheva" in out
+
+    def test_vri_section_heading_line(self):
+        import collate_nikaya as cn
+        assert "Pacchājātapaccayādi" not in cn.clean_vri_text("paccayo. \n\nPacchājātapaccayādi \n\n162 . Sappītiko").split()
+
+
 class TestPeyyalaOwnMarker:
     def test_omission_next_to_the_witness_own_marker(self):
         # Ee writes out a long list; M abbreviates with pe right where it lacks
