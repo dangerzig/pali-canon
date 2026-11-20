@@ -1034,6 +1034,7 @@ def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str =
         "pts_page_breaks": len(toks["pts"].page_breaks),
         "alignment": res["alignment"],
         "alignment_hub": hub,
+        "suspect_witnesses": core.suspect_witnesses(res["alignment"]),
         "stats": res["stats"],
         "boundary_slips": res["boundary_slips"],
         "apparatus": res["apparatus"],

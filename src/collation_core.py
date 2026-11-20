@@ -647,6 +647,28 @@ def unit_anchored_align(h: list, unit_starts: list, w: list, k: int = 6) -> list
     return out
 
 
+SUSPECT_ABSOLUTE = 0.10
+SUSPECT_RELATIVE = 0.25
+SUSPECT_HUB_MIN = 0.45
+
+
+def suspect_witnesses(alignment: dict, absolute: float = SUSPECT_ABSOLUTE,
+                      relative: float = SUSPECT_RELATIVE, hub_min: float = SUSPECT_HUB_MIN) -> dict:
+    """Witness texts that are probably the wrong text for the unit, from the
+    identity rates with the base: absolute (< 10% identical) or relative (< 25%
+    while M reaches 45%, e.g. a Ce unit that holds a written-out peyyāla
+    vagga instead of the sutta). Returns {witness: reason}."""
+    out = {}
+    m = alignment.get("sc", {}).get("identical_rate")
+    for w, a in alignment.items():
+        r = a["identical_rate"]
+        if r < absolute:
+            out[w] = f"identical_rate {r} < {absolute}"
+        elif w != "sc" and m is not None and r < relative and m >= hub_min:
+            out[w] = f"identical_rate {r} < {relative} while M has {m}"
+    return out
+
+
 def paragraph_starts(sc_segments: list) -> list:
     """SC token positions where a new paragraph begins (segment id without its
     last '.n': dn29:12.3 -> dn29:12; pli-tv-bu-vb-pc53:1.21 -> ...pc53:1)."""
