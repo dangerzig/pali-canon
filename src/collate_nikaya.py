@@ -138,10 +138,29 @@ def get_dpd() -> "core.DpdAnnotator":
     if _dpd is None:
         _dpd = core.DpdAnnotator(DPD_DB)
         core.HEADWORDS = dpd_headwords
+        core.SPLITS = dpd_splits
     return _dpd
 
 
 _hw_conn = None
+
+
+@functools.lru_cache(maxsize=1 << 18)
+def dpd_splits(key: str) -> tuple:
+    """DPD's sandhi analyses of a form (lookup.deconstructor), as tuples of
+    parts: 'mayampi' -> (('mayaṃ', 'api'),)."""
+    global _hw_conn
+    if _hw_conn is None:
+        import sqlite3
+        _hw_conn = sqlite3.connect(f"file:{DPD_DB}?mode=ro", uri=True, check_same_thread=False)
+    row = _hw_conn.execute("SELECT deconstructor FROM lookup WHERE lookup_key = ?", (key,)).fetchone()
+    if not row or not row[0] or row[0] == "[]":
+        return ()
+    try:
+        items = json.loads(row[0])
+    except ValueError:
+        return ()
+    return tuple(tuple(x.strip() for x in it.split("+")) for it in items if isinstance(it, str))
 
 
 @functools.lru_cache(maxsize=1 << 18)

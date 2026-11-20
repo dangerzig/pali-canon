@@ -1399,7 +1399,7 @@ def _particle_class(base: tuple, rdg: tuple):
     for sb, cb in _clitic_parts(base):
         for sr, cr in _clitic_parts(rdg):
             nb, nr = [norm.get(c, c) for c in cb], [norm.get(c, c) for c in cr]
-            if not (cb or cr) or not _same_stem(sb, sr, allow_elision="ti" in nb + nr):
+            if not (cb or cr) or not _same_stem(sb, sr):
                 continue
             if nb != nr:
                 found = (nb, nr)
@@ -1409,6 +1409,18 @@ def _particle_class(base: tuple, rdg: tuple):
             break
     if not found:
         return ("word_division", ["word_division", "particle"]) if same else None
+    # with the DPD: a one-word pair of two forms DPD knows is a particle
+    # difference only if DPD analyses the longer form as
+    # the shorter one plus a particle (mayampi = mayaṃ + api, saddhammanti =
+    # saddhammaṃ + iti); otherwise it is an ending (gacchanti / gacchaṃ)
+    if HEADWORDS is not None and len(base) == 1 and len(rdg) == 1:
+        hb, hr = HEADWORDS(base[0]), HEADWORDS(rdg[0])
+        if hb and hr:
+            short, long_ = sorted((base[0], rdg[0]), key=len)
+            parts = SPLITS(long_) if SPLITS is not None else ()
+            if not any(len(p) == 2 and _stem_key(p[0]) == _stem_key(short) and p[1] in _CLITICS_FREE
+                       for p in parts):
+                return None
     nb, nr = found
     if nb[:len(nr)] == nr or nb[-len(nr):] == nr or not nr:
         return "omission", ["omission", "particle"]
@@ -1435,6 +1447,7 @@ def _elided(x: str, y: str) -> bool:
 # headword ids (None if the form is unknown). Set by the collator
 # (collate_nikaya.get_dpd); without it the ending list decides.
 HEADWORDS = None
+SPLITS = None
 
 
 def _vowel_spelling(x: str, y: str) -> bool:
@@ -1539,10 +1552,11 @@ def classify_reading(base: tuple, rdg: tuple):
                     if f not in feats:
                         feats.append(f)
         return "orthographic", feats
-    pc = _particle_class(base, rdg)
-    if pc:
-        return pc
+    # the same letters (after the folds, or with sandhi at a junction) are word
+    # division or spelling; only then can a particle be added or dropped
     if len(base) != len(rdg):
+        if ortho_key(jb) == ortho_key(jr):
+            return "word_division", ["word_division", "orthographic"]
         split, joined = (base, rdg) if len(base) > len(rdg) else (rdg, base)
         if sandhi_equal(split, joined):
             feats = ["word_division"]
@@ -1551,9 +1565,13 @@ def classify_reading(base: tuple, rdg: tuple):
             elif jb != jr:
                 feats.append("orthographic")
             return "word_division", feats
-    if len(base) != len(rdg) and _soft_key(jb) == _soft_key(jr):
-        # evam eva / evamevaṃ: division plus the final niggahīta of the compound
-        return "word_division", ["word_division", "niggahita"]
+        if _soft_key(jb) == _soft_key(jr):
+            return "word_division", ["word_division", "niggahita"]
+    elif ortho_key(jb) == ortho_key(jr):
+        return "word_division", ["word_division", "orthographic"]
+    pc = _particle_class(base, rdg)
+    if pc:
+        return pc
     if len(base) == len(rdg):
         worst, feats = None, []
         for x, y in zip(base, rdg):
