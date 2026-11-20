@@ -414,7 +414,7 @@ class TestCollatorGlue:
     def test_witness_editorial_labels(self):
         import collate_nikaya as cn
         assert cc.tokenize_witness(cn.clean_vri_text("1 . (Ka) ye keci (Kha) ye vā"), "vri").keys == ["ye", "keci", "ye", "vā"]
-        assert cc.tokenize_witness(cn.clean_bjt_text("vattabbe?\n\nSa. Paṭikkhepo: nahevaṃ\n\nPa. Pu: puggalo"), "bjt").keys == ["vattabbe", "nahevaṃ", "puggalo"]
+        assert cc.tokenize_witness(cn.clean_bjt_text("vattabbe?\n\nSa. Paṭikkhepo: nahevaṃ\n\nPa. Pu: puggalo", kathavatthu=True), "bjt").keys == ["vattabbe", "nahevaṃ", "puggalo"]
         assert cc.tokenize_witness(cn.clean_sc_segments([{"id": "ps1.1:1.1", "pali": "<b>Kiṃ sīlan</b>ti cetanā"}]), "sc").keys == ["kiṃ", "sīlanti", "cetanā"]
         assert cc.tokenize_witness(cn.clean_gretil_text("ARIYAVAGGO CXLV. Sāvatthi CCI kho"), "pts").keys == ["ariyavaggo", "sāvatthi", "kho"]
 
@@ -620,7 +620,7 @@ class TestUnitAnchoring:
 class TestCeChainedLabels:
     def test_chained_speaker_labels_removed(self):
         import collate_nikaya as cn
-        out = cn.clean_bjt_text("okkameyyā'ti. Sa.Paṭiññā: āmantā. Pa.Anu: nanu taṃ Anu.Ṭha: hañci")
+        out = cn.clean_bjt_text("okkameyyā'ti. Sa.Paṭiññā: āmantā. Pa.Anu: nanu taṃ Anu.Ṭha: hañci", kathavatthu=True)
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
@@ -652,7 +652,7 @@ class TestWitnessLabelsAndTitles:
         import collate_nikaya as cn
         t = ("ādikammikassāti. \n\nPañcamasikkhāpadaṃ\n\n1. Tena samayena\n\n(Devatā:)\n\nKathañca bhikkhu"
              "\n\nPa. Anuyogo: nanu vuttaṃ ārakā'ti a attheva\n\nKaṇṭakīsuttaṃ\n\nevaṃ vutte")
-        out = cn.clean_bjt_text(t).split()
+        out = cn.clean_bjt_text(t, kathavatthu=True).split()
         for w in ("Pañcamasikkhāpadaṃ", "(Devatā:)", "Devatā", "Anuyogo:", "a", "Kaṇṭakīsuttaṃ"):
             assert w not in out
         assert out[-2:] == ["evaṃ", "vutte"] and "attheva" in out
@@ -948,13 +948,22 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestKvLabelsOnlyInKathavatthu:
+    def test_pronoun_sa_and_noun_anuyogo_survive_elsewhere(self):
+        import collate_nikaya as cn
+        out = cn.clean_bjt_text("Sa kho so bhikkhu rājā cakkavattī. Anuyogo paccavekkhanā dhammānaṃ").split()
+        assert out[0] == "Sa" and "Anuyogo" in out
+        kv = cn.clean_bjt_text("Pa. Anuyogo: nanu vuttaṃ", kathavatthu=True).split()
+        assert kv == ["nanu", "vuttaṃ"]
+
+
 class TestKvCeNoise:
     def test_kv_labels_and_citations(self):
         import collate_nikaya as cn
         t = ("lokanti. \n\nPa. Paṭiññā: āmantā. \n\nSa. A: sveva puggalo \n\nAnu. Ā: yaṃ tattha "
              "\n\n5. Pa. Niga: na hevaṃ \n\nPa.Ṭiññā: āmantā. \n\n2. Sapu: tathāgatabalaṃ Pa. Paṭu: na "
              "\n\n[A.] Suttanipāta - nāḷakasutta \n\n108. iccetaṃ kusalaṃ [B] attheva")
-        out = cn.clean_bjt_text(t).split()
+        out = cn.clean_bjt_text(t, kathavatthu=True).split()
         for w in ("A:", "Ā:", "Niga:", "Ṭiññā:", "Sapu:", "Paṭu:", "Paṭiññā:", "[A.]", "Suttanipāta", "[B]"):
             assert w not in out
         assert "sveva" in out and "attheva" in out and "āmantā." in out
