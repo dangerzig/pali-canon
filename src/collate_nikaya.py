@@ -70,8 +70,12 @@ KN_TEXTS = [
     ('pv', 'petavatthu', 's0507m.mul', 'petavatthu', 'pv'),
     ('thag', 'theragatha', 's0508m.mul', 'theragatha', 'thag'),
     ('thig', 'therigatha', 's0509m.mul', 'therigatha', 'thig'),
-    ('tha-ap', 'apadana', 's0510m1.mul', 'apadana1', 'tha-ap'),  # Thera-apadāna (part 1)
-    ('thi-ap', 'apadana', 's0510m2.mul', 'apadana2', 'thi-ap'),  # Therī-apadāna (part 2), same GRETIL file
+    # VRI and BJT split the Apadāna into volumes that do not follow the
+    # Thera/Therī division (VRI s0510m2 and BJT apadana2 carry the last
+    # Thera-apadāna vaggas too), so both books are loaded and split at the
+    # Therī-apadāna heading (split_apadana).
+    ('tha-ap', 'apadana', ['s0510m1.mul', 's0510m2.mul'], 'apadana', 'tha-ap'),  # Thera-apadāna
+    ('thi-ap', 'apadana', ['s0510m1.mul', 's0510m2.mul'], 'apadana', 'thi-ap'),  # Therī-apadāna
     ('bv', 'buddhavamsa', 's0511m.mul', 'buddhavamsa', 'bv'),
     ('cp', 'cariyapitaka', 's0512m.mul', 'cariyapitaka', 'cp'),
     ('ja', 'jataka', ['s0513m.mul', 's0514m.mul'], 'jataka', 'ja'),  # VRI Jātaka has two books  # Jātaka vol 1 (GRETIL has jataka1-6, BJT has jataka1-6)
@@ -341,6 +345,12 @@ def clean_vri_text(text: str) -> str:
 
 def clean_bjt_text(text: str) -> str:
     """Remove BJT-specific markers (section/sutta numbers)."""
+    # transcribers' notes in English ("[Page 24 of BJT is Missing]", "[Two and
+    # half pages missing 2.]", "[Para missing 3.]", "[a. PTS Page 258]") and the
+    # filler typed over missing pages ("kakakaka…", "aaaaaa")
+    text = re.sub(r'\[[^\]\n]*\b(?:[Mm]issing|[Pp]ages?|[Pp]ara|[Ss]ection|[Vv]erse|[Ww]rong|PTS|PTA|BJT|jtb)\b[^\]\n]*\]',
+                  ' ', text)
+    text = re.sub(r'(?<![^\W\d_])(?:ka){3,}(?![^\W\d_])|(?<![^\W\d_])a{4,}(?![^\W\d_])', ' ', text)
     text = re.sub(r'^\s*\d+\.\s*$', '', text, flags=re.MULTILINE)
     text = re.sub(r'^\d+\.[ ]+\d+\.[ ]+\d+(?:\.[ ]+\d+)?\.?\s*$', '', text, flags=re.MULTILINE)
     # Kathāvatthu speaker and section labels: "Sa." (sakavādī), "Pa." (paravādī),
@@ -348,7 +358,9 @@ def clean_bjt_text(text: str) -> str:
     text = re.sub(r'(?m)^\s*(?:Sa|Pa)\.\s+', ' ', text)
     # the same labels inside a line, without the stop ("…pe… Sa sotāpannassa",
     # "Paṭi na hevaṃ"): capitalized label words standing alone
-    text = re.sub(r'(?<![\w\'’-])(?:Sa|Pa|Paṭi|Paṭiññā|Pu|Anu|Pā|Ni|Ṭha|Vi)[.:]*(?![\w\'’-])(?=\s)', ' ', text)
+    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Pu|Anu|Pā|Ni|Ṭha|Vi)'
+    # chained speaker labels too: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
+    text = re.sub(r'(?<![\w\'’-])' + _L + r'(?:[.:]+' + _L + r')*[.:]*(?![\w\'’-])(?=\s)', ' ', text)
     # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")
     text = re.sub(r'-\s*pe\s*-?(?=[^\W\d_])', ' …pe… ', text)
     text = re.sub(r'(?m)(?:^|(?<=\s))(?:Pu|Anu|Paṭiññā|Paṭikkhepo|Ṭhapanā|Pāpanā|Ropanā|Upanayana|'
@@ -525,7 +537,27 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
                 'raw_text': raw_text,
             }
 
+    if sc_abbrev in ('tha-ap', 'thi-ap'):
+        for w in ('vri', 'bjt'):
+            if w in data:
+                data[w]['text'] = split_apadana(data[w]['text'], sc_abbrev)
+                data[w].pop('raw_text', None)
     return data
+
+
+_THERI_APADANA_RE = re.compile(r'Ther[īi]\s*apad[āa]na\s*pāḷi', re.IGNORECASE)
+
+
+def split_apadana(text: str, part: str) -> str:
+    """Thera-apadāna (part 'tha-ap') or Therī-apadāna ('thi-ap') from a text
+    holding the whole Apadāna, split at the Therī-apadāna heading (VRI
+    'Therīapadānapāḷi', BJT 'Therī apadāna pāḷi'). The text is returned whole,
+    with a warning, if the heading is missing."""
+    m = _THERI_APADANA_RE.search(text)
+    if not m:
+        warnings.warn(f"Therī-apadāna heading not found; {part} uses the whole Apadāna", UserWarning)
+        return text
+    return text[:m.start()].strip() if part == 'tha-ap' else text[m.start():].strip()
 
 
 def _load_sc_canonical(collection: str, sc_name) -> dict | None:
