@@ -47,13 +47,14 @@
   "units": 33,
   "varying_units": 8,
   "entries": 8,
-  "heading_entries": 1,
+  "heading_entries": 0,
+  "heading_readings_flagged": 2,
   "entries_by_category": {
    "orthographic": 5,
    "word_division": 1,
    "morphological": 0,
    "lexical": 1,
-   "omission": 0,
+   "omission": 1,
    "addition": 0,
    "peyyala": 0
   },
@@ -79,25 +80,29 @@
     "orthographic": 4,
     "lexical": 1,
     "agrees_with_base": 1,
-    "word_division": 1
+    "word_division": 1,
+    "omission": 1
    }
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 5
+    "base_reading": 6
    },
    "bjt": {
     "orthographic": 1
    },
    "thai": {
-    "word_division": 1
+    "word_division": 1,
+    "omission": 1
    }
   },
   "tokens_by_witness": {
    "sc": {},
    "vri": {},
    "bjt": {},
-   "thai": {}
+   "thai": {
+    "omitted_base_tokens": 1
+   }
   },
   "weak_pairings": {},
   "boundary_slips_suppressed": 0,
@@ -126,10 +131,10 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T02:52:42.834897+00:00",
+  "generated_at": "2026-11-20T05:04:15.544855+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/sn/sn48_32_collation.json",
-  "collation_algorithm_version": "2.3.4",
+  "collation_algorithm_version": "2.4.5",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
@@ -140,6 +145,6 @@
 {"pts":[22,23],"base":"yathabhūtam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"yathabhūtam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"yathābhūtaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal","vowel_length"],"dpd":["form"]}],"loc":{"sc":[22,23],"vri":[22,23],"bjt":[22,23],"thai":[22,23]},"page":"S v 193","sc_seg":"sn48.32:1.4","n":5},
 {"pts":[23,24],"base":"pajānāti","category":"orthographic","categories":["orthographic"],"readings":[{"text":"pajānāti","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"pājānāti","wits":["bjt"],"category":"orthographic","features":["vowel_length"],"singular":true,"dpd":["sandhi"]}],"loc":{"sc":[23,24],"vri":[23,24],"bjt":[23,24],"thai":[23,24]},"page":"S v 193","sc_seg":"sn48.32:1.4","n":6},
 {"pts":[31,33],"base":"sambodhiparāyano ti","category":"word_division","categories":["word_division"],"readings":[{"text":"sambodhiparāyano ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"sambodhiparāyaṇo”ti","wits":["sc","vri","bjt"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form"]},{"text":"sambodhiparāyanoti","wits":["thai"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[31,32],"vri":[31,32],"bjt":[31,32],"thai":[31,32]},"page":"S v 193","sc_seg":"sn48.32:1.5","n":7},
-{"pts":[33,34],"base":"Arahā","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Arahā","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Dutiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.0,"weak_pairing":true,"dpd":["form"]},{"text":"Arahantasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.308,"weak_pairing":true,"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[32,33],"vri":[32,33],"bjt":[32,33],"thai":[32,32]},"page":"S v 208","sc_seg":"sn48.32:1.6","heading":true,"n":8}
+{"pts":[33,34],"base":"Arahā","category":"omission","categories":["omission"],"readings":[{"text":"Arahā","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Dutiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.0,"weak_pairing":true,"dpd":["form"],"heading":true},{"text":"Arahantasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.308,"weak_pairing":true,"singular":true,"dpd":["form"],"heading":true},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[32,33],"vri":[32,33],"bjt":[32,33],"thai":[32,32]},"page":"S v 208","sc_seg":"sn48.32:1.6","n":8}
  ]
 }
