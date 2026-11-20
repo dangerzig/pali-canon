@@ -152,7 +152,9 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
               "headline": defaultdict(_new_scope)}
     status_file = collation_dir / "_apparatus_status.json"
     status = json.loads(status_file.read_text()) if status_file.exists() else {}
-    provisional = {c for c, v in status.items() if v.get("status") == "provisional"}
+    def is_provisional(coll, text_id):
+        v = status.get(f"{coll}/{text_id}", status.get(coll, {}))
+        return v.get("status") == "provisional"
     suspect_list = []
     excluded = []
     versions = set()
@@ -171,7 +173,7 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
                                      "siglum": core.SIGLA[w], "identical_rate": d["alignment"][w]["identical_rate"],
                                      "base_tokens": d["stats"]["base_tokens"]})
             for name, susp in (("all", set()), ("reliable", sus), ("headline", sus)):
-                if name == "headline" and coll in provisional:
+                if name == "headline" and is_provisional(coll, d["id"]):
                     continue
                 for sc in (coll, f"pitaka:{PITAKA[coll]}", "ALL"):
                     _add_text(scopes[name][sc], d, susp)
@@ -188,7 +190,7 @@ def compute(collation_dir: Path, suspect: float = 0.10) -> dict:
         "suspect_mappings": suspect_list,
         "excluded_texts": excluded,
         "apparatus_status": status,
-        "headline_note": "scope 'headline' = reliable witness-text pairs, provisional collections left out",
+        "headline_note": "scope 'headline' = reliable witness-text pairs, provisional collections and texts (books) left out",
         "scopes": {name: {k: _finish(v) for k, v in sc.items()} for name, sc in scopes.items()},
     }
 
