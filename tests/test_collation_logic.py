@@ -24,6 +24,7 @@ def T(text, w="sc"):
 def _no_dpd_lexicon(monkeypatch):
     """Logic tests use the ending list, not the DPD lexicon, unless they ask."""
     monkeypatch.setattr(cc, "HEADWORDS", None)
+    monkeypatch.setattr(cc, "SPLITS", None)
 
 
 def collate(**texts):
@@ -413,7 +414,7 @@ class TestCollatorGlue:
     def test_witness_editorial_labels(self):
         import collate_nikaya as cn
         assert cc.tokenize_witness(cn.clean_vri_text("1 . (Ka) ye keci (Kha) ye vā"), "vri").keys == ["ye", "keci", "ye", "vā"]
-        assert cc.tokenize_witness(cn.clean_bjt_text("vattabbe?\n\nSa. Paṭikkhepo: nahevaṃ\n\nPa. Pu: puggalo"), "bjt").keys == ["vattabbe", "nahevaṃ", "puggalo"]
+        assert cc.tokenize_witness(cn.clean_bjt_text("vattabbe?\n\nSa. Paṭikkhepo: nahevaṃ\n\nPa. Pu: puggalo", kathavatthu=True), "bjt").keys == ["vattabbe", "nahevaṃ", "puggalo"]
         assert cc.tokenize_witness(cn.clean_sc_segments([{"id": "ps1.1:1.1", "pali": "<b>Kiṃ sīlan</b>ti cetanā"}]), "sc").keys == ["kiṃ", "sīlanti", "cetanā"]
         assert cc.tokenize_witness(cn.clean_gretil_text("ARIYAVAGGO CXLV. Sāvatthi CCI kho"), "pts").keys == ["ariyavaggo", "sāvatthi", "kho"]
 
@@ -619,7 +620,7 @@ class TestUnitAnchoring:
 class TestCeChainedLabels:
     def test_chained_speaker_labels_removed(self):
         import collate_nikaya as cn
-        out = cn.clean_bjt_text("okkameyyā'ti. Sa.Paṭiññā: āmantā. Pa.Anu: nanu taṃ Anu.Ṭha: hañci")
+        out = cn.clean_bjt_text("okkameyyā'ti. Sa.Paṭiññā: āmantā. Pa.Anu: nanu taṃ Anu.Ṭha: hañci", kathavatthu=True)
         assert out.split() == ["okkameyyā'ti.", "āmantā.", "nanu", "taṃ", "hañci"]
 
 
@@ -651,7 +652,7 @@ class TestWitnessLabelsAndTitles:
         import collate_nikaya as cn
         t = ("ādikammikassāti. \n\nPañcamasikkhāpadaṃ\n\n1. Tena samayena\n\n(Devatā:)\n\nKathañca bhikkhu"
              "\n\nPa. Anuyogo: nanu vuttaṃ ārakā'ti a attheva\n\nKaṇṭakīsuttaṃ\n\nevaṃ vutte")
-        out = cn.clean_bjt_text(t).split()
+        out = cn.clean_bjt_text(t, kathavatthu=True).split()
         for w in ("Pañcamasikkhāpadaṃ", "(Devatā:)", "Devatā", "Anuyogo:", "a", "Kaṇṭakīsuttaṃ"):
             assert w not in out
         assert out[-2:] == ["evaṃ", "vutte"] and "attheva" in out
@@ -709,13 +710,72 @@ class TestMorphologyStrict:
             assert "particle" in f
 
 
+class TestTruncationNeedsEvidence:
+    def test_prefix_without_marker_is_not_peyyala(self):
+        res = collate(pts="sā ca paññā hoti kusalā", sc="sā ca paññāpanaṃ hoti kusalā")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if not r.get("base")}
+        assert "peyyala" not in cats
+
+    def test_prefix_in_dense_book_is_truncation(self):
+        toks = {"pts": T("sā ca paññā hoti kusalā", "pts"), "sc": T("sā ca paññāpanaṃ hoti kusalā")}
+        res = cc.collate_tokens(toks, dense_abbreviation=True)
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if not r.get("base")}
+        assert cats == {"peyyala"}
+
+    def test_no_expansion_chain_far_from_any_marker(self):
+        words = " ".join(f"w{i}x" for i in range(60))
+        res = collate(pts="pe " + words + " ante", sc="ka kha ga " + words + " ante puna")
+        far = [e for e in res["apparatus"] if e["pts"][0] > 40]
+        assert far and all(e["category"] != "peyyala" for e in far)
+
+
+class TestEvidentTruncation:
+    def test_cut_word_and_nidana_stay_peyyala(self):
+        res = collate(pts="Sāvatthi Atha kho thullaccayāp", sc="Sāvatthinidānaṃ Atha kho thullaccayāpattikkhandhena")
+        cats = {r.get("category") for e in res["apparatus"] for r in e["readings"] if not r.get("base")}
+        assert cats == {"peyyala"}
+
+    def test_list_word_is_not_a_title(self):
+        assert not cc._is_title_reading(["suttaṃ", "geyyaṃ", "veyyākaraṇassa", "hetu"])
+        assert cc._is_title_reading(["kaṇṭakīsuttaṃ"]) and cc._is_title_reading(["dasakaṃ", "niṭṭhitaṃ"])
+
+
+class TestTitleWordsOnlyAtTitles:
+    def test_ordinals_in_prose_are_not_headings(self):
+        res = collate(pts="vivicc' eva kāmehi paṭhamaṃ jhānaṃ upasampajja viharati dutiyaṃ pi",
+                      sc="vivicceva kāmehi paṭhamajjhānaṃ upasampajja viharati dutiyampi")
+        assert not any(e.get("heading") for e in res["apparatus"])
+
+    def test_body_segment_blocks_title_words(self):
+        toks = {"pts": T("idaṃ vuccati suttaṃ bhikkhave", "pts"), "sc": T("idaṃ vuccati suttanti bhikkhave")}
+        res = cc.collate_tokens(toks, sc_heading=([False] * 4, set()))
+        assert not any(e.get("heading") for e in res["apparatus"])
+
+
+class TestSameLettersNeverParticle:
+    @pytest.mark.parametrize("b,r", [
+        (("saṃkhārā", "ti"), ("saṅkhārāti",)),
+        (("sabbam", "atthīti"), ("sabbamatthiti",)),
+        (("paraṃ", "maraṇā", "ti"), ("parammaraṇāti",)),
+        (("saṃkhatan", "ti"), ("saṅkhatanti",)),
+        (("paṇam", "atimāpeti"), ("pāṇamatimāpeti",)),
+        (("saccikaṭṭhaparamaṭṭhenāti",), ("saccikaṭṭhaparamatthenā", "ti")),
+    ])
+    def test_joined_letters_equal_is_not_addition_or_omission(self, b, r):
+        assert cc.ortho_key("".join(b)) == cc.ortho_key("".join(r))
+        assert cc.classify_reading(b, r)[0] not in ("addition", "omission")
+
+    def test_verb_endings_are_not_particles(self):
+        assert cc.classify_reading(("deseti",), ("desesi",))[0] not in ("addition", "omission")
+
+
 class TestMorphology7b:
     @pytest.mark.parametrize("b,r,cat", [
         (("udāyi",), ("udāyī",), "orthographic"),                 # final vowel length
         (("paṇḍakasaññī",), ("paṇḍakasaññi",), "orthographic"),
         (("saddhammaṃ",), ("saddhammanti",), "addition"),         # fused ti, ṃ -> n
         (("buddhānasāsananti",), ("buddhānasāsanaṃ",), "omission"),
-        (("sakkosi",), ("sakkoti",), "addition"),                 # sakko'ti: ti with elision
+        (("sakkosi",), ("sakkoti",), "morphological"),            # no syllable elision (2.8): an ending
         (("taṃ",), ("taññeva",), "addition"),
         (("bhīto",), ("bhītova",), "addition"),
         (("ām", "ayya"), ("āma", "ayya"), "word_division"),       # elided vowel
@@ -737,6 +797,10 @@ class TestMorphology7b:
         assert cc.classify_reading(("paṭicca",), ("paṭicci",))[0] == "lexical"     # paṭicci: not a DPD form
         assert cc.classify_reading(("tathāgato",), ("tathāgatā",))[0] == "morphological"
         assert cc.classify_reading(("samāpajjissasi",), ("samāpajjasi",))[0] == "morphological"
+        monkeypatch.setattr(cc, "SPLITS", cn.dpd_splits)
+        assert cc.classify_reading(("mayaṃ",), ("mayampi",))[0] == "addition"        # DPD: mayaṃ + api
+        assert cc.classify_reading(("gacchanti",), ("gacchaṃ",))[0] != "omission"   # verb ending, not ti
+        assert cc.classify_reading(("deseti",), ("desesi",))[0] == "morphological"
 
 
 class TestDisplacedFormula:
@@ -895,13 +959,45 @@ class TestCeEnglishNotes:
         assert out.split() == ["asaṅgahitaṃ.", "116.", "Cakkhu", "vattabbe", "iddhibalena", "dhammā", "attheva"]
 
 
+class TestFailedRerunRemovesStaleOutput:
+    def test_stale_file_removed_and_failure_kept(self, tmp_path, monkeypatch):
+        import collate_nikaya as cn
+        out = tmp_path / "dn"
+        out.mkdir()
+        stale = out / "dn1_collation.json"
+        stale.write_text(json.dumps({"schema": "collation/2", "id": "dn1", "stats": {}}))
+        monkeypatch.setattr(cn, "collection_jobs", lambda c: [("dn1", None, ())])
+        monkeypatch.setattr(cn, "_out_name", lambda c, t: f"{t}_collation.json")
+        monkeypatch.setattr(cn, "_run_job", lambda job: (job[0], {"error": "boom"}, 0.0))
+        monkeypatch.setattr(cn, "get_dpd", lambda: None)
+        summary = cn.run_collection("dn", tmp_path, force=True)
+        assert not stale.exists()
+        assert "boom" in summary["texts_skipped"]["dn1"]
+
+
+class TestApadanaColophonAbbreviation:
+    def test_a_ti_is_peyyala(self):
+        import collate_nikaya as cn
+        assert cn.clean_gretil_text("bhikkhu imā …pe… a-ti Ekamandāriyattherassa").split() == \
+            ["bhikkhu", "imā", "…pe…", "…pe…", "Ekamandāriyattherassa"]
+
+
+class TestKvLabelsOnlyInKathavatthu:
+    def test_pronoun_sa_and_noun_anuyogo_survive_elsewhere(self):
+        import collate_nikaya as cn
+        out = cn.clean_bjt_text("Sa kho so bhikkhu rājā cakkavattī. Anuyogo paccavekkhanā dhammānaṃ").split()
+        assert out[0] == "Sa" and "Anuyogo" in out
+        kv = cn.clean_bjt_text("Pa. Anuyogo: nanu vuttaṃ", kathavatthu=True).split()
+        assert kv == ["nanu", "vuttaṃ"]
+
+
 class TestKvCeNoise:
     def test_kv_labels_and_citations(self):
         import collate_nikaya as cn
         t = ("lokanti. \n\nPa. Paṭiññā: āmantā. \n\nSa. A: sveva puggalo \n\nAnu. Ā: yaṃ tattha "
              "\n\n5. Pa. Niga: na hevaṃ \n\nPa.Ṭiññā: āmantā. \n\n2. Sapu: tathāgatabalaṃ Pa. Paṭu: na "
              "\n\n[A.] Suttanipāta - nāḷakasutta \n\n108. iccetaṃ kusalaṃ [B] attheva")
-        out = cn.clean_bjt_text(t).split()
+        out = cn.clean_bjt_text(t, kathavatthu=True).split()
         for w in ("A:", "Ā:", "Niga:", "Ṭiññā:", "Sapu:", "Paṭu:", "Paṭiññā:", "[A.]", "Suttanipāta", "[B]"):
             assert w not in out
         assert "sveva" in out and "attheva" in out and "āmantā." in out

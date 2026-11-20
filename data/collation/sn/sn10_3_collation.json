@@ -1,6 +1,7 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.7.4",
+ "algorithm_version": "2.8.1",
+ "sc_segments_realigned": false,
  "id": "sn10_3",
  "collection": "sn",
  "base": "pts",
@@ -97,9 +98,8 @@
    "sc": {
     "lexical": 1,
     "orthographic": 15,
-    "word_division": 16,
-    "agrees_with_base": 10,
-    "omission": 1
+    "word_division": 17,
+    "agrees_with_base": 10
    },
    "vri": {
     "lexical": 2,
@@ -118,8 +118,8 @@
    "thai": {
     "lexical": 2,
     "orthographic": 13,
-    "word_division": 19,
-    "omission": 3,
+    "word_division": 20,
+    "omission": 2,
     "addition": 2,
     "agrees_with_base": 4
    }
@@ -129,7 +129,7 @@
     "base_reading": 28
    },
    "sc": {
-    "omission": 1
+    "word_division": 1
    },
    "vri": {
     "lexical": 1
@@ -139,16 +139,14 @@
     "addition": 1
    },
    "thai": {
-    "omission": 3,
-    "word_division": 2,
+    "omission": 2,
+    "word_division": 3,
     "addition": 1,
     "lexical": 1
    }
   },
   "tokens_by_witness": {
-   "sc": {
-    "omitted_base_tokens": 6
-   },
+   "sc": {},
    "vri": {
     "added_tokens": 6
    },
@@ -156,7 +154,7 @@
     "added_tokens": 8
    },
    "thai": {
-    "omitted_base_tokens": 10,
+    "omitted_base_tokens": 4,
     "added_tokens": 2
    }
   },
@@ -164,6 +162,7 @@
   "boundary_slips_suppressed": 0,
   "staggered_units_merged": 1,
   "peyyala_contiguous_readings": 0,
+  "truncations_without_marker_reclassified": 0,
   "displaced_formula_repairs": 0,
   "split_word_units_merged": 1,
   "line_units_merged": 0,
@@ -216,7 +215,7 @@
 {"pts":[124,125],"base":"va","category":"orthographic","categories":["orthographic"],"readings":[{"text":"va","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"vā","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["final_vowel_length"],"dpd":["form"]}],"loc":{"sc":[117,118],"vri":[117,118],"bjt":[116,117],"thai":[113,114]},"page":"S i 207","sc_seg":"sn10.3:2.9","n":24},
 {"pts":[133,133],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","bjt"],"base":true},{"text":"tīre","wits":["thai"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[126,126],"vri":[126,126],"bjt":[125,125],"thai":[122,123]},"page":"S i 207","sc_seg":"sn10.3:2.9","n":25},
 {"pts":[134,136],"base":"api ca","category":"word_division","categories":["word_division"],"readings":[{"text":"api ca","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form","form"]},{"text":"apica","wits":["thai"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[127,129],"vri":[127,129],"bjt":[126,128],"thai":[124,125]},"page":"S i 207","sc_seg":"sn10.3:2.10","n":26},
-{"pts":[136,142],"base":"tvam āvuso puccha yad ākaṅkhasī ti","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"tvam āvuso puccha yad ākaṅkhasī ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form","form","form",null,"form"]},{"text":"tvaṃ āvuso puccha yadā kaṅkhasī”ti","wits":["sc"],"category":"omission","features":["omission","particle"],"singular":true,"dpd":["form","form","form","form","form"]},{"text":"tvaṃ āvuso puccha yadā kaṅkhasī’’ti Atha","wits":["vri"],"category":"lexical","features":["orthographic","elision","word_division","lexical"],"sim":0.875,"singular":true,"dpd":["form","form","form","form","form","form"]},{"text":"tvaṃ āvuso puccha yadākaṅkhasīti Atha","wits":["bjt"],"category":"lexical","features":["lexical","word_division"],"sim":0.875,"singular":true,"dpd":["form","form","form","form","form"]},{"text":"tvaṃ āvuso puccha yadākaṅkhasīti","wits":["thai"],"category":"omission","features":["omission","particle"],"singular":true,"dpd":["form","form","form","form"]}],"loc":{"sc":[129,134],"vri":[129,135],"bjt":[128,133],"thai":[125,129]},"page":"S i 207","sc_seg":"sn10.3:2.10","n":27},
+{"pts":[136,142],"base":"tvam āvuso puccha yad ākaṅkhasī ti","category":"lexical","categories":["lexical","word_division"],"readings":[{"text":"tvam āvuso puccha yad ākaṅkhasī ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form","form","form",null,"form"]},{"text":"tvaṃ āvuso puccha yadā kaṅkhasī”ti","wits":["sc"],"category":"word_division","features":["word_division","orthographic"],"singular":true,"dpd":["form","form","form","form","form"]},{"text":"tvaṃ āvuso puccha yadā kaṅkhasī’’ti Atha","wits":["vri"],"category":"lexical","features":["orthographic","elision","word_division","lexical"],"sim":0.875,"singular":true,"dpd":["form","form","form","form","form","form"]},{"text":"tvaṃ āvuso puccha yadākaṅkhasīti Atha","wits":["bjt"],"category":"lexical","features":["lexical","word_division"],"sim":0.875,"singular":true,"dpd":["form","form","form","form","form"]},{"text":"tvaṃ āvuso puccha yadākaṅkhasīti","wits":["thai"],"category":"word_division","features":["word_division","orthographic"],"singular":true,"dpd":["form","form","form","form"]}],"loc":{"sc":[129,134],"vri":[129,135],"bjt":[128,133],"thai":[125,129]},"page":"S i 207","sc_seg":"sn10.3:2.10","n":27},
 {"pts":[142,142],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","thai"],"base":true},{"text":"kho sūcilomo yakkho bhagavantaṃ gāthāya ajjhabhāsi","wits":["vri","bjt"],"category":"addition","dpd":["form","form","form","form","form","form"]}],"loc":{"sc":[134,134],"vri":[135,141],"bjt":[133,139],"thai":[129,129]},"page":"S i 207","sc_seg":"sn10.3:3.1","n":28},
 {"pts":[146,148],"base":"kuto nidānā","category":"word_division","categories":["word_division"],"readings":[{"text":"kuto nidānā","wits":["pts","bjt"],"base":true,"dpd":["form","form"]},{"text":"kutonidānā","wits":["sc","vri","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[138,139],"vri":[145,146],"bjt":[143,145],"thai":[133,134]},"page":"S i 207","sc_seg":"sn10.3:3.1","n":29},
 {"pts":[148,149],"base":"arati","category":"orthographic","categories":["orthographic"],"readings":[{"text":"arati","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Aratī","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["final_vowel_length"],"dpd":["form"]}],"loc":{"sc":[139,140],"vri":[146,147],"bjt":[145,146],"thai":[134,135]},"page":"S i 207","sc_seg":"sn10.3:3.2","n":30},

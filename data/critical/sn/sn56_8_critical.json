@@ -4,6 +4,7 @@
  "collection": "sn",
  "base": "pts",
  "apparatus_status": "final",
+ "excluded_from_stats": null,
  "witnesses": [
   "pts",
   "sc",
@@ -55,10 +56,10 @@
   "heading_readings_flagged": 0,
   "entries_by_category": {
    "orthographic": 8,
-   "word_division": 10,
+   "word_division": 15,
    "morphological": 2,
    "lexical": 4,
-   "omission": 5,
+   "omission": 0,
    "addition": 0,
    "peyyala": 5
   },
@@ -66,8 +67,7 @@
    "sc": {
     "orthographic": 7,
     "agrees_with_base": 7,
-    "word_division": 10,
-    "omission": 5,
+    "word_division": 15,
     "lexical": 2,
     "morphological": 1,
     "peyyala": 2
@@ -75,8 +75,7 @@
    "vri": {
     "orthographic": 7,
     "agrees_with_base": 7,
-    "word_division": 10,
-    "omission": 5,
+    "word_division": 15,
     "lexical": 2,
     "morphological": 1,
     "peyyala": 2
@@ -84,17 +83,15 @@
    "bjt": {
     "orthographic": 7,
     "morphological": 2,
-    "word_division": 14,
+    "word_division": 15,
     "agrees_with_base": 1,
     "lexical": 4,
-    "peyyala": 5,
-    "omission": 1
+    "peyyala": 5
    },
    "thai": {
     "orthographic": 7,
     "morphological": 2,
-    "word_division": 10,
-    "omission": 5,
+    "word_division": 15,
     "lexical": 2,
     "agrees_with_base": 6,
     "peyyala": 2
@@ -115,18 +112,10 @@
    }
   },
   "tokens_by_witness": {
-   "sc": {
-    "omitted_base_tokens": 10
-   },
-   "vri": {
-    "omitted_base_tokens": 10
-   },
-   "bjt": {
-    "omitted_base_tokens": 2
-   },
-   "thai": {
-    "omitted_base_tokens": 10
-   }
+   "sc": {},
+   "vri": {},
+   "bjt": {},
+   "thai": {}
   },
   "weak_pairings": {
    "bjt": 1
@@ -134,6 +123,7 @@
   "boundary_slips_suppressed": 0,
   "staggered_units_merged": 0,
   "peyyala_contiguous_readings": 0,
+  "truncations_without_marker_reclassified": 0,
   "displaced_formula_repairs": 0,
   "split_word_units_merged": 0,
   "line_units_merged": 0,
@@ -162,11 +152,11 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T10:09:23.558737+00:00",
+  "generated_at": "2026-11-20T16:50:21.762085+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/sn/sn56_8_collation.json",
-  "collation_algorithm_version": "2.7.4",
-  "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
+  "collation_algorithm_version": "2.8.1",
+  "dpd_source": "DPD v0.4.20261026 (dpd.db sha256 dbb082026f4c121c3b2682d7cf2b8e4e282333fac8e64e2b6e66fbaa888a7631)"
  },
  "apparatus": [
 {"pts":[2,3],"base":"pāpakam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"pāpakam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"pāpakaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[2,3],"vri":[2,3],"bjt":[2,3],"thai":[2,3]},"page":"S v 418","sc_seg":"sn56.8:1.1","n":1},
@@ -177,10 +167,10 @@
 {"pts":[19,21],"base":"loko ti","category":"word_division","categories":["word_division"],"readings":[{"text":"loko ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"loko’ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[16,17],"vri":[16,17],"bjt":[16,17],"thai":[16,17]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":6},
 {"pts":[25,27],"base":"sarīran ti","category":"word_division","categories":["word_division"],"readings":[{"text":"sarīran ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"sarīran’ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[21,22],"vri":[21,22],"bjt":[21,22],"thai":[21,22]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":7},
 {"pts":[31,33],"base":"sarīran ti","category":"word_division","categories":["word_division"],"readings":[{"text":"sarīran ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"sarīran’ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[26,27],"vri":[26,27],"bjt":[26,27],"thai":[26,27]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":8},
-{"pts":[36,38],"base":"parammaraṇā ti","category":"omission","categories":["omission","word_division"],"readings":[{"text":"parammaraṇā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"paraṃ maraṇā’ti","wits":["sc","vri","thai"],"category":"omission","features":["omission","particle"],"dpd":["form","form"]},{"text":"parammaraṇāti","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[30,32],"vri":[30,32],"bjt":[30,31],"thai":[30,32]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":9},
-{"pts":[42,44],"base":"parammaraṇā ti","category":"omission","categories":["omission","word_division"],"readings":[{"text":"parammaraṇā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"paraṃ maraṇā’ti","wits":["sc","vri","thai"],"category":"omission","features":["omission","particle"],"dpd":["form","form"]},{"text":"parammaraṇāti","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[36,38],"vri":[36,38],"bjt":[35,36],"thai":[36,38]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":10},
-{"pts":[51,53],"base":"parammaraṇā ti","category":"omission","categories":["omission","word_division"],"readings":[{"text":"parammaraṇā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"paraṃ maraṇā’ti","wits":["sc","vri","thai"],"category":"omission","features":["omission","particle"],"dpd":["form","form"]},{"text":"parammaraṇāti","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[45,47],"vri":[45,47],"bjt":[43,44],"thai":[45,47]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":11},
-{"pts":[60,62],"base":"parammaraṇā ti","category":"omission","categories":["omission","word_division"],"readings":[{"text":"parammaraṇā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"paraṃ maraṇā’ti","wits":["sc","vri","thai"],"category":"omission","features":["omission","particle"],"dpd":["form","form"]},{"text":"parammaraṇāti","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[54,56],"vri":[54,56],"bjt":[51,52],"thai":[54,56]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":12},
+{"pts":[36,38],"base":"parammaraṇā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"parammaraṇā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"paraṃ maraṇā’ti","wits":["sc","vri","thai"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form","form"]},{"text":"parammaraṇāti","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[30,32],"vri":[30,32],"bjt":[30,31],"thai":[30,32]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":9},
+{"pts":[42,44],"base":"parammaraṇā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"parammaraṇā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"paraṃ maraṇā’ti","wits":["sc","vri","thai"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form","form"]},{"text":"parammaraṇāti","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[36,38],"vri":[36,38],"bjt":[35,36],"thai":[36,38]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":10},
+{"pts":[51,53],"base":"parammaraṇā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"parammaraṇā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"paraṃ maraṇā’ti","wits":["sc","vri","thai"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form","form"]},{"text":"parammaraṇāti","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[45,47],"vri":[45,47],"bjt":[43,44],"thai":[45,47]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":11},
+{"pts":[60,62],"base":"parammaraṇā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"parammaraṇā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"paraṃ maraṇā’ti","wits":["sc","vri","thai"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form","form"]},{"text":"parammaraṇāti","wits":["bjt"],"category":"word_division","singular":true,"dpd":["form"]}],"loc":{"sc":[54,56],"vri":[54,56],"bjt":[51,52],"thai":[54,56]},"page":"S v 418","sc_seg":"sn56.8:1.2","n":12},
 {"pts":[69,70],"base":"atthasaṃhitā","category":"orthographic","categories":["orthographic"],"readings":[{"text":"atthasaṃhitā","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form"]},{"text":"atthasañhitā","wits":["thai"],"category":"orthographic","features":["nasal"],"singular":true,"dpd":["form"]}],"loc":{"sc":[63,64],"vri":[63,64],"bjt":[59,60],"thai":[63,64]},"page":"S v 418","sc_seg":"sn56.8:1.4","n":13},
 {"pts":[70,71],"base":"nādibrahmacariyikā","category":"lexical","categories":["lexical"],"readings":[{"text":"nādibrahmacariyikā","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"nādibrahmacariyakā","wits":["sc","vri","bjt","thai"],"category":"lexical","sim":0.944,"dpd":["form"]}],"loc":{"sc":[64,65],"vri":[64,65],"bjt":[60,61],"thai":[64,65]},"page":"S v 418","sc_seg":"sn56.8:1.4","n":14},
 {"pts":[78,79],"base":"upasamāya","category":"lexical","categories":["lexical"],"readings":[{"text":"upasamāya","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"upamāya","wits":["bjt"],"category":"lexical","sim":0.778,"singular":true,"dpd":["form"]}],"loc":{"sc":[72,73],"vri":[72,73],"bjt":[68,69],"thai":[72,73]},"page":"S v 418","sc_seg":"sn56.8:1.4","n":15},
@@ -191,7 +181,7 @@
 {"pts":[94,95],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"cinteyyātha","wits":["sc","vri","bjt","thai"],"category":"peyyala","features":["expansion"],"dpd":["form"]}],"loc":{"sc":[93,94],"vri":[93,94],"bjt":[89,90],"thai":[93,94]},"page":"S v 418","sc_seg":"sn56.8:2.1","n":20},
 {"pts":[95,96],"base":"Ayam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"Ayam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"ayaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[94,95],"vri":[94,95],"bjt":[90,91],"thai":[94,95]},"page":"S v 418","sc_seg":"sn56.8:2.1","n":21},
 {"pts":[96,97],"base":"dukkhanirodhāgāminī","category":"orthographic","categories":["orthographic"],"readings":[{"text":"dukkhanirodhāgāminī","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"dukkhanirodhagāminī","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["vowel_length"],"dpd":["form"]}],"loc":{"sc":[95,96],"vri":[95,96],"bjt":[91,92],"thai":[95,96]},"page":"S v 418","sc_seg":"sn56.8:2.1","n":22},
-{"pts":[97,99],"base":"patipadā ti","category":"omission","categories":["omission"],"readings":[{"text":"patipadā ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"paṭipadā’ti","wits":["sc","vri","bjt","thai"],"category":"omission","features":["omission","particle"],"dpd":["form"]}],"loc":{"sc":[96,97],"vri":[96,97],"bjt":[92,93],"thai":[96,97]},"page":"S v 418","sc_seg":"sn56.8:2.1","n":23},
+{"pts":[97,99],"base":"patipadā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"patipadā ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"paṭipadā’ti","wits":["sc","vri","bjt","thai"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form"]}],"loc":{"sc":[96,97],"vri":[96,97],"bjt":[92,93],"thai":[96,97]},"page":"S v 418","sc_seg":"sn56.8:2.1","n":23},
 {"pts":[106,107],"base":"atthasañhitā","category":"orthographic","categories":["orthographic"],"readings":[{"text":"atthasañhitā","wits":["pts","thai"],"base":true,"dpd":["form"]},{"text":"atthasaṃhitā","wits":["sc","vri","bjt"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[104,105],"vri":[104,105],"bjt":[100,101],"thai":[104,105]},"page":"S v 418","sc_seg":"sn56.8:2.3","n":24},
 {"pts":[108,109],"base":"ādibrahmacariyikā","category":"lexical","categories":["lexical"],"readings":[{"text":"ādibrahmacariyikā","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"ādibrahmacariyakā","wits":["sc","vri","bjt","thai"],"category":"lexical","sim":0.941,"dpd":["form"]}],"loc":{"sc":[106,107],"vri":[106,107],"bjt":[102,103],"thai":[106,107]},"page":"S v 418","sc_seg":"sn56.8:2.3","n":25},
 {"pts":[116,117],"base":"nibbānaya","category":"orthographic","categories":["orthographic"],"readings":[{"text":"nibbānaya","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"nibbānāya","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["vowel_length"],"dpd":["form"]}],"loc":{"sc":[114,115],"vri":[114,115],"bjt":[110,111],"thai":[114,115]},"page":"S v 418","sc_seg":"sn56.8:2.3","n":26},

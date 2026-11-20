@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.7.4"
+ALGORITHM_VERSION = "2.8.1"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1399,7 +1399,7 @@ def _particle_class(base: tuple, rdg: tuple):
     for sb, cb in _clitic_parts(base):
         for sr, cr in _clitic_parts(rdg):
             nb, nr = [norm.get(c, c) for c in cb], [norm.get(c, c) for c in cr]
-            if not (cb or cr) or not _same_stem(sb, sr, allow_elision="ti" in nb + nr):
+            if not (cb or cr) or not _same_stem(sb, sr):
                 continue
             if nb != nr:
                 found = (nb, nr)
@@ -1409,6 +1409,18 @@ def _particle_class(base: tuple, rdg: tuple):
             break
     if not found:
         return ("word_division", ["word_division", "particle"]) if same else None
+    # with the DPD: a one-word pair of two forms DPD knows is a particle
+    # difference only if DPD analyses the longer form as
+    # the shorter one plus a particle (mayampi = mayaṃ + api, saddhammanti =
+    # saddhammaṃ + iti); otherwise it is an ending (gacchanti / gacchaṃ)
+    if HEADWORDS is not None and len(base) == 1 and len(rdg) == 1:
+        hb, hr = HEADWORDS(base[0]), HEADWORDS(rdg[0])
+        if hb and hr:
+            short, long_ = sorted((base[0], rdg[0]), key=len)
+            parts = SPLITS(long_) if SPLITS is not None else ()
+            if not any(len(p) == 2 and _stem_key(p[0]) == _stem_key(short) and p[1] in _CLITICS_FREE
+                       for p in parts):
+                return None
     nb, nr = found
     if nb[:len(nr)] == nr or nb[-len(nr):] == nr or not nr:
         return "omission", ["omission", "particle"]
@@ -1435,6 +1447,7 @@ def _elided(x: str, y: str) -> bool:
 # headword ids (None if the form is unknown). Set by the collator
 # (collate_nikaya.get_dpd); without it the ending list decides.
 HEADWORDS = None
+SPLITS = None
 
 
 def _vowel_spelling(x: str, y: str) -> bool:
@@ -1500,7 +1513,7 @@ def _classify_around_peyyala(base: tuple, rdg: tuple):
     return worst, feats + ["peyyala"]
 
 
-def classify_reading(base: tuple, rdg: tuple):
+def classify_reading(base: tuple, rdg: tuple, allow_truncation: bool = True):
     """Classify a reading against the base reading (both tuples of token keys).
 
     Returns (category, features) or (None, []) if identical. Operational
@@ -1539,10 +1552,11 @@ def classify_reading(base: tuple, rdg: tuple):
                     if f not in feats:
                         feats.append(f)
         return "orthographic", feats
-    pc = _particle_class(base, rdg)
-    if pc:
-        return pc
+    # the same letters (after the folds, or with sandhi at a junction) are word
+    # division or spelling; only then can a particle be added or dropped
     if len(base) != len(rdg):
+        if ortho_key(jb) == ortho_key(jr):
+            return "word_division", ["word_division", "orthographic"]
         split, joined = (base, rdg) if len(base) > len(rdg) else (rdg, base)
         if sandhi_equal(split, joined):
             feats = ["word_division"]
@@ -1551,9 +1565,13 @@ def classify_reading(base: tuple, rdg: tuple):
             elif jb != jr:
                 feats.append("orthographic")
             return "word_division", feats
-    if len(base) != len(rdg) and _soft_key(jb) == _soft_key(jr):
-        # evam eva / evamevaṃ: division plus the final niggahīta of the compound
-        return "word_division", ["word_division", "niggahita"]
+        if _soft_key(jb) == _soft_key(jr):
+            return "word_division", ["word_division", "niggahita"]
+    elif ortho_key(jb) == ortho_key(jr):
+        return "word_division", ["word_division", "orthographic"]
+    pc = _particle_class(base, rdg)
+    if pc:
+        return pc
     if len(base) == len(rdg):
         worst, feats = None, []
         for x, y in zip(base, rdg):
@@ -1566,7 +1584,7 @@ def classify_reading(base: tuple, rdg: tuple):
                 c = "word_division"
                 if "elision" not in feats:
                     feats.append("elision")
-            elif _truncated(x, y):
+            elif allow_truncation and _truncated(x, y):
                 c = "peyyala"
             elif _particle_class((x,), (y,)):
                 c = _particle_class((x,), (y,))[0]
@@ -1651,7 +1669,7 @@ def _page_at(page_breaks, idx):
 
 def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
                    page_prefix: str = "", neighbours: Optional[dict] = None,
-                   hub: Optional[str] = None, sc_heading=None) -> dict:
+                   hub: Optional[str] = None, sc_heading=None, dense_abbreviation: bool = False) -> dict:
     """Collate the token streams of the available witnesses.
 
     toks: witness -> Tokens (only witnesses that exist for this text).
@@ -1775,6 +1793,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         apparatus.append(_entry(u, keys, toks, base, witnesses, dpd, sc_segments,
                                 page_prefix))
     _peyyala_runs(apparatus, base)
+    truncations_undone = 0 if dense_abbreviation else _truncation_needs_marker(apparatus)
     peyyala_contiguous = _peyyala_contiguous(apparatus, toks, base)
     slips = _boundary_slips(apparatus, n, base, neighbours) if neighbours else []
     apparatus = [e for e in apparatus if not e.get("_slip_only")]
@@ -1783,7 +1802,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         if m:
             e["heading"] = True
             e["heading_by"] = "markup"
-        elif _is_heading(e):
+        elif _title_words_apply(e, sc_heading) and _is_heading(e):
             e["heading"] = True
             e["heading_by"] = "title_words"
     apparatus = _merge_omission_runs(apparatus, base)
@@ -1797,6 +1816,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats["boundary_slips_suppressed"] = len(slips)
     stats["staggered_units_merged"] = staggered
     stats["peyyala_contiguous_readings"] = peyyala_contiguous
+    stats["truncations_without_marker_reclassified"] = truncations_undone
     stats["displaced_formula_repairs"] = displaced
     stats["split_word_units_merged"] = split_words
     stats["line_units_merged"] = line_units
@@ -1834,6 +1854,67 @@ def _base_mark_adjacent(e, marks, base, reach=2):
     the window (sn22.85 Ee 'ham āvuso' / Se 'ahamāvuso' is a word division)."""
     return any(base in ws and m0 - e["pts"][1] <= reach and e["pts"][0] - m1 <= reach
                for m0, m1, ws in marks)
+
+
+def _marker_positions(app) -> list:
+    return sorted(e["pts"][0] for e in app
+                  if any(PEYYALA_TOKEN in (r.get("_keys") or ()) for r in e["readings"]))
+
+
+def _near_marker(e, mk, window) -> bool:
+    import bisect
+    k = bisect.bisect_left(mk, e["pts"][0] - window)
+    return k < len(mk) and mk[k] <= e["pts"][1] + window
+
+
+def _evident_truncation(base_keys, rdg_keys) -> bool:
+    """A cut that is evidently an abbreviation even without a marker: the
+    shorter word ends in a consonant other than ṃ (no Pāli word does: PTS
+    'thullaccayāp' for 'thullaccayāpattikkhandhena'), or the longer is the
+    shorter plus 'nidānaṃ' (the nidāna formula abbreviated to its place name:
+    'Sāvatthi' / 'Sāvatthinidānaṃ')."""
+    for x, y in zip(base_keys, rdg_keys):
+        if x == y:
+            continue
+        s_, l_ = (x, y) if len(x) < len(y) else (y, x)
+        if not l_.startswith(s_[:3]):
+            continue
+        if s_ and s_[-1] not in "aāiīuūeoṃ" and l_.startswith(s_):
+            return True
+        if l_.endswith("nidānaṃ") and _stem_key(l_[:-len("nidānaṃ")]) == _stem_key(s_):
+            return True
+    return False
+
+
+def _truncation_needs_marker(app) -> int:
+    """A word cut short counts as an abbreviation (peyyāla, feature
+    'truncation') only in the densely abbreviated books (Yamaka, Paṭṭhāna;
+    collate_tokens(dense_abbreviation=True)) or with a marker at most
+    PEYYALA_WINDOW base words away; elsewhere it is classified as an ordinary
+    reading (paññā / paññāpanaṃ is lexical, pātur / pāturahosi word division).
+    Returns the number of readings reclassified."""
+    mk = _marker_positions(app)
+    n = 0
+    for e in app:
+        if _near_marker(e, mk, PEYYALA_WINDOW):
+            continue
+        base_r = next(r for r in e["readings"] if r.get("base"))
+        changed = False
+        for r in e["readings"]:
+            if r.get("category") == "peyyala" and "truncation" in (r.get("features") or []) \
+                    and r.get("_keys") is not None and not _evident_truncation(base_r["_keys"], r["_keys"]):
+                cat, feats = classify_reading(base_r["_keys"], r["_keys"], allow_truncation=False)
+                if cat:
+                    r["category"] = cat
+                    if feats and feats != [cat]:
+                        r["features"] = feats
+                    else:
+                        r.pop("features", None)
+                    n += len(r["wits"])
+                    changed = True
+        if changed:
+            _recategorize(e)
+    return n
 
 
 PEYYALA_OWN_REACH = 3
@@ -1924,10 +2005,14 @@ def _peyyala_contiguous(app, toks, base="pts", reach=PEYYALA_OWN_REACH):
                                 _split_reading(e, r, hit, "addition")
                                 n += len(hit)
         i = j + 1
+    mk_all = _marker_positions(app)
     changed = True
     while changed:
         changed = False
         for i, e in enumerate(app):
+            # no chaining beyond the documented window from an actual marker
+            if not _near_marker(e, mk_all, PEYYALA_WIDE_WINDOW):
+                continue
             near = [app[j] for j in (i - 1, i + 1) if 0 <= j < len(app)
                     and (app[j]["pts"][0] - e["pts"][1] <= 1 if j > i else e["pts"][0] - app[j]["pts"][1] <= 1)]
             pw = set().union(*[peyyala_wits(x) for x in near]) if near else set()
@@ -2016,16 +2101,19 @@ def _peyyala_runs(app, base="pts"):
 
 
 _HEADING_WORD_RE = re.compile(
-    r"(?:vaggo|vaggā|vaggaṃ|vaggassa|vagge|suttaṃ|suttāni|suttanto|sutta|uddānaṃ|uddānagāthā|"
-    r"niṭṭhito|niṭṭhitā|niṭṭhitaṃ|samatto|samattā|samattaṃ|paṇṇāsako|paṇṇāsakaṃ|"
-    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo|jātakaṃ|[aā]padānaṃ|ṭhapanā|catukkaṃ|cakukkaṃ|"
-    # colophon ordinals: paṭhamaṃ .. dasamaṃ, ekādasamaṃ .., vīsatimaṃ, tiṃsatimaṃ
-    r"paṭhamaṃ|dutiyaṃ|tatiyaṃ|catutthaṃ|pañcamaṃ|chaṭṭhaṃ|sattamaṃ|aṭṭhamaṃ|navamaṃ|"
-    r"dasamaṃ|[a-zāīūṭḍṇṅñṃḷ]+dasamaṃ|vīsatimaṃ|tiṃsatimaṃ)$")
+    # title words only; ordinals (paṭhamaṃ jhānaṃ, dutiyaṃ pi), suttanto, and
+    # samattaṃ are ordinary words of running text and are never title evidence
+    r"(?:vaggo|vaggā|vaggaṃ|vaggassa|vagge|suttaṃ|suttāni|uddānaṃ|uddānagāthā|"
+    r"niṭṭhito|niṭṭhitā|niṭṭhitaṃ|paṇṇāsako|paṇṇāsakaṃ|"
+    r"nipāto|saṃyuttaṃ|bhāṇavāro|bhāṇavāraṃ|peyyālo|jātakaṃ|[aā]padānaṃ)$")
 
 
 def _is_title_reading(keys) -> bool:
-    return any(_HEADING_WORD_RE.search(k) for k in keys)
+    """A title reading: a title word that ends the reading or stands after its
+    first word (a title is 'X-suttaṃ', 'X vaggo', 'X niṭṭhitaṃ'; 'Suttaṃ
+    geyyaṃ veyyākaraṇaṃ …' begins a list in running text)."""
+    keys = list(keys)
+    return any(_HEADING_WORD_RE.search(k) for k in (keys if len(keys) == 1 else keys[1:]))
 
 
 def _markup_heading(e, sc_heading) -> bool:
@@ -2073,6 +2161,27 @@ def _markup_heading(e, sc_heading) -> bool:
             return True
         _recategorize(e)
     return False
+
+
+TITLE_MAX_WORDS = 4
+
+
+def _title_words_apply(e, sc_heading) -> bool:
+    """The title-word fallback is used only where the markup cannot decide and
+    the place can structurally be a title: never when M has words here in a
+    segment the markup marks as body text (DN 1 'paṭhamajjhānaṃ' / 'paṭhamaṃ
+    jhānaṃ'), and only for short readings (a title is a few words, not a
+    clause)."""
+    words = re.findall(r"[^\W\d_]+", e.get("base", ""))
+    if words and all(len(w) >= 3 and w.isupper() for w in words):
+        return True        # a PTS heading printed in capitals
+    if sc_heading is not None:
+        mask, _ = sc_heading
+        loc = e.get("loc", {}).get("sc")
+        if loc is not None and loc[1] > loc[0] and mask and not all(mask[loc[0]:loc[1]]):
+            return False
+    lens = [len(r.get("_keys") or ()) for r in e["readings"]]
+    return max(lens, default=0) <= TITLE_MAX_WORDS
 
 
 def _is_heading(e) -> bool:

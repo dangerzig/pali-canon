@@ -1,6 +1,7 @@
 {
  "schema": "collation/2",
- "algorithm_version": "2.7.4",
+ "algorithm_version": "2.8.1",
+ "sc_segments_realigned": false,
  "id": "an7_645-1124",
  "collection": "an",
  "base": "pts",
@@ -79,17 +80,16 @@
   "units": 81,
   "varying_units": 59,
   "entries": 58,
-  "heading_entries": 9,
+  "heading_entries": 8,
   "heading_entries_by": {
-   "markup": 8,
-   "title_words": 1
+   "markup": 8
   },
   "heading_readings_flagged": 0,
   "entries_by_category": {
    "orthographic": 2,
    "word_division": 2,
    "morphological": 0,
-   "lexical": 2,
+   "lexical": 3,
    "omission": 0,
    "addition": 0,
    "peyyala": 43
@@ -99,16 +99,18 @@
     "agrees_with_base": 23,
     "peyyala": 24,
     "orthographic": 1,
-    "word_division": 1
+    "word_division": 1,
+    "lexical": 1
    },
    "vri": {
     "agrees_with_base": 24,
     "peyyala": 23,
     "orthographic": 1,
-    "word_division": 1
+    "word_division": 1,
+    "lexical": 1
    },
    "bjt": {
-    "lexical": 2,
+    "lexical": 3,
     "peyyala": 18,
     "agrees_with_base": 26,
     "orthographic": 2,
@@ -118,20 +120,28 @@
     "agrees_with_base": 21,
     "peyyala": 26,
     "orthographic": 1,
-    "word_division": 1
+    "word_division": 1,
+    "lexical": 1
    }
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 1
+    "base_reading": 2
+   },
+   "sc": {
+    "lexical": 1
+   },
+   "vri": {
+    "lexical": 1
    },
    "bjt": {
-    "lexical": 2,
+    "lexical": 3,
     "peyyala": 17,
     "word_division": 1
    },
    "thai": {
-    "peyyala": 3
+    "peyyala": 3,
+    "lexical": 1
    }
   },
   "tokens_by_witness": {
@@ -141,11 +151,13 @@
    "thai": {}
   },
   "weak_pairings": {
-   "bjt": 2
+   "bjt": 3,
+   "thai": 1
   },
   "boundary_slips_suppressed": 1,
   "staggered_units_merged": 0,
   "peyyala_contiguous_readings": 1,
+  "truncations_without_marker_reclassified": 0,
   "displaced_formula_repairs": 0,
   "split_word_units_merged": 0,
   "line_units_merged": 3,
@@ -280,7 +292,7 @@
 {"pts":[51,51],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","vri","thai"],"base":true},{"text":"…pe…","wits":["sc","bjt"],"category":"peyyala","dpd":["form"]}],"loc":{"sc":[28,29],"vri":[28,28],"bjt":[97,98],"thai":[25,25]},"page":"A iv 148","sc_seg":"an7.645-1124:1.25","n":48},
 {"pts":[52,54],"base":"satta dhammā","category":"word_division","categories":["word_division"],"readings":[{"text":"satta dhammā","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form","form"]},{"text":"sattadhammā","wits":["bjt"],"category":"word_division","singular":true,"dpd":["sandhi"]}],"loc":{"sc":[30,32],"vri":[29,31],"bjt":[99,100],"thai":[26,28]},"page":"A iv 148","sc_seg":"an7.645-1124:1.26","n":49},
 {"pts":[54,56],"base":"bhāvetabbā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"bhāvetabbā ti","wits":["pts","bjt"],"base":true,"dpd":["form","form"]},{"text":"bhāvetabbā”ti","wits":["sc","vri","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[32,33],"vri":[31,32],"bjt":[100,102],"thai":[28,29]},"page":"A iv 148","sc_seg":"an7.645-1124:1.26","n":50},
-{"pts":[56,67],"base":"Idam avoca Bhagavā Attamanā te bhikkhū Bhagavato bhāsitaṃ abhinandun ti Sattakanipāto","category":"lexical","categories":["lexical"],"readings":[{"text":"Idam avoca Bhagavā Attamanā te bhikkhū Bhagavato bhāsitaṃ abhinandun ti Sattakanipāto","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form","form","form","form","form","form","form",null,"form","form"]},{"text":"Idamavoca bhagavā Attamanā te bhikkhū bhagavato bhāsitaṃ abhinandunti","wits":["sc"],"category":"lexical","features":["lexical","word_division"],"sim":0.833,"singular":true,"dpd":["form","form","form","form","form","form","form","form"]},{"text":"Idamavoca bhagavā Attamanā te bhikkhū bhagavato bhāsitaṃ abhinandunti Sattakanipātapāḷi","wits":["vri"],"category":"lexical","features":["lexical","word_division"],"sim":0.934,"singular":true,"dpd":["form","form","form","form","form","form","form","form","form"]},{"text":"Rāgādipeyyālaṃ niṭṭhitaṃ Rāgapadato paṭṭhāya pamādapadapariyantesu sattarasasu padesu ekamekaṃ abhiññāyādī dasapadehi yojetvā sattadhammā bhāvetabbā ti niddiṭṭhehi tīhi sattabojjhaṅga satta aniccasaññādi satta asubhasaññādī suttehi paccekaṃ ghaṭitāni sabbasuttāni dasādhikapañcasatāsi honti Suttantapiṭake Aṅguttaranikāyo","wits":["bjt"],"category":"lexical","features":["lexical","word_division"],"sim":0.211,"weak_pairing":true,"singular":true,"dpd":["sandhi","form","sandhi","form","sandhi","form","form","form",null,"form","form","sandhi","form","form","form","form","form","form","sandhi","form",null,"form","form","form","form",null,"form","form","form"]},{"text":"sattakanipāto","wits":["thai"],"category":"lexical","features":["lexical","word_division"],"sim":0.167,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[33,41],"vri":[32,41],"bjt":[102,131],"thai":[29,30]},"page":"A iv 149","sc_seg":"an7.645-1124:2.1","heading":true,"heading_by":"title_words","n":51},
+{"pts":[56,67],"base":"Idam avoca Bhagavā Attamanā te bhikkhū Bhagavato bhāsitaṃ abhinandun ti Sattakanipāto","category":"lexical","categories":["lexical"],"readings":[{"text":"Idam avoca Bhagavā Attamanā te bhikkhū Bhagavato bhāsitaṃ abhinandun ti Sattakanipāto","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form","form","form","form","form","form","form",null,"form","form"]},{"text":"Idamavoca bhagavā Attamanā te bhikkhū bhagavato bhāsitaṃ abhinandunti","wits":["sc"],"category":"lexical","features":["lexical","word_division"],"sim":0.833,"singular":true,"dpd":["form","form","form","form","form","form","form","form"]},{"text":"Idamavoca bhagavā Attamanā te bhikkhū bhagavato bhāsitaṃ abhinandunti Sattakanipātapāḷi","wits":["vri"],"category":"lexical","features":["lexical","word_division"],"sim":0.934,"singular":true,"dpd":["form","form","form","form","form","form","form","form","form"]},{"text":"Rāgādipeyyālaṃ niṭṭhitaṃ Rāgapadato paṭṭhāya pamādapadapariyantesu sattarasasu padesu ekamekaṃ abhiññāyādī dasapadehi yojetvā sattadhammā bhāvetabbā ti niddiṭṭhehi tīhi sattabojjhaṅga satta aniccasaññādi satta asubhasaññādī suttehi paccekaṃ ghaṭitāni sabbasuttāni dasādhikapañcasatāsi honti Suttantapiṭake Aṅguttaranikāyo","wits":["bjt"],"category":"lexical","features":["lexical","word_division"],"sim":0.211,"weak_pairing":true,"singular":true,"dpd":["sandhi","form","sandhi","form","sandhi","form","form","form",null,"form","form","sandhi","form","form","form","form","form","form","sandhi","form",null,"form","form","form","form",null,"form","form","form"]},{"text":"sattakanipāto","wits":["thai"],"category":"lexical","features":["lexical","word_division"],"sim":0.167,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[33,41],"vri":[32,41],"bjt":[102,131],"thai":[29,30]},"page":"A iv 149","sc_seg":"an7.645-1124:2.1","n":51},
 {"pts":[67,67],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","bjt"],"base":true},{"text":"niṭṭhito","wits":["thai"],"category":"peyyala","singular":true,"dpd":["form"],"features":["addition","expansion"]}],"loc":{"sc":[41,41],"vri":[41,41],"bjt":[131,131],"thai":[30,31]},"page":"A iv 149","sc_seg":"an7.645-1124:2.3","heading":true,"heading_by":"markup","n":52},
 {"pts":[67,68],"base":"samatto","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"samatto","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc"],"category":"omission","singular":true},{"text":"niṭṭhitā","wits":["vri"],"category":"lexical","sim":0.143,"weak_pairing":true,"singular":true,"dpd":["form"]},{"text":"Pañcamo","wits":["bjt"],"category":"lexical","sim":0.571,"singular":true,"dpd":["form"]},{"text":"suttantapiṭake","wits":["thai"],"category":"lexical","sim":0.385,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[41,41],"vri":[41,42],"bjt":[131,132],"thai":[31,32]},"page":"A iv 149","sc_seg":"an7.645-1124:2.3","heading":true,"heading_by":"markup","n":53},
 {"pts":[68,68],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","bjt"],"base":true},{"text":"aṅguttaranikāyassa","wits":["thai"],"category":"peyyala","singular":true,"dpd":["form"],"features":["addition","expansion"]}],"loc":{"sc":[41,41],"vri":[42,42],"bjt":[132,132],"thai":[32,33]},"page":"A iv 150","sc_seg":"an7.645-1124:2.3","heading":true,"heading_by":"markup","n":54},
