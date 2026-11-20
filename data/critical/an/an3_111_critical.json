@@ -48,12 +48,13 @@
   "varying_units": 14,
   "entries": 13,
   "heading_entries": 0,
+  "heading_readings_flagged": 1,
   "entries_by_category": {
    "orthographic": 0,
    "word_division": 2,
    "morphological": 1,
-   "lexical": 1,
-   "omission": 1,
+   "lexical": 0,
+   "omission": 2,
    "addition": 1,
    "peyyala": 7
   },
@@ -63,16 +64,14 @@
     "morphological": 1,
     "omission": 1,
     "word_division": 2,
-    "addition": 1,
-    "lexical": 1
+    "addition": 1
    },
    "vri": {
     "peyyala": 7,
     "morphological": 1,
     "omission": 1,
     "word_division": 2,
-    "addition": 1,
-    "lexical": 1
+    "addition": 1
    },
    "bjt": {
     "peyyala": 7,
@@ -118,10 +117,7 @@
     "added_tokens": 1
    }
   },
-  "weak_pairings": {
-   "sc": 1,
-   "vri": 1
-  },
+  "weak_pairings": {},
   "boundary_slips_suppressed": 1,
   "boundary_slip_readings_flagged": 0
  },
@@ -148,10 +144,10 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T02:52:42.834897+00:00",
+  "generated_at": "2026-11-20T05:04:15.544855+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/an/an3_111_collation.json",
-  "collation_algorithm_version": "2.3.4",
+  "collation_algorithm_version": "2.4.5",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
@@ -167,6 +163,6 @@
 {"pts":[130,131],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"sukhavipākaṃ","wits":["sc","vri","bjt","thai"],"category":"peyyala","features":["expansion"],"dpd":["form"]}],"loc":{"sc":[160,161],"vri":[160,161],"bjt":[160,161],"thai":[160,161]},"page":"A i 101","sc_seg":"an3.111:2.5","n":10},
 {"pts":[131,131],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts"],"base":true,"singular":true},{"text":"taṃ kammaṃ kammanirodhāya saṃvattati na taṃ kammaṃ kammasamudayāya saṃvattati","wits":["sc","vri","thai"],"category":"peyyala","dpd":["form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]},{"text":"taṃ kammaṃ kammanirodhāya saṃvattati Na taṃ kammā kammasamudayāya saṃvattati","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[161,170],"vri":[161,170],"bjt":[161,170],"thai":[161,170]},"page":"A i 101","sc_seg":"an3.111:2.5","n":11},
 {"pts":[162,164],"base":"samudayāyā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"samudayāyā ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"samudayāyā”ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[201,202],"vri":[201,202],"bjt":[201,202],"thai":[201,202]},"page":"A i 101","sc_seg":"an3.111:2.7","n":12},
-{"pts":[164,165],"base":"Tīṇ'","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Tīṇ'","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Navamaṃ","wits":["sc","vri"],"category":"lexical","sim":0.143,"weak_pairing":true,"dpd":["form"]},{"text":"","wits":["bjt","thai"],"category":"omission"}],"loc":{"sc":[202,203],"vri":[202,203],"bjt":[202,202],"thai":[202,202]},"page":"A i 264","sc_seg":"an3.111:2.8","n":13}
+{"pts":[164,165],"base":"Tīṇ'","category":"omission","categories":["omission"],"readings":[{"text":"Tīṇ'","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Navamaṃ","wits":["sc","vri"],"category":"lexical","sim":0.143,"weak_pairing":true,"dpd":["form"],"heading":true},{"text":"","wits":["bjt","thai"],"category":"omission"}],"loc":{"sc":[202,203],"vri":[202,203],"bjt":[202,202],"thai":[202,202]},"page":"A i 264","sc_seg":"an3.111:2.8","n":13}
  ]
 }

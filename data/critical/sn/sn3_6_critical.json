@@ -47,13 +47,14 @@
   "units": 136,
   "varying_units": 79,
   "entries": 31,
-  "heading_entries": 1,
+  "heading_entries": 0,
+  "heading_readings_flagged": 2,
   "entries_by_category": {
    "orthographic": 6,
    "word_division": 8,
    "morphological": 2,
    "lexical": 1,
-   "omission": 0,
+   "omission": 1,
    "addition": 1,
    "peyyala": 12
   },
@@ -65,7 +66,8 @@
     "lexical": 1,
     "morphological": 1,
     "peyyala": 16,
-    "agrees_with_base": 1
+    "agrees_with_base": 1,
+    "omission": 1
    },
    "vri": {
     "addition": 1,
@@ -74,7 +76,8 @@
     "lexical": 1,
     "morphological": 1,
     "peyyala": 16,
-    "agrees_with_base": 1
+    "agrees_with_base": 1,
+    "omission": 1
    },
    "bjt": {
     "word_division": 8,
@@ -95,7 +98,7 @@
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 18
+    "base_reading": 19
    },
    "bjt": {
     "morphological": 1,
@@ -106,10 +109,12 @@
   },
   "tokens_by_witness": {
    "sc": {
-    "added_tokens": 1
+    "added_tokens": 1,
+    "omitted_base_tokens": 1
    },
    "vri": {
-    "added_tokens": 1
+    "added_tokens": 1,
+    "omitted_base_tokens": 1
    },
    "bjt": {},
    "thai": {}
@@ -141,10 +146,10 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T02:52:42.834897+00:00",
+  "generated_at": "2026-11-20T05:04:15.544855+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/sn/sn3_6_collation.json",
-  "collation_algorithm_version": "2.3.4",
+  "collation_algorithm_version": "2.4.5",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
@@ -178,6 +183,6 @@
 {"pts":[114,118],"base":"āpajjanti sattesu ca vippaṭipajjantīti","category":"peyyala","categories":["peyyala"],"readings":[{"text":"āpajjanti sattesu ca vippaṭipajjantīti","wits":["pts","bjt"],"base":true,"dpd":["form","form","form","form"]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala","features":["omission","expansion"]}],"loc":{"sc":[117,117],"vri":[117,117],"bjt":[111,115],"thai":[115,115]},"page":"S i 74","sc_seg":"sn3.6:3.1","n":28},
 {"pts":[127,129],"base":"kūṭam va","category":"word_division","categories":["word_division"],"readings":[{"text":"kūṭam va","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"kūṭaṃva","wits":["sc","vri","bjt","thai"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form"]}],"loc":{"sc":[126,127],"vri":[126,127],"bjt":[124,125],"thai":[124,125]},"page":"S i 74","sc_seg":"sn3.6:3.4","n":29},
 {"pts":[135,137],"base":"pāpako ti","category":"word_division","categories":["word_division"],"readings":[{"text":"pāpako ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"pāpako”ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[133,134],"vri":[133,134],"bjt":[131,132],"thai":[131,132]},"page":"S i 74","sc_seg":"sn3.6:3.6","n":30},
-{"pts":[137,138],"base":"Atthakaraṇa","category":"lexical","categories":["lexical","omission","peyyala"],"readings":[{"text":"Atthakaraṇa","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"omission"},{"text":"Atthakaraṇasuttaṃ","wits":["bjt"],"category":"peyyala","features":["truncation"],"singular":true,"dpd":["sandhi"]},{"text":"sattamaṃ","wits":["thai"],"category":"lexical","sim":0.3,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[134,134],"vri":[134,134],"bjt":[132,133],"thai":[132,133]},"page":"S i 74","sc_seg":"sn3.6:3.6","heading":true,"n":31}
+{"pts":[137,138],"base":"Atthakaraṇa","category":"omission","categories":["omission"],"readings":[{"text":"Atthakaraṇa","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"omission"},{"text":"Atthakaraṇasuttaṃ","wits":["bjt"],"category":"peyyala","features":["truncation"],"singular":true,"dpd":["sandhi"],"heading":true},{"text":"sattamaṃ","wits":["thai"],"category":"lexical","sim":0.3,"weak_pairing":true,"singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[134,134],"vri":[134,134],"bjt":[132,133],"thai":[132,133]},"page":"S i 74","sc_seg":"sn3.6:3.6","n":31}
  ]
 }

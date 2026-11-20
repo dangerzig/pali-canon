@@ -47,13 +47,14 @@
   "units": 21,
   "varying_units": 4,
   "entries": 3,
-  "heading_entries": 1,
+  "heading_entries": 0,
+  "heading_readings_flagged": 2,
   "entries_by_category": {
    "orthographic": 0,
    "word_division": 1,
    "morphological": 0,
    "lexical": 1,
-   "omission": 0,
+   "omission": 1,
    "addition": 0,
    "peyyala": 0
   },
@@ -72,19 +73,25 @@
    },
    "thai": {
     "agrees_with_base": 1,
-    "word_division": 1
+    "word_division": 1,
+    "omission": 1
    }
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 1
+    "base_reading": 2
+   },
+   "thai": {
+    "omission": 1
    }
   },
   "tokens_by_witness": {
    "sc": {},
    "vri": {},
    "bjt": {},
-   "thai": {}
+   "thai": {
+    "omitted_base_tokens": 1
+   }
   },
   "weak_pairings": {},
   "boundary_slips_suppressed": 1,
@@ -113,15 +120,15 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T02:52:42.834897+00:00",
+  "generated_at": "2026-11-20T05:04:15.544855+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/an/an4_133_collation.json",
-  "collation_algorithm_version": "2.3.4",
+  "collation_algorithm_version": "2.4.5",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
 {"pts":[9,10],"base":"vipacitaññū","category":"lexical","categories":["lexical"],"readings":[{"text":"vipacitaññū","wits":["pts","bjt","thai"],"base":true,"dpd":["variant"]},{"text":"vipañcitaññū","wits":["sc","vri"],"category":"lexical","sim":0.917,"dpd":["form"]}],"loc":{"sc":[9,10],"vri":[9,10],"bjt":[9,10],"thai":[9,10]},"page":"A ii 1","sc_seg":"an4.133:1.3","n":1},
 {"pts":[19,21],"base":"lokasmin ti","category":"word_division","categories":["word_division"],"readings":[{"text":"lokasmin ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"lokasmin”ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[19,20],"vri":[19,20],"bjt":[19,20],"thai":[19,20]},"page":"A ii 1","sc_seg":"an4.133:1.4","n":2},
-{"pts":[21,22],"base":"Cattāro","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Cattāro","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Tatiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.286,"weak_pairing":true,"dpd":["form"]},{"text":"Phalupajivīpuggalasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.091,"weak_pairing":true,"singular":true,"dpd":[null]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[20,21],"vri":[20,21],"bjt":[20,21],"thai":[20,20]},"page":"A ii 1","sc_seg":"an4.133:1.5","heading":true,"n":3}
+{"pts":[21,22],"base":"Cattāro","category":"omission","categories":["omission"],"readings":[{"text":"Cattāro","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Tatiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.286,"weak_pairing":true,"dpd":["form"],"heading":true},{"text":"Phalupajivīpuggalasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.091,"weak_pairing":true,"singular":true,"dpd":[null],"heading":true},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[20,21],"vri":[20,21],"bjt":[20,21],"thai":[20,20]},"page":"A ii 1","sc_seg":"an4.133:1.5","n":3}
  ]
 }

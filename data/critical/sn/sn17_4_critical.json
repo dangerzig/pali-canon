@@ -48,48 +48,53 @@
   "varying_units": 24,
   "entries": 24,
   "heading_entries": 1,
+  "heading_readings_flagged": 1,
   "entries_by_category": {
    "orthographic": 6,
    "word_division": 4,
-   "morphological": 0,
+   "morphological": 1,
    "lexical": 1,
-   "omission": 2,
+   "omission": 1,
    "addition": 0,
    "peyyala": 10
   },
   "readings_by_witness": {
    "sc": {
     "peyyala": 4,
-    "agrees_with_base": 11,
+    "morphological": 1,
+    "agrees_with_base": 10,
     "orthographic": 4,
     "lexical": 1,
     "word_division": 3
    },
    "vri": {
     "peyyala": 5,
+    "morphological": 1,
     "orthographic": 4,
-    "agrees_with_base": 10,
+    "agrees_with_base": 9,
     "lexical": 1,
     "word_division": 3
    },
    "bjt": {
-    "omission": 2,
-    "peyyala": 8,
+    "omission": 1,
+    "morphological": 1,
     "agrees_with_base": 3,
     "orthographic": 5,
+    "peyyala": 7,
     "lexical": 1,
     "word_division": 4
    },
    "thai": {
     "peyyala": 4,
-    "agrees_with_base": 11,
+    "morphological": 1,
+    "agrees_with_base": 10,
     "orthographic": 5,
     "word_division": 3
    }
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 9
+    "base_reading": 10
    },
    "vri": {
     "peyyala": 1
@@ -97,15 +102,14 @@
    "bjt": {
     "peyyala": 6,
     "orthographic": 3,
-    "word_division": 1,
-    "omission": 1
+    "word_division": 1
    }
   },
   "tokens_by_witness": {
    "sc": {},
    "vri": {},
    "bjt": {
-    "omitted_base_tokens": 2
+    "omitted_base_tokens": 1
    },
    "thai": {}
   },
@@ -136,15 +140,15 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T02:52:42.834897+00:00",
+  "generated_at": "2026-11-20T05:04:15.544855+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/sn/sn17_4_collation.json",
-  "collation_algorithm_version": "2.3.4",
+  "collation_algorithm_version": "2.4.5",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
 {"pts":[0,1],"base":"Dīghalomi","category":"omission","categories":["omission","peyyala"],"readings":[{"text":"Dīghalomi","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala","features":["omission","expansion"]},{"text":"","wits":["bjt"],"category":"omission"}],"loc":{"sc":[0,0],"vri":[0,0],"bjt":[0,0],"thai":[0,0]},"page":"S ii 225","sc_seg":"sn17.4:1.1","n":1},
-{"pts":[1,2],"base":"Sāvatthi","category":"peyyala","categories":["peyyala"],"readings":[{"text":"Sāvatthi","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Sāvatthiyaṃ","wits":["sc","vri","bjt","thai"],"category":"peyyala","dpd":["form"],"features":["morphological","expansion"]}],"loc":{"sc":[0,1],"vri":[0,1],"bjt":[0,1],"thai":[0,1]},"page":"S ii 225","sc_seg":"sn17.4:1.1","n":2},
+{"pts":[1,2],"base":"Sāvatthi","category":"morphological","categories":["morphological"],"readings":[{"text":"Sāvatthi","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Sāvatthiyaṃ","wits":["sc","vri","bjt","thai"],"category":"morphological","dpd":["form"]}],"loc":{"sc":[0,1],"vri":[0,1],"bjt":[0,1],"thai":[0,1]},"page":"S ii 225","sc_seg":"sn17.4:1.1","n":2},
 {"pts":[2,2],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","bjt"],"base":true},{"text":"viharati","wits":["sc","vri","thai"],"category":"peyyala","dpd":["form"],"features":["addition","expansion"]}],"loc":{"sc":[1,2],"vri":[1,2],"bjt":[1,1],"thai":[1,2]},"page":"S ii 225","sc_seg":"sn17.4:1.1","n":3},
 {"pts":[2,2],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","bjt","thai"],"base":true},{"text":"…pe…","wits":["vri"],"category":"peyyala","singular":true,"dpd":["form"]}],"loc":{"sc":[1,1],"vri":[2,3],"bjt":[1,1],"thai":[1,1]},"page":"S ii 225","sc_seg":"sn17.4:1.1","n":4},
 {"pts":[2,3],"base":"Dāruno","category":"orthographic","categories":["orthographic"],"readings":[{"text":"Dāruno","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Dāruṇo","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["retroflex_dental"],"dpd":["form"]}],"loc":{"sc":[2,3],"vri":[3,4],"bjt":[1,2],"thai":[2,3]},"page":"S ii 225","sc_seg":"sn17.4:1.2","n":5},
@@ -164,8 +168,8 @@
 {"pts":[64,65],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"uppanno","wits":["bjt"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"]}],"loc":{"sc":[63,64],"vri":[64,65],"bjt":[82,83],"thai":[63,64]},"page":"S ii 225","sc_seg":"sn17.4:1.7","n":19},
 {"pts":[65,65],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"no uppannolābhasakkārasiloko cittaṃ pariyādāya ṭhassatī''ti","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form",null,"form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[64,64],"vri":[65,65],"bjt":[83,88],"thai":[64,64]},"page":"S ii 225","sc_seg":"sn17.4:1.8","n":20},
 {"pts":[65,66],"base":"Evañhi","category":"word_division","categories":["word_division"],"readings":[{"text":"Evañhi","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"Evaṃ hi","wits":["bjt"],"category":"word_division","features":["word_division","orthographic"],"singular":true,"dpd":["form","form"]}],"loc":{"sc":[64,65],"vri":[65,66],"bjt":[88,90],"thai":[64,65]},"page":"S ii 225","sc_seg":"sn17.4:1.8","n":21},
-{"pts":[69,70],"base":"Catutthaṃ","category":"omission","categories":["omission"],"readings":[{"text":"Catutthaṃ","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"","wits":["bjt"],"category":"omission","singular":true}],"loc":{"sc":[68,69],"vri":[69,70],"bjt":[93,93],"thai":[68,69]},"page":"S ii 225","sc_seg":"sn17.4:1.9","n":22},
-{"pts":[70,71],"base":"Piḷhika","category":"lexical","categories":["lexical","peyyala"],"readings":[{"text":"Piḷhika","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala","features":["omission","expansion"]},{"text":"Mīḷhakasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.417,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[69,69],"vri":[70,70],"bjt":[93,94],"thai":[69,69]},"page":"S ii 225","sc_seg":"sn17.4:1.9","heading":true,"n":23},
+{"pts":[69,70],"base":"Catutthaṃ","category":"omission","categories":["omission"],"readings":[{"text":"Catutthaṃ","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"","wits":["bjt"],"category":"omission","singular":true}],"loc":{"sc":[68,69],"vri":[69,70],"bjt":[93,93],"thai":[68,69]},"page":"S ii 225","sc_seg":"sn17.4:1.9","heading":true,"n":22},
+{"pts":[70,71],"base":"Piḷhika","category":"peyyala","categories":["peyyala"],"readings":[{"text":"Piḷhika","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala","features":["omission","expansion"]},{"text":"Mīḷhakasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.417,"weak_pairing":true,"singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[69,69],"vri":[70,70],"bjt":[93,94],"thai":[69,69]},"page":"S ii 225","sc_seg":"sn17.4:1.9","n":23},
 {"pts":[71,72],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri","bjt","thai"],"category":"peyyala"}],"loc":{"sc":[69,69],"vri":[70,70],"bjt":[94,94],"thai":[69,69]},"page":"S ii 225","sc_seg":"sn17.4:1.9","n":24}
  ]
 }

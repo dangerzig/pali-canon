@@ -47,13 +47,14 @@
   "units": 14,
   "varying_units": 6,
   "entries": 6,
-  "heading_entries": 1,
+  "heading_entries": 0,
+  "heading_readings_flagged": 2,
   "entries_by_category": {
    "orthographic": 4,
    "word_division": 1,
    "morphological": 0,
    "lexical": 0,
-   "omission": 0,
+   "omission": 1,
    "addition": 0,
    "peyyala": 0
   },
@@ -75,25 +76,29 @@
    "thai": {
     "orthographic": 2,
     "agrees_with_base": 2,
-    "word_division": 1
+    "word_division": 1,
+    "omission": 1
    }
   },
   "singular_readings": {
    "pts": {
-    "base_reading": 2
+    "base_reading": 3
    },
    "bjt": {
     "orthographic": 3
    },
    "thai": {
-    "orthographic": 1
+    "orthographic": 1,
+    "omission": 1
    }
   },
   "tokens_by_witness": {
    "sc": {},
    "vri": {},
    "bjt": {},
-   "thai": {}
+   "thai": {
+    "omitted_base_tokens": 1
+   }
   },
   "weak_pairings": {},
   "boundary_slips_suppressed": 0,
@@ -122,10 +127,10 @@
   }
  },
  "provenance": {
-  "generated_at": "2026-11-20T02:52:42.834897+00:00",
+  "generated_at": "2026-11-20T05:04:15.544855+00:00",
   "builder": "build_critical_edition.py",
   "collation_source": "data/collation/sn/sn48_22_collation.json",
-  "collation_algorithm_version": "2.3.4",
+  "collation_algorithm_version": "2.4.5",
   "dpd_source": "/Users/danzigmond/pali-canon-collation/data/dpd/dpd.db"
  },
  "apparatus": [
@@ -134,6 +139,6 @@
 {"pts":[5,6],"base":"Itthindriyam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"Itthindriyam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"Itthindriyaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[5,6],"vri":[5,6],"bjt":[5,6],"thai":[5,6]},"page":"S v 193","sc_seg":"sn48.22:1.3","n":3},
 {"pts":[11,12],"base":"tīṇi","category":"orthographic","categories":["orthographic"],"readings":[{"text":"tīṇi","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"tīni","wits":["bjt"],"category":"orthographic","features":["retroflex_dental"],"singular":true,"dpd":[null]}],"loc":{"sc":[11,12],"vri":[11,12],"bjt":[11,12],"thai":[11,12]},"page":"S v 193","sc_seg":"sn48.22:1.4","n":4},
 {"pts":[12,14],"base":"indriyānī ti","category":"word_division","categories":["word_division"],"readings":[{"text":"indriyānī ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"indriyānī”ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[12,13],"vri":[12,13],"bjt":[12,13],"thai":[12,13]},"page":"S v 193","sc_seg":"sn48.22:1.4","n":5},
-{"pts":[14,15],"base":"Ñāya","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Ñāya","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Dutiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.286,"weak_pairing":true,"dpd":["form"]},{"text":"Aññindriyasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.2,"weak_pairing":true,"singular":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[13,14],"vri":[13,14],"bjt":[13,14],"thai":[13,13]},"page":"S v 193","sc_seg":"sn48.22:1.5","heading":true,"n":6}
+{"pts":[14,15],"base":"Ñāya","category":"omission","categories":["omission"],"readings":[{"text":"Ñāya","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Dutiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.286,"weak_pairing":true,"dpd":["form"],"heading":true},{"text":"Aññindriyasuttaṃ","wits":["bjt"],"category":"lexical","sim":0.2,"weak_pairing":true,"singular":true,"dpd":["form"],"heading":true},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[13,14],"vri":[13,14],"bjt":[13,14],"thai":[13,13]},"page":"S v 193","sc_seg":"sn48.22:1.5","n":6}
  ]
 }
