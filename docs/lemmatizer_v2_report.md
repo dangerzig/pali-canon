@@ -240,6 +240,266 @@ PYTHONPATH=src python3 -m pytest tests/test_lemmatizer_v2.py
 `lemmatizer_v2_report.py` caches each stage under `work/lemmatizer_v2/` and
 resumes after an interruption.
 
+## v2.4 (round 12)
+
+Round 12 (`~/pali-papers/lre/code-review-2026-11/ROUND12.md`) asked for six fixes from an error analysis; no items were given, so every case was found with corpus concordances (`work/lemmatizer_v2/r12/`) and DPD. They are a new rule set, `V24_FIXES` = {`variants`, `names`, `agent`, `verbforms`, `assu`, `nana`}; `--v23` (`V23_RULES`, the v2.2 rule set under which v2.3 changed code) with the v2.3 prior table reproduces v2.3 exactly, and `--v21`/`--v2` are unaffected. Each rule has tests in `TestRound12` (and `TestRound12Folds`) in `tests/test_lemmatizer_v2.py`. No rule keys on a text, sutta, segment, or token position. The held-out gold set and the blind evaluation sample were not opened, and DPD's example and source fields were not used (the new code reads `meaning_1`/`meaning_2`, `root_key`, `root_sign`, `inflections`, and the lookup grammar).
+
+Precision was measured on 40 random affected tokens per rule (40 random groups for `variants`), with fresh seeds, on the final code and data, each judged by me in context. The bar was 38/40. Two rules failed it on their first version and were narrowed and remeasured (below); none was dropped.
+
+| Rule | Tokens changed | Precision sample | Result |
+|---|---:|---|---|
+| variants | 5,541 (4,541 respelled + 1,000 knock-on) | 40 groups, seed 20261216 | **40/40** |
+| names | 144 | seed 20261221 | **38/40** (first version 33/40, seed 20261211) |
+| agent | 400 | seed 20261212 | **40/40** |
+| verbforms | 388 + 8 knock-on | seed 20261223 | **40/40** |
+| assu | 203 | seed 20261222 | **39/40** (first version 33/40, seed 20261214) |
+| nana | 645 | seed 20261215 | **40/40** |
+
+Samples: `docs/lemmatizer_v24_precision_<rule>_seed<N>.tsv`.
+
+### The rules
+
+- **variants: spelling-variant headwords (the main fix).**
+  - *Groups* (`scripts/build_lemma_variant_groups.py` -> `data/lemmatizer/lemma_variant_groups.json`): two DPD headwords (not form headwords, not letters/roots/suffixes/prefixes/sandhi/idioms) are linked when `variant_pair_reason` accepts them: the same part of speech; lemmas (homonym numbers stripped) that are equal under ONE kind of fold (`one_fold_apart`): every nasal before a consonant folded (the collation's orthographic ṁ/ṃ, ṅ/ṃ fold extended to all nasals), vowel length, gemination (jj/j, tth/th), or ḷ/l; the same first letter (an initial ā/a is the prefix ā-: *agā* "went" / *āgā* "came", *ayati*/*āyāti*); where both have roots, the same root and conjugation sign up to the folds (blocks causatives and passives: *kāriyamāna*/*kariyamāna*, *gāhetabba*/*gahetabba*, *labbhati*/*labhati*); and meanings that overlap (Jaccard of content words >= 0.5, or one meaning empty) and agree on negation, numbers, and "name of" (*alīna*/*allīna*, *satadhā*/*sattadhā*, *ghaṭikāra*/*ghaṭīkara*). Linked headwords form groups (connected components with two or more spellings): **1,602 groups, 3,263 headwords** (1,687 links of 6,082 candidate pairs). Words that READING_OVERRIDES handles (va) are left out.
+  - *False merges caught while building it:* *bhava*/*bhāva*, *kammabhava*/*kāmabhava*, *kāma*/*kamma* (pos and two folds), *sabbattha*/*sabbathā*, *satadhā*/*sattadhā*, *alīna*/*allīna*, *samaṃ* "evenly" / *sāmaṃ* "oneself" (a meaning of stopwords only, now compared word for word).
+  - *Canonical spelling:* the member with the larger corpus mass = `text_mass` (v2.3 tokens and split parts spelled as an inflection of that member only, i.e. how often the text uses the spelling) + `lemma_mass` (v2.3 tokens already given that lemma and pos); ties go to DPD's order. The lemma mass settles i/ī stems whose forms coincide (*itthī*, *hirī*, *sabrahmacārī* keep their citation forms).
+  - *Homonym guard:* a spelling that keeps other DPD headwords outside the group, and whose v2.3 tokens are mostly another part of speech, is not merged (`"merged": false`; 37 members), because priors are kept per lemma and its forms would then compete with an unrelated homograph: *pāda* 7 "foot" (nt) would pull *pāda* 1 (masc) towards *pada*; *kula* "family" would have absorbed *kulla*, a monk's name.
+  - *Applied* to free tokens, components, the Bug-B path, and context-rule readings (the variant map is keyed by DPD headword id, so an unrelated homonym of a merged spelling is untouched: *saṃkilesa* 2 "darkening" stays), and so to the EM candidate sets and the re-estimated prior table, as LEMMA_MERGES does for chandas. I did **not** add a `lemma_variants` token field; the group table carries the other spellings.
+  - *Precision (groups):* 40 random groups of the 1,565 that merge at least one spelling, seed 20261216: **40/40** are one word spelled two ways. On an earlier version of the table (seed 20261203) also 40/40.
+  - *Knock-on effects:* merging changes some candidate sets and priors. The largest: *anagāriyaṃ* (668 tokens) moves from DPD's *anagāriyā* (fem) to *anagāriya* (nt), both "homelessness" (neutral); *thīnaṃ* (15) from *thī* "woman" to *thina* "sloth" (better); *sahasā* (45) from *sahas* to the adverb *sahasā* (better); *sadhammakusala-* (39) is now split *sadhamma* + *kusala* and lemmatized *saddhamma* (DPD's sadhamma 1.1 and saddhamma 2.1, both "one's own teaching", are a group, but the lemma *saddhamma* is also "the true Dhamma"); *sūriyarasmi* (2) *sūriya* + *asmi* (worse).
+- **names: proper names after a title.**
+  - *Rule (`_context_v24`):* a free token right after a form of *āyasmant*, right before *nāma*, or right before a singular form of a title noun (bhikkhu, bhikkhunī, thera, therī, brāhmaṇa, paribbājaka, gahapati, upāsaka, upāsikā, devaputta, yakkha, kumāra, rāja, isi, sāmaṇera, sāmaṇerī, devatā, devī, licchavi, nāgarāja; singular = every DPD noun analysis is singular) takes the first DPD reading whose meaning says "name of" (after form resolution), unless its current reading is a function word or verb, already a name (*moggallāna*, *nāgasena*), or, before a title noun, an adjective or participle that modifies it (*sīlavā bhikkhu*). Plural nouns block it (*channaṃ bhikkhūnaṃ* stays "six").
+  - *Context words rejected:* bhante (before or after) brought in *kiṃ*, *tathā*, *ñātike*; they are not used.
+  - *First version* 33/40 (seed 20261211): six misses were the Vinaya's definitions *ukkaṭṭhaṃ nāma nāmaṃ* / *ukkaṭṭhā nāma jāti* ("the superior name/birth"), one *visāṇaṃ nāma*. *Narrowed:* no participle before *nāma*. *Final* **38/40** (seed 20261221); misses: *cetiyaṃ uttamaṃ nāma* (probably "the supreme shrine"), *mātā ca candimā nāma* (DPD offers only the masculine deity).
+  - 144 tokens, 41 types.
+- **agent: agent nouns in -tā hoti.**
+  - *Rule:* a free form in *-tā* followed (after at most one enclitic) by a singular form of hoti/bhavati or *siyā* (hoti, hotu, ahosi, ahu, hohiti, hessati, homi, hosi, bhavati, bhaveyya, siyā, …) is the agent noun in *-tar* when DPD offers one (*bhāsitā*, *kattā*, *paṭicchādetā*, *pūjetā*, *sotā*, *khantā*, *codetā*, *katthitā siyā*).
+  - The periphrasis with the participle occurs with the plural *honti* (*gopānasiyopi rakkhitā honti*, *te dhammā ñātā honti*, *sattā honti*): the concordance showed it is the plural that marks the participle, so plurals are excluded. The "preceded by an object accusative" context was not used separately: the singular-copula rule already covers those tokens (*vācaṃ bhāsitā hoti*).
+  - **40/40** (seed 20261212). 400 tokens, 29 types.
+- **verbforms: causatives and verb-form homographs.**
+  - *ehi* is an override (V24_VERB_OVERRIDES): DPD's *ehi* "imp 2nd sg of etu, come!" resolves to *eti*; Rule 3 had chosen the pronoun *ima* for all 283 tokens. Concordance (seed 11): 40/40 imperative. *ima* stays an alternative; the override also holds in splits (*ehāyye*, *ehambho*, *ehīti*).
+  - *-ehi imperatives:* a free *-ehi*/*-ehī* form with a DPD "imp 2nd sg" analysis, not read as a verb, is the imperative when the next word (after tāva, dāni, me) is *tvaṃ* or a singular vocative, but not a particle (*na* is analysed by DPD as a vocative of na 4) or *āvuso* (*āgamehi tvaṃ mahānāma*, *pasādehi kokālika*); *kilesehi kho vāhana* and *tehi kilesehi na limpati* stay nouns.
+  - *-nti before iti in splits:* a split part in -nti/-ntī before iti that DPD analyses as a present 3rd plural is the verb (*uttarantīti*). The free form before the quotative is already handled by R2-2 (v2.2): there are no free -nti/-ntī ti tokens left with the participle.
+  - *Not done:* optatives (*sakkuṇeyya*, *vijeyya*, *padīpeyya*: DPD's gerund/ptp homographs) and the -etha forms (*vissajjetha*, *parivattetha*: causative pr/imp 2nd pl vs the simple verb's optative): neither ending nor nearby context decides, so no rule met the bar. *khamehi* and *okāsehī* occur once each and are not before a vocative.
+  - **40/40** (seed 20261223; mostly ehi). 388 tokens, 19 types, plus 8 knock-on split changes from the larger *eti* prior (below).
+- **assu.**
+  - *Rule (`_assu`):* bare *assu* (and *assū* before the quotative, via R2-2) is the noun *assu* "tear" when a word within three tokens is a bodily fluid or part or a word of weeping (meda, vasā, lohita, seda, kheḷa, pubba, pitta, semha, lasikā, siṅghāṇikā, mutta, karīsa, thañña, rudhira, asuci, rodati/rodanta, kandati/kandanta, paggharita; or the forms *assūni*, *assumukha*); otherwise it is the optative 3rd plural of *atthi* (DPD assu 3.1), lemma *atthi*, pos opt, root √as 1. The aorist *assosi* (v2.3's choice for all tokens) and the other readings stay as alternatives.
+  - *First version* 33/40 (seed 20261214): the lengthened optative *assū* next to *assu* ("amittāpi attamanā assu mittāpi dummanā assū ti") counted as a tear clue. *Narrowed:* only *assūni*/*assumukha* forms count. *Final* **39/40** (seed 20261222); miss: *assu khīrañca pabbataṃ* ("tears and milk", no listed clue). A known miss outside the sample: Milinda lists body parts one per segment (mil3.1.1:3.34 "assu …"), and the rule does not look across segments.
+  - *assū ti:* the 10 tokens are now *atthi* (opt), right.
+  - 203 tokens (all bare assu and assū ti): 35 tear, 168 atthi (158 assu + 10 assū ti).
+- **nana: nānaṃ and nanahetu.**
+  - *nānaṃ:* DPD lists *na* 4 "(gram) negative prefix na" as a masculine noun ("masc, prefix"), so Rule 2 did not demote it and its prior beat DPD's *nānaṃ* (ind, "acc sg of nāna", "various; different"). *Rule:* a reading whose DPD grammar says "prefix" is not a free word (only na 4 and ṇa have it). The 53 *nānaṃ* and 16 *nānan* tokens ("byañjanameva nānaṃ") now get *nānaṃ*; one *nato* ("tena teneva nato", "bent towards it") moves from na 4 to *nata*, also right.
+  - *nanahetu:* DPD's only deconstruction is nanu + ahetu, which needs an elided u. *Rule (`_double_negation`):* when the form is spelled nana + X, DPD's split is nanu + a…, and X is itself a DPD word, the token is na + na + X's own analysis (*nanahetu*, *nanahetuṃ*, *nanadassanena*, *nanabhāvanāya*, *nanakenaci*, *nanarūpāvacaro*, *nanapītisahagataṃ*). Genuine nanu forms are spelled nanv-/nanā- and are untouched (*nanvāyaṃ*, *nanāyaṃ*).
+  - **40/40** (seed 20261215). 645 tokens, 22 types.
+
+### Attribution and knock-on changes
+
+`scripts/round12_changes.py` compares every token of the v2.3 corpus with v2.4 and attributes each change to a rule by what changed (a lemma respelled to its group's canonical form; a free -tā now -tar; ehi; na + na; a name reading; assu). Changes that no rule makes directly come from the re-estimated prior table. `scripts/round12_prior_ablation.py` estimates the priors three more times, each with one of the three type-level rules that change the EM candidate sets switched off (variants, verbforms, nana), and re-lemmatizes each such type with the full v2.4 rules but that table: the token is attributed to the rule without whose priors it returns to its v2.3 analysis. Merged spellings that enter a form's candidate set directly (*thīnaṃ*: *thī* vs *thina*) are counted under variants as well. Result: every change is attributed; **other = 0**.
+
+- Prior knock-ons attributed to variants: 941 (the merged-candidate effects above) + 59 ("sahasā" 45, *paṭippassaddhaṭṭhena* 10 now + *iṭṭhena* (worse), *sūriyarasmi* 2 (worse), *sahaṃ* 1).
+- Prior knock-ons attributed to verbforms: 8. The ehi override gives *eti* 330 more tokens of prior mass, which moves four split types: *kammantikathā*, *jivhākammanti* (kamma + enti instead of kammaṃ + iti; worse), *pahīneyyāti* (pahīna + eyya + iti; both wrong), *bhontaṃ*, *jarayetha* (both wrong).
+
+<!-- BEGIN V2.4 GENERATED by src/lemmatizer_v24_report.py; do not edit by hand -->
+
+### v2.3 -> v2.4 change counts (token by token)
+
+All 2,847,446 tokens of the v2.3 corpus (d95d9e81d) compared with v2.4. Every changed token is listed in docs/lemmatizer_v24_all_changes.tsv.
+
+| Rule | Tokens changed | Types |
+|---|---:|---:|
+| variants | 5,541 | 1,491 |
+| names | 144 | 41 |
+| agent | 400 | 29 |
+| verbforms | 396 | 24 |
+| assu | 203 | 2 |
+| nana | 645 | 22 |
+| other | 0 | 0 |
+| **all** | **7,329** (0.26%) | 1,609 |
+
+Of these:
+
+- variants: knock-on (candidate set or prior): 941
+- variants: knock-on via the prior table: 59
+- variants: lemma respelled to the canonical form: 4,541
+- verbforms: knock-on via the prior table: 8
+
+#### variants: top 25 changed types
+
+| Form | Tokens | v2.3 | v2.4 |
+|---|---:|---|---|
+| anagāriyaṃ | 668 | anagāriyā/fem | anagāriya/nt |
+| sekho | 85 | sekha/masc | sekkha/masc |
+| pakkamiṃsu | 65 | pakkami/aor | pakkāmi/aor |
+| parisuddhiṃ | 64 | parisuddhi/fem | pārisuddhi/fem |
+| paggāho | 63 | paggāha/masc | paggaha/masc |
+| sekhassa | 52 | sekha/masc | sekkha/masc |
+| paññāpeti | 48 | paññāpeti/pr | paññapeti/pr |
+| sahasā | 45 | sahas/masc | sahasā/ind |
+| jahāti | 45 | jahāti/pr | jahati/pr |
+| kattabbaṃ | 44 | kattabba/ptp | kātabba/ptp |
+| paṭipassaddhā | 39 | paṭipassaddha/pp | paṭippassaddha/pp |
+| yapeti | 37 | yapeti/pr | yāpeti/pr |
+| satīmā | 37 | satīmant/adj | satimant/adj |
+| ponobbhavikā | 36 | ponobbhavika/adj | ponobhavika/adj |
+| taṇhākkhayo | 35 | taṇhākkhaya/masc | taṇhakkhaya/masc |
+| cīvarapiṇḍapātasenāsanagilānapaccayabhesajjaparikkhārānaṃ | 35 | cīvarapiṇḍapātasenāsanagilānapaccayabhesajjaparikkhāra/masc | cīvarapiṇḍapātasenāsanagilānappaccayabhesajjaparikkhāra/masc |
+| sekhā | 33 | sekha/masc | sekkha/masc |
+| ekatiṃse | 32 | ekatiṃsa/ordin | ekattiṃsa/ordin |
+| sabbaññutaññāṇaṃ | 32 | sabbaññutaññāṇa/nt | sabbaññutañāṇa/nt |
+| sadhammakusalassa | 31 | sa+dhammakusalassa [ta/pron, dhammakusala/adj] | sadhamma+kusalassa [saddhamma/masc, kusala/adj] |
+| sekhaṃ | 25 | sekha/masc | sekkha/masc |
+| cīvarapiṇḍapātasenāsanagilānapaccayabhesajjaparikkhāraṃ | 24 | cīvarapiṇḍapātasenāsanagilānapaccayabhesajjaparikkhāra/masc | cīvarapiṇḍapātasenāsanagilānappaccayabhesajjaparikkhāra/masc |
+| vimariyādīkatena | 24 | vimariyādīkata/adj | vimariyādikata/adj |
+| paññāpessatīti | 24 | paññāpessati+iti [paññāpeti/pr, iti/ind] | paññāpessati+iti [paññapeti/pr, iti/ind] |
+| pavisiṃsu | 23 | pavisi/aor | pāvisi/aor |
+
+#### names: top 25 changed types
+
+| Form | Tokens | v2.3 | v2.4 |
+|---|---:|---|---|
+| channaṃ | 31 | cha/card | channa/masc |
+| yaso | 20 | yasas/masc | yasa/masc |
+| tisso | 10 | ti/card | tissa/masc |
+| yasassa | 8 | yasas/masc | yasa/masc |
+| nandiyo | 6 | nandī/fem | nandiya/masc |
+| candimā | 5 | candimas/masc | candima/masc |
+| yasaṃ | 5 | yasas/masc | yasa/masc |
+| vajirāya | 4 | vajira/nt | vajirā/fem |
+| valliyo | 4 | vallī/fem | valliya/masc |
+| sobhanaṃ | 3 | sobhanā/fem | sobhana/masc |
+| sandhito | 3 | sandhi/masc | sandhita/masc |
+| somāya | 3 | soma/masc | somā/fem |
+| khiḍḍāpadosikā | 2 | khiḍḍāpadosika/adj | khiḍḍāpadosikā/masc |
+| manopadosikā | 2 | manopadosika/adj | manopadosikā/masc |
+| dhanavatī | 2 | dhanavant/adj | dhanavatī/fem |
+| visāṇā | 2 | visāṇa/nt | visāṇā/fem |
+| yasavatī | 2 | yasavant/adj | yasavatī/fem |
+| sudhammā | 2 | sudhammā/fem | sudhamma/masc |
+| asito | 2 | asi/masc | asita/masc |
+| hārito | 2 | hārī/adj | hārita/masc |
+| thūṇaṃ | 2 | thūṇa/masc | thūṇā/fem |
+| cīrāya | 2 | cīra/nt | cīrā/fem |
+| candimaṃ | 2 | candimas/masc | candima/masc |
+| candimaso | 2 | candimas/masc | candimasa/masc |
+| yasena | 2 | yasas/masc | yasa/masc |
+
+#### agent: top 25 changed types
+
+| Form | Tokens | v2.3 | v2.4 |
+|---|---:|---|---|
+| bhāsitā | 167 | bhāsita/nt | bhāsitar/masc |
+| kattā | 67 | kattā/abs | kattar/masc |
+| gajjitā | 18 | gajjita/pp | gajjitar/masc |
+| paṭicchādetā | 17 | paṭicchādenta/prp | paṭicchādetar/masc |
+| pūjetā | 17 | pūjenta/prp | pūjetar/masc |
+| sotā | 16 | sota/masc | sotar/masc |
+| āpajjitā | 14 | āpajjita/pp | āpajjitar/masc |
+| khantā | 8 | khanta/pp | khantar/masc |
+| paripucchitā | 8 | paripucchita/pp | paripucchitar/masc |
+| codetā | 8 | codenta/prp | codetar/masc |
+| kāretā | 8 | kārenta/prp | kāretar/masc |
+| vassitā | 6 | vassita/pp | vassitar/masc |
+| pavattā | 6 | pavatta/pp | pavattar/masc |
+| vasitā | 5 | vasitā/fem | vasitar/masc |
+| rakkhitā | 5 | rakkhita/pp | rakkhitar/masc |
+| vattā | 5 | vatti/aor | vattar/masc |
+| ubbejitā | 4 | ubbejita/pp | ubbejitar/masc |
+| desetā | 4 | desenta/prp | desetar/masc |
+| asutavāditā | 4 | asutavāditar/masc | assutavāditar/masc |
+| paṭisevitā | 3 | paṭisevita/pp | paṭisevitar/masc |
+| vissajjetā | 2 | vissajjenta/prp | vissajjetar/masc |
+| saritā | 1 | saritā/fem | saritar/masc |
+| anabhijjhitā | 1 | anabhijjhita/adj | anabhijjhitar/masc |
+| uppādetā | 1 | uppādenta/prp | uppādetar/masc |
+| vācetā | 1 | vācenta/prp | vācetar/masc |
+
+#### verbforms: top 25 changed types
+
+| Form | Tokens | v2.3 | v2.4 |
+|---|---:|---|---|
+| ehi | 282 | ima/pron | eti/pr |
+| āgamehi | 29 | āgama/masc | āgameti/pr |
+| ehambho | 22 | ehi+ambho [ima/pron, ambho/ind] | ehi+ambho [eti/pr, ambho/ind] |
+| ehāvuso | 14 | ehi+āvuso [ima/pron, āvuso/ind] | ehi+āvuso [eti/pr, āvuso/ind] |
+| ehāyye | 12 | ehi+ayye [ima/pron, ayyā/fem] | ehi+ayye [eti/pr, ayyā/fem] |
+| pasādehi | 9 | pasāda/masc | pasādeti/pr |
+| ehimaṃ | 3 | ehi+imaṃ [ima/pron, ima/pron] | ehi+imaṃ [eti/pr, ima/pron] |
+| uttarantīti | 3 | uttaranti+iti [uttara/adj, iti/ind] | uttaranti+iti [uttarati/pr, iti/ind] |
+| jivhākammanti | 2 | jivhā+kammaṃ+iti [jivhā/fem, kamma/nt, iti/ind] | jivhā+kamma+enti [jivhā/fem, kamma/nt, eti/pr] |
+| kammantikathā | 2 | kammaṃ+iti+kathā [kamma/nt, iti/ind, kathā/fem] | kamma+enti+kathā [kamma/nt, eti/pr, kathā/fem] |
+| handehi | 2 | handa+ehi [handa/ind, ima/pron] | handa+ehi [handa/ind, eti/pr] |
+| pahīneyyāti | 2 | pahīne+ayya+iti [pahīna/pp, ayya/masc, iti/ind] | pahīna+eyya+iti [pahīna/pp, eti/pr, iti/ind] |
+| tarantīti | 2 | tarantī+iti [taranta/prp, iti/ind] | tarantī+iti [tarati/pr, iti/ind] |
+| ehīti | 2 | ehi+iti [ima/pron, iti/ind] | ehi+iti [eti/pr, iti/ind] |
+| kappehi | 1 | kappa/adj | kappeti/pr |
+| ehī | 1 | ima/pron | eti/pr |
+| jarayetha | 1 | jara+yetha [jarā/fem, yāti/pr] | jara+etha [jarā/fem, eti/pr] |
+| bhontaṃ | 1 | bho+antaṃ [bhavant/masc, anta/adj] | bho+entaṃ [bhavant/masc, eti/pr] |
+| santapantīti | 1 | santa+pantī+iti [santa/prp, panti/fem, iti/ind] | santa+pantī+iti [santa/prp, pāti/pr, iti/ind] |
+| malyadāmehi | 1 | male+adāma+ehi [mala/nt, adati/pr, ima/pron] | male+adāma+ehi [mala/nt, adati/pr, eti/pr] |
+| ehibhikkhuko | 1 | ehi+bhikkhuko [ima/pron, bhikkhuka/adj] | ehi+bhikkhuko [eti/pr, bhikkhuka/adj] |
+| itiheke | 1 | iti+ehi+eke [iti/ind, ima/pron, eka/adj] | iti+hi+eke [iti/ind, hi/ind, eka/adj] |
+| kāmehi | 1 | kāma/masc | kāmeti/pr |
+| cehi | 1 | ca+ehi [ca/ind, ima/pron] | ce+hi [ce/ind, hi/ind] |
+
+#### assu: top 25 changed types
+
+| Form | Tokens | v2.3 | v2.4 |
+|---|---:|---|---|
+| assu | 158 | assosi/aor | atthi/opt |
+| assu | 35 | assosi/aor | assu/nt |
+| assū | 10 | assosi/aor | atthi/opt |
+
+#### nana: top 25 changed types
+
+| Form | Tokens | v2.3 | v2.4 |
+|---|---:|---|---|
+| nanahetu | 246 | nanu+ahetu [nanu/ind, ahetu/adj] | na+na+hetu [na/ind, na/ind, hetu/masc] |
+| nanahetuṃ | 128 | nanu+ahetuṃ [nanu/ind, ahetu/adj] | na+na+hetuṃ [na/ind, na/ind, hetu/masc] |
+| nānaṃ | 53 | na/masc | nānaṃ/ind |
+| nanadassanena | 48 | nanu+adassanena [nanu/ind, adassana/nt] | na+na+dassanena [na/ind, na/ind, dassana/nt] |
+| nanabhāvanāya | 30 | nanu+abhāvanāya [nanu/ind, abhāvanā/fem] | na+na+bhāvanāya [na/ind, na/ind, bhāvanā/fem] |
+| nanahetuñca | 27 | nanu+ahetuṃ+ca [nanu/ind, ahetu/adj, ca/ind] | na+na+hetuṃ+ca [na/ind, na/ind, hetu/adj, ca/ind] |
+| nanahetussa | 19 | nanu+ahetussa [nanu/ind, ahetu/adj] | na+na+hetussa [na/ind, na/ind, hetu/masc] |
+| nanakenaci | 18 | nanu+akenaci [nanu/ind, akaci/pron] | na+na+kenaci [na/ind, na/ind, kaci/pron] |
+| nānan | 16 | na/masc | nānaṃ/ind |
+| nanakāmāvacaraṃ | 11 | nanu+akāma+avacaraṃ [nanu/ind, akāma/adj, avacara/adj] | na+na+kāmāvacaraṃ [na/ind, na/ind, kāmāvacara/adj] |
+| nanakāmāvacaro | 9 | nanu+akāma+avacaro [nanu/ind, akāma/adj, avacara/adj] | na+na+kāmāvacaro [na/ind, na/ind, kāmāvacara/adj] |
+| nanarūpāvacaraṃ | 8 | nanu+arūpāvacaraṃ [nanu/ind, arūpāvacara/adj] | na+na+rūpāvacaraṃ [na/ind, na/ind, rūpāvacara/adj] |
+| nanapītisahagataṃ | 7 | nanu+api+iti+sahagataṃ [nanu/ind, api/ind, iti/ind, sahagata/adj] | na+na+pītisahagataṃ [na/ind, na/ind, pītisahagata/adj] |
+| nanasukhasahagataṃ | 7 | nanu+asukha+sahagataṃ [nanu/ind, asukha/adj, sahagata/adj] | na+na+sukhasahagataṃ [na/ind, na/ind, sukhasahagata/adj] |
+| nanapītisahagato | 4 | nanu+api+iti+sahagato [nanu/ind, api/ind, iti/ind, sahagata/adj] | na+na+pītisahagato [na/ind, na/ind, pītisahagata/adj] |
+| nanasukhasahagato | 4 | nanu+asukha+sahagato [nanu/ind, asukha/adj, sahagata/adj] | na+na+sukhasahagato [na/ind, na/ind, sukhasahagata/adj] |
+| nanarūpāvacaro | 4 | nanu+arūpāvacaro [nanu/ind, arūpāvacara/adj] | na+na+rūpāvacaro [na/ind, na/ind, rūpāvacara/adj] |
+| nanakāmāvacarañca | 2 | nanu+akāma+avacaraṃ+ca [nanu/ind, akāma/adj, avacara/adj, ca/ind] | na+na+kāmāvacaraṃ+ca [na/ind, na/ind, kāmāvacara/adj, ca/ind] |
+| nanapītisahagatañca | 1 | nanu+api+iti+sahagataṃ+ca [nanu/ind, api/ind, iti/ind, sahagata/adj, ca/ind] | na+na+pītisahagataṃ+ca [na/ind, na/ind, pītisahagata/adj, ca/ind] |
+| nanasukhasahagatañca | 1 | nanu+asukha+sahagataṃ+ca [nanu/ind, asukha/adj, sahagata/adj, ca/ind] | na+na+sukhasahagataṃ+ca [na/ind, na/ind, sukhasahagata/adj, ca/ind] |
+| nanarūpāvacarañca | 1 | nanu+arūpāvacaraṃ+ca [nanu/ind, arūpāvacara/adj, ca/ind] | na+na+rūpāvacaraṃ+ca [na/ind, na/ind, rūpāvacara/adj, ca/ind] |
+| nato | 1 | na/masc | nata/pp |
+
+<!-- END V2.4 GENERATED -->
+
+### Results
+
+- **Prior table:** re-estimated with the v2.4 rules: sha256 `56cbd90e08b556a317c773111de2e3b57a235f6dedcce5d6262932793ffa3e55` (47,867 readings, 448,535 ambiguous tokens, 3,425 EM rounds; v2.3 `d6195282…4141`, 48,466 readings). It reproduces on a second run.
+- **Coverage:** unchanged: 98.8%; 151,913 of 153,715 types found, 1,802 not found, exactly as in v2.3.
+- **DN 14 (development data):** `compare_lemmas_v2.py ~/pali-canon-v2 v24`: **951/1,258 match (75.6%), 17 dpd_choice, 290 convention, 0 unresolved**, the same counts as v2.3 (951/17/290/0, `summary_v23.txt`). Five compared rows differ only in the corpus lemma, without changing their outcome: *anagāriyaṃ* ×3 (anagāriyā → anagāriya, convention either way: the treebank has agāriya), and two multiword tokens respelled by variants (*surāmerayamajjappamādaṭṭhānā*, *vivaṭacchado*). Tokens with alternatives: 232 → 227.
+- **Fresh random sample:** 60 tokens, seed 20261224, `docs/lemmatizer_v24_sample60_seed20261224.tsv`, stratified as before. **59/60 in both v2.3 and v2.4**; no sampled lemma differs (two tokens lose an alternative: *khandhā* loses *khandhā*, *no* loses *na*). The miss is #19 *aparitassaṃ* → *aparitassa* (adj), where the present participle *aparitassanta* ("not being agitated") is right; it is an alternative.
+- **Tests:** full suite 529 passed, 1 skipped (`TestRound12Folds` and `TestRound12` new).
+- **--v23:** `PYTHONPATH=src python3 src/lemmatize_canon.py --v23 --priors <v2.3 table>` (the table from `git show d95d9e81d:data/lemmatizer/lemma_priors_v2.json`) was run and gives every corpus file of v2.3 byte for byte.
+
+Reproducing v2.4:
+
+```
+python3 scripts/build_lemma_variant_groups.py                  # variant groups (mass from the v2.3 corpus)
+PYTHONPATH=src python3 src/lemmatize_canon.py --estimate-priors  # priors + full corpus
+PYTHONPATH=src python3 scripts/round12_changes.py               # attribution vs v2.3 (and samples: RULE:N:SEED)
+PYTHONPATH=src python3 scripts/round12_prior_ablation.py        # knock-on attribution
+python3 src/lemmatizer_v24_report.py                            # the change tables above
+```
+
+**Noticed, not fixed** (outside this round's list, and changing them would move v2.2 results): DPD analyses *na* as "masc voc sg" (of na 4), so `_is_sg_vocative` counts it as a singular vocative; this can let the v2.2 *te* rule fire in segments with *na*. The new imperative rule excludes *na* explicitly.
+
 ## v2.2 review fixes (review2-lemmatizer.md, R2-1 to R2-10)
 
 A change review of v2.2 (`~/pali-papers/lre/code-review-2026-11/review2-lemmatizer.md`) found nothing critical or high and ten medium or low issues. All are fixed here as general rules with tests (`TestReview2` in `tests/test_lemmatizer_v2.py`), on the same `context`, `splits2`, and `v22_overrides` rules, so `--v21` and `--v2` are unaffected.
