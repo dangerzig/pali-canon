@@ -13,6 +13,7 @@ Covers:
 - Lemmatizer(rules=frozenset()) still reproduces v1.
 """
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -682,3 +683,150 @@ class TestCodexReview2:
     def test_quote_keeps_surface(self, v2):
         seg = v2.lemmatize_segment({"id": "t:1", "pali": "passaddhiyā satī ti"})
         assert [t["word"] for t in seg["tokens"]] == ["passaddhiyā", "satī", "ti"]
+
+
+# =============================================================================
+# v2.4 (ROUND12)
+# =============================================================================
+
+class TestRound12Folds:
+    """Pure tests of the spelling folds and the variant-pair test."""
+
+    def test_one_fold_apart(self):
+        from lemmatize_canon import one_fold_apart
+        assert one_fold_apart("thīnamiddha", "thinamiddha")        # length
+        assert one_fold_apart("saṃkilesa", "saṅkilesa")            # nasal
+        assert one_fold_apart("paṭinissajati", "paṭinissajjati")   # gemination
+        assert one_fold_apart("paḷāsa", "palāsa")                  # ḷ/l
+        assert one_fold_apart("majjhima", "majhima")               # C + Ch
+        assert not one_fold_apart("kāma", "kamma")                 # two kinds
+        assert not one_fold_apart("dhamma", "dhamma")
+
+    @staticmethod
+    def _h(lemma, pos, meaning, root=None, sign=None):
+        return {"lemma": lemma, "pos": pos, "meaning": meaning, "root_key": root, "root_sign": sign}
+
+    def test_variant_pair_accepts(self):
+        from lemmatize_canon import variant_pair_reason
+        a = self._h("thīnamiddha", "nt", "dullness and drowsiness; sloth and torpor")
+        b = self._h("thinamiddha", "nt", "dullness and drowsiness; sloth and torpor; rigidity")
+        assert variant_pair_reason(a, b) is None
+        # one empty meaning is enough
+        assert variant_pair_reason(a, self._h("thinamiddha", "nt", "")) is None
+
+    def test_variant_pair_guards(self):
+        from lemmatize_canon import variant_pair_reason as why
+        h = self._h
+        assert why(h("kāma", "masc", "sense desire"), h("kamma", "nt", "action")) == "pos"
+        assert why(h("bhava", "masc", "state of existence; form of becoming", "√bhū", "a"),
+                   h("bhāva", "masc", "state; condition; characteristic; nature", "√bhū", "a")) == "meaning"
+        assert why(h("agā", "imperf", "went; came (to)"), h("āgā", "imperf", "came (to); arrived")) == "initial"
+        assert why(h("kariyamāna", "prp", "being made", "√kar", "iya"),
+                   h("kāriyamāna", "prp", "being made to perform", "√kar", "*e iya")) == "root"
+        assert why(h("alīna", "pp", "not stuck; not attached"),
+                   h("allīna", "pp", "stuck; clung; adhered; attached")) == "negation"
+        assert why(h("satadhā", "ind", "in one hundred ways"),
+                   h("sattadhā", "ind", "in seven ways")) == "number"
+        assert why(h("ghaṭikāra", "masc", "name of a potter"), h("ghaṭīkara", "masc", "potter")) == "name"
+
+
+@requires_dpd
+@requires_priors
+class TestRound12:
+    """v2.4: ROUND12 rules (variants, names, agent, verbforms, assu, nana)."""
+
+    def test_variant_groups_table(self):
+        from lemmatize_canon import VARIANT_GROUPS_FILE
+        data = json.loads(VARIANT_GROUPS_FILE.read_text(encoding="utf-8"))
+        assert data["groups_count"] == len(data["groups"]) > 1000
+        for g in data["groups"]:
+            spellings = [m["lemma"] for m in g["members"]]
+            assert len(set(spellings)) == len(spellings) >= 2
+            best = max(m["mass"] for m in g["members"])
+            assert next(m for m in g["members"] if m["lemma"] == g["canonical"])["mass"] == best
+
+    def test_variants_one_lemma(self, v2):
+        assert v2.lookup_word("thīnamiddha").lemma == v2.lookup_word("thinamiddhaṃ").lemma
+        assert v2.lookup_word("saṃkilesa").lemma == v2.lookup_word("saṅkilesā").lemma == "saṅkilesa"
+        assert v2.lookup_word("paṭinissajati").lemma == "paṭinissajjati"
+
+    def test_variants_not_false_merges(self, v2):
+        assert v2.lookup_word("kāmo").lemma == "kāma"
+        assert v2.lookup_word("kammaṃ").lemma == "kamma"
+        assert v2.lookup_word("bhāvo").lemma != v2.lookup_word("bhavo").lemma
+
+    def test_variants_in_components(self, v2):
+        t = v2.lookup_word("thinamiddhanīvaraṇaṃ")
+        lemmas = _comp_lemmas(t) if t.sandhi else [t.lemma]
+        assert "thīnamiddha" not in lemmas or "thinamiddha" not in lemmas
+
+    def test_variants_switch(self):
+        from lemmatize_canon import V23_RULES
+        with Lemmatizer(rules=V23_RULES) as lem:
+            assert lem.variant_map == {}
+            assert lem.lookup_word("saṃkilesa").lemma != "x"
+
+    def test_names_after_title(self, v2):
+        assert _seg_lemmas(v2, "āyasmā tisso", "tisso")[0][0] == "tissa"
+        assert _seg_lemmas(v2, "āyasmantaṃ channaṃ etadavoca", "channaṃ")[0][0] == "channa"
+        assert _seg_lemmas(v2, "tisso bhikkhu", "tisso")[0][0] == "tissa"
+        assert _seg_lemmas(v2, "vajirāya bhikkhuniyā", "vajirāya")[0][0] == "vajirā"
+
+    def test_names_guards(self, v2):
+        # plural noun after: a numeral; adjectives modify the noun; function words stay
+        assert _seg_lemmas(v2, "channaṃ bhikkhūnaṃ", "channaṃ")[0][0] == "cha"
+        assert _seg_lemmas(v2, "sīlavā bhikkhu", "sīlavā")[0][0] == "sīlavant"
+        assert _seg_lemmas(v2, "kiṃ nāma", "kiṃ")[0][0] == "ka"
+        assert _seg_lemmas(v2, "tisso vedanā", "tisso")[0][0] == "ti"
+        # a participle before nāma: the Vinaya's definitions
+        assert _seg_lemmas(v2, "ukkaṭṭhaṃ nāma nāmaṃ", "ukkaṭṭhaṃ")[0][0] == "ukkaṭṭha"
+
+    def test_agent_before_singular_hoti(self, v2):
+        lemma, alts = _seg_lemmas(v2, "vācaṃ bhāsitā hoti", "bhāsitā")[0]
+        assert lemma == "bhāsitar" and "bhāsita" in alts
+        assert _seg_lemmas(v2, "vaṇaṃ paṭicchādetā hoti", "paṭicchādetā")[0][0] == "paṭicchādetar"
+        assert _seg_lemmas(v2, "na ca katthitā siyā bhikkhu", "katthitā")[0][0] == "katthitar"
+
+    def test_agent_not_before_plural(self, v2):
+        assert _seg_lemmas(v2, "gopānasiyopi rakkhitā honti", "rakkhitā")[0][0] == "rakkhita"
+
+    def test_ehi_is_imperative(self, v2):
+        t = v2.lookup_word("ehi")
+        assert (t.lemma, t.pos) == ("eti", "pr") and "ima" in t.lemma_alternatives
+
+    def test_imperative_before_vocative(self, v2):
+        assert _seg_lemmas(v2, "āgamehi tvaṃ mahānāma", "āgamehi")[0][0] == "āgameti"
+        assert _seg_lemmas(v2, "pasādehi kokālika sāriputtamoggallānesu cittaṃ", "pasādehi")[0][0] == "pasādeti"
+        # instrumental plural before a particle or na stays a noun
+        assert _seg_lemmas(v2, "kilesehi kho vāhana", "kilesehi")[0][0] == "kilesa"
+        assert _seg_lemmas(v2, "tehi kilesehi na limpati", "kilesehi")[0][0] == "kilesa"
+
+    def test_plural_verb_before_iti_in_split(self, v2):
+        assert _comp_lemmas(v2.lookup_word("uttarantīti")) == ["uttarati", "iti"]
+
+    def test_assu(self, v2):
+        assert _seg_lemmas(v2, "sedo medo assu vasā kheḷo", "assu")[0][0] == "assu"
+        (lemma, alts), = _seg_lemmas(v2, "ye assu darathā", "assu")
+        assert lemma == "atthi" and "assosi" in alts
+        assert _seg_lemmas(v2, "mittāpi dummanā assū ti", "assū")[0][0] == "atthi"
+        # the lengthened optative nearby is no clue for "tear"
+        assert _seg_lemmas(v2, "amittāpi attamanā assu mittāpi dummanā assū ti", "assu")[0][0] == "atthi"
+
+    def test_nanam_is_nana(self, v2):
+        assert v2.lookup_word("nānaṃ").lemma == "nānaṃ"
+
+    def test_double_negation(self, v2):
+        t = v2.lookup_word("nanahetu")
+        assert t.sandhi == ["na", "na", "hetu"] and _comp_lemmas(t) == ["na", "na", "hetu"]
+        assert _comp_lemmas(v2.lookup_word("nanahetuṃ"))[-1] == "hetu"
+        # genuine nanu is untouched
+        assert v2.lookup_word("nanvāyaṃ").sandhi[0] == "nanu"
+
+    def test_v23_reproduced_without_v24_rules(self):
+        from lemmatize_canon import V23_RULES
+        # DPD order (no priors): the v2.4 rules alone change these
+        with Lemmatizer(rules=V23_RULES, priors={}) as lem:
+            assert lem.lookup_word("ehi").lemma == "ima"
+            assert lem.lookup_word("nanahetu").sandhi == ["nanu", "ahetu"]
+            lem.lemmatize_segment({"id": "t:1", "pali": "ye assu darathā vācaṃ bhāsitā hoti"})
+            assert lem.stats["context_assu"] == lem.stats["context_agent"] == 0
