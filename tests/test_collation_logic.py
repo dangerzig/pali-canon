@@ -1357,6 +1357,36 @@ class TestKvCeNoise:
         assert "sveva" in out and "attheva" in out and "āmantā." in out
 
 
+class TestDivisionGuardPerWitness:
+    def _app(self, toks):
+        r = cc.collate_tokens({w: cc.tokenize_witness(t, w) for w, t in toks.items()})
+        return [(e["category"], e["base"]) for e in r["apparatus"]]
+
+    def test_merge_across_division_when_others_become_equal(self):
+        # round 11 item 4 (SN 22.15): M/Be/Se 'aniccaṃ yadaniccaṃ' vs Ee
+        # 'aniccam yad aniccaṃ' is one word-division entry, not a shifted
+        # chain with a spurious addition
+        assert cc.DIVISION_GUARD_PER_WITNESS
+        app = self._app({"pts": "rūpaṃ aniccaṃ viññāṇam aniccam yad aniccaṃ taṃ dukkhaṃ",
+                         "sc": "rūpaṃ aniccaṃ viññāṇaṃ aniccaṃ yadaniccaṃ taṃ dukkhaṃ",
+                         "vri": "rūpaṃ aniccaṃ viññāṇaṃ aniccaṃ yadaniccaṃ taṃ dukkhaṃ",
+                         "bjt": "rūpaṃ aniccaṃ viññāṇaṃ aniccā yadaniccaṃ taṃ dukkhaṃ",
+                         "thai": "rūpaṃ aniccaṃ viññāṇaṃ aniccaṃ yadaniccaṃ taṃ dukkhaṃ"})
+        assert app == [("word_division", "viññāṇam aniccam yad aniccaṃ")]
+        app = self._app({"pts": "so evam āha ahosīti Evam āvuso ti so bhagavā",
+                         "sc": "so evam āha ahosī’ti Evamāvuso’ti so bhagavā",
+                         "bjt": "so evam āha ahosī Ti evamāvuso'ti so bhagavā",
+                         "thai": "so evam āha ahosī’ti Evamāvuso’ti so bhagavā"})
+        assert app == [("word_division", "ahosīti Evam āvuso ti")]
+
+    def test_division_is_not_swallowed(self):
+        app = self._app({"pts": "na vattabbaṃ avipākan ti āmantā kusalaṃ",
+                         "sc": "na vattabbaṃ avipākanti āmantā kusalaṃ",
+                         "bjt": "na vattabbaṃ avipākan ti kusalaṃ",
+                         "thai": "na vattabbaṃ avipākanti kusalaṃ"})
+        assert app == [("word_division", "avipākan ti"), ("omission", "āmantā")]
+
+
 class TestEditorialNotesRound11:
     def test_note_vocabulary(self):
         T_ = lambda t: cc.tokenize_witness(t).keys

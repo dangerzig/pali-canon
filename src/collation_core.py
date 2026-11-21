@@ -50,7 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.9.5"
+ALGORITHM_VERSION = "2.9.6"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1175,6 +1175,9 @@ def merge_dissimilar_runs(units: list, toks: dict, base: str):
     return out, merges
 
 
+# round 11 item 4: the word-division guard of merge_staggered applied per
+# witness (division_merge_ok); False keeps the 2.9.x guard
+DIVISION_GUARD_PER_WITNESS = True
 STAGGER_MAX_UNITS = 6
 STAGGER_MAX_BASE = 6
 
@@ -1209,6 +1212,36 @@ def merge_staggered(units: list, toks: dict, base: str,
     def key(w, lo, hi):
         return ortho_key("".join(toks[w].keys[lo:hi]))
 
+    def div_wits(u):
+        # the witnesses that divide differently from the base in unit u
+        if base not in u.spans:
+            return set()
+        bt = tuple(toks[base].keys[u.spans[base][0]:u.spans[base][1]])
+        return {w for w, (lo, hi) in u.spans.items()
+                if w != base and (wt := tuple(toks[w].keys[lo:hi])) != bt and wt and bt
+                and len(wt) != len(bt) and ortho_key("".join(wt)) == ortho_key("".join(bt))}
+
+    def base_equal(w, i, j):
+        sp, bs = _window_span(units, i, j, w), _window_span(units, i, j, base)
+        if sp is None or bs is None:
+            return False
+        a, b = tuple(toks[w].keys[sp[0]:sp[1]]), tuple(toks[base].keys[bs[0]:bs[1]])
+        return a == b or (bool(a) and bool(b) and sandhi_equal(a, b))
+
+    def division_merge_ok(i, j):
+        # round 11, per witness: a merge may cross a division-only unit when it
+        # makes another witness, one that differs from the base somewhere in
+        # the window, ortho- or sandhi-equal to the base over the window
+        # (SN 22.15: M/Be/Se 'aniccaṃ Yadaniccaṃ', Ee 'aniccam yad aniccaṃ'),
+        # and every dividing witness keeps a reading sandhi-equal to the base
+        # (its division stays a word-division reading, nothing is swallowed)
+        divs = {w for k in range(i, j + 1) for w in div_wits(units[k])}
+        if not all(base_equal(w, i, j) for w in divs):
+            return False
+        return any(w != base and w not in divs and base_equal(w, i, j) and any(
+                   key(w, *units[k].spans[w]) != key(base, *units[k].spans[base])
+                   for k in range(i, j + 1)) for w in all_wits)
+
     def has_pe(i, j):
         # the division guard does not apply inside a peyyāla window: the
         # merged entry is a peyyāla entry, nothing is swallowed into a lexical
@@ -1227,6 +1260,7 @@ def merge_staggered(units: list, toks: dict, base: str,
     while i < len(units):
         u = units[i]
         best = None
+        blocked = False
         if varies(u):
             for j in range(i + 1, min(i + max_units, len(units))):
                 v = units[j]
@@ -1234,7 +1268,18 @@ def merge_staggered(units: list, toks: dict, base: str,
                     break
                 if any(_window_span(units, i, j, w) is None for w in all_wits):
                     break
-                if (division_only(v) or (j == i + 1 and division_only(u))) and not has_pe(i, j):
+                if DIVISION_GUARD_PER_WITNESS:
+                    # a window that crossed a division-only unit without passing
+                    # the guard stays guarded when it later reaches an
+                    # abbreviation marker (otherwise the peyyāla exemption would
+                    # let it swallow the division: MN 147 'vā ti' in 'vā ti
+                    # Aniccaṃ bhante …pe…')
+                    if any(division_only(units[k]) for k in range(i, j + 1)):
+                        pe = has_pe(i, j)
+                        if (not pe or blocked) and not division_merge_ok(i, j):
+                            blocked = blocked or not pe
+                            continue
+                elif (division_only(v) or (j == i + 1 and division_only(u))) and not has_pe(i, j):
                     break
                 if not varies(v):
                     continue
