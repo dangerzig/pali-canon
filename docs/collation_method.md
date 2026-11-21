@@ -129,8 +129,9 @@ preferred. Operational definitions, applied in this order:
    *paṭhamaṃ jhānaṃ* / *paṭhamajjhānaṃ*.
 5. *orthographic*: the same division, and every word equal after these
    spelling folds: nasals (ṃ ṅ ñ ṇ n m before a consonant or at the end of a
-   word, and ṃ/m before a vowel: *saṃgha*/*saṅgha*, *evaṃ*/*evam*); vowel length
-   except at the end of a word (*vāṇṇaṃ*/*vaṇṇaṃ*); doubled consonants
+   word, and ṃ/m before a vowel: *saṃgha*/*saṅgha*, *evaṃ*/*evam*); vowel length,
+   inside a word (*vāṇṇaṃ*/*vaṇṇaṃ*) and, since 2.7.3, at the end of a word
+   (*bhikkhu*/*bhikkhū*, feature `final_vowel_length`; see §12); doubled consonants
    (*ubbillāvita-*/*ubbilāvita-*); ḷ/l; retroflex/dental ṭ ḍ ṇ / t d n
    (*paṭhavī*/*pathavī*); and vy/by (*vyākaroti*/*byākaroti*). The folds that
    apply are recorded (`features`).
