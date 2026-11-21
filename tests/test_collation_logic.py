@@ -956,6 +956,44 @@ class TestMarkupHeadings:
         assert cc._unit_end_heading(e, []) is False
         assert e["category"] == "peyyala" and not e["readings"][1].get("heading")
 
+    def test_unit_end_expansion_needs_text_support(self):
+        # round 11: a unit-end reading is counted only when most of its words
+        # occur in the unit in the base or another witness; paratext (uddāna,
+        # editors' notes, a lone next-unit nidāna, ordinals) stays a heading
+        uk = {w: {cc.ortho_key(k) for k in ks} for w, ks in
+              {"pts": ("paññāya", "abhisamayo", "bhikkhave"), "sc": ("bhikkhave",),
+               "bjt": ("rūpaṃ", "aniccaṃ")}.items()}
+        def ent(text, keys):
+            return {"pts": [9, 9], "readings": [
+                {"text": "", "wits": ["pts", "sc"], "base": True, "_keys": ()},
+                {"text": text, "wits": ["bjt"], "category": "peyyala",
+                 "features": ["addition", "expansion"], "_keys": keys}]}
+        e = ent("paññāya abhisamayo", ("paññāya", "abhisamayo"))
+        assert cc._unit_end_heading(e, [], unit_keys=uk) is False
+        for keys in [("cuddasamo", "tatruddānaṃ", "tathāgataṃ"), ("antaritapāṭho", "machasaṃ"),
+                     ("imo", "iti", "machasaṃ", "potthake", "na"), ("sāvatthi",),
+                     ("sāvatthinidānaṃ",), ("dasamaṃ",), ("pe",), ("gaṅgāpeyyālaṃ",)]:
+            e = ent(" ".join(keys), keys)
+            assert cc._unit_end_heading(e, [], unit_keys=uk) is True, keys
+        # words not in the unit (another unit's text): stays a heading
+        e = ent("rūpaṃ aniccaṃ", ("rūpaṃ", "aniccaṃ"))
+        assert cc._unit_end_heading(e, [], unit_keys=uk) is True
+        # one expansion split over entries is judged as a whole: a supported
+        # short fragment of an unsupported expansion stays a heading
+        e = ent("bhikkhave", ("bhikkhave",))
+        ww = {"bjt": ["bhikkhave", "rūpaṃ", "aniccaṃ", "vedanā"]}
+        assert cc._unit_end_heading(e, [], unit_keys=uk, wit_words=ww) is True
+        e = ent("bhikkhave", ("bhikkhave",))
+        ww = {"bjt": ["bhikkhave", "paññāya", "abhisamayo", "vedanā"]}
+        assert cc._unit_end_heading(e, [], unit_keys=uk, wit_words=ww) is False
+
+    def test_unit_end_paratext_words(self):
+        assert cc._unit_end_paratext(("tassuddānaṃ",))
+        assert cc._unit_end_paratext(("namo", "tassa", "sammāsambuddhassa"))
+        assert cc._unit_end_paratext(("rājagahe", "nidānaṃ"))
+        assert not cc._unit_end_paratext(("sāvatthiyaṃ", "viharati", "jetavane", "anāthapiṇḍikassa"))
+        assert not cc._unit_end_paratext(("dukkhaṃ", "aniccaṃ"))
+
     def test_text_variant_outside_markup_is_kept(self):
         toks = {"pts": T("evaṃ me sutaṃ", "pts"), "sc": T("evaṃ me sūtaṃ")}
         res = cc.collate_tokens(toks, sc_heading=([False, False, False], set()))
