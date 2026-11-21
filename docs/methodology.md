@@ -296,6 +296,13 @@ Version 2.4 adds six rules, which together change about 0.26% of tokens:
 - Bare *assu* is the noun "tear" next to words for bodily fluids or weeping, and otherwise the optative of *atthi* ("ye assu darathā"), no longer the aorist of *suṇāti*.
 - *nānaṃ* is *nāna* "different", and the Abhidhamma's double negatives (*nanahetu*) are *na* + *na* + *hetu*.
 
+Version 2.5, the last, revises four of these after a code review; it changes 1,311 tokens of version 2.4 (and 0.21% of tokens against version 2.3):
+- Spelling variants are now only a final respelling. Every choice (the readings, the corpus priors, the context rules) is made on DPD's own spellings, exactly as without variant groups, and only then is the chosen lemma written in its group's canonical spelling, so merging cannot move any other word's lemma. Two headwords are also no longer grouped when DPD builds them from different constituents (*visabhāga* + *bādha* "oppression" / *visabhāga* + *ābādha* "illness") or when their meanings share only generic words ("various kinds of"); 1,581 groups, `data/lemmatizer/lemma_variant_groups_v25.json`.
+- A proper-name reading must agree in gender, case, and number with the noun that shows its referent (*sudhammā nāma janikā* is feminine; *pokkharaṇiyā rājā* is no name), "X *nāma*" followed by a repetition of X is a definition, not a name, and an imperative before a vocative is the verb (*ciraṃ jīva gahapati*).
+- The agent noun in *-tar* requires a masculine person as subject: after a feminine subject or an instrumental plural agent the *-tā* form is the participle (*bhittipi rakkhitā hoti*, *aññehi manussehi ñātā hoti*).
+- An *-ehi* form before a vocative is no longer read as an imperative (no test separated *āgamehi samma* from *kāmehi, bho gotama*); before *tvaṃ* it still is.
+- *assu* "tear" also looks for its list context in the neighbouring segments, and next to words of heat or staining (*uṇha*, *samala*).
+
 Apart from these context rules, the choice is type-level and context-free. Coverage is unaffected (it changes which lemma a form receives, not whether it receives one). About 11.6% of tokens receive a different lemma than under version 1, most of them in a few very frequent forms (*ti*, *pe*, *vā*, *bhikkhave*). On the UD Pāli treebank (DN 14, which served as development data for these rules), agreement with the manual lemmas rose from 57.2% to 75.5% of compared words, and the share where the corpus had chosen a different DPD reading from the treebank's fell from 17.1% to 1.4%; most remaining disagreements are differences of lemma convention (verbs lemmatized to the present tense, pronoun citation stems). About 17% of tokens are ambiguous among DPD's readings and carry `lemma_alternatives`.
 
 ## 6. Results

@@ -730,10 +730,23 @@ class TestV24Folds:
         assert why(h("ghaṭikāra", "masc", "name of a potter"), h("ghaṭīkara", "masc", "potter")) == "name"
 
 
+@pytest.fixture(scope="module")
+def v24():
+    from lemmatize_canon import V24_RULES
+    lem = Lemmatizer(rules=V24_RULES)
+    yield lem
+    lem.close()
+
+
 @requires_dpd
 @requires_priors
 class TestV24Rules:
-    """v2.4 rules (variants, names, agent, verbforms, assu, nana)."""
+    """v2.4 rules (variants, names, agent, verbforms, assu, nana), run with
+    the v2.4 rule set."""
+
+    @pytest.fixture
+    def v2(self, v24):
+        return v24
 
     def test_variant_groups_table(self):
         from lemmatize_canon import VARIANT_GROUPS_FILE
@@ -830,3 +843,149 @@ class TestV24Rules:
             assert lem.lookup_word("nanahetu").sandhi == ["nanu", "ahetu"]
             lem.lemmatize_segment({"id": "t:1", "pali": "ye assu darathā vācaṃ bhāsitā hoti"})
             assert lem.stats["context_assu"] == lem.stats["context_agent"] == 0
+
+
+# =============================================================================
+# v2.5 (fixes from a code review of v2.4)
+# =============================================================================
+
+class TestV25Identity:
+    """The identity guard of the variant-pair test (pure)."""
+
+    @staticmethod
+    def _h(lemma, pos, meaning, construction=""):
+        return {"lemma": lemma, "pos": pos, "meaning": meaning, "root_key": None,
+                "root_sign": None, "construction": construction}
+
+    def test_different_constituents(self):
+        from lemmatize_canon import variant_pair_reason as why
+        a = self._h("visabhāgabādha", "masc", "kinds of oppression", "visabhāga + bādha")
+        b = self._h("visabhāgābādha", "masc", "kinds of oppression", "visabhāga + ābādha")
+        assert why(a, b) is None                       # v2.4 test merged them
+        assert why(a, b, identity=True) == "construction"
+
+    def test_generic_gloss_words(self):
+        from lemmatize_canon import variant_pair_reason as why
+        a = self._h("visabhāgabādha", "masc", "various kinds of oppression")
+        b = self._h("visabhāgābādha", "masc", "various kinds of illness")
+        assert why(a, b) is None
+        assert why(a, b, identity=True) == "generic"
+
+    def test_same_constituents_agree(self):
+        from lemmatize_canon import constructions_agree as agree
+        assert agree("thīna + middha", "thina + middha")
+        assert agree("thīnamiddha + nīvaraṇa", "thina + middha + nīvaraṇa")    # finer split
+        assert agree("na > a + manussa + pariggahīta", "amanussa + pariggahita")
+        assert agree("catur + dīpa", "catu + dīpa")                            # stem-final r
+        assert agree("na > an + agāra + iya", "na > an + agāra + *iya")        # suffix
+        assert agree("√kul + a", "√kul + a + ya")                              # derivations ignored
+        assert agree("", "visabhāga + bādha")                                  # one missing
+        assert not agree("aññatra + yoga", "aññatra + āyoga")
+
+    def test_v25_table(self):
+        from lemmatize_canon import VARIANT_GROUPS_V25_FILE
+        data = json.loads(VARIANT_GROUPS_V25_FILE.read_text(encoding="utf-8"))
+        spellings = {m["lemma"] for g in data["groups"] for m in g["members"]}
+        assert "visabhāgabādha" not in spellings
+        assert {"thīnamiddha", "thinamiddha"} <= spellings
+
+
+@requires_dpd
+@requires_priors
+class TestV25Respell:
+    """Variants as a final respelling: choices are made on DPD's spellings."""
+
+    def test_type_level_keeps_dpd_spelling(self, v2):
+        # the word cache (and so every choice) sees DPD's own spelling
+        assert v2.lookup_word("saṃkileso").lemma == "saṃkilesa"
+        assert v2.variant_map == {}
+
+    def test_respelled_in_output(self, v2):
+        assert _seg_lemmas(v2, "saṃkileso", "saṃkileso")[0][0] == "saṅkilesa"
+        assert _seg_lemmas(v2, "paṭinissajati", "paṭinissajati")[0][0] == "paṭinissajjati"
+        a = _seg_lemmas(v2, "thīnamiddhaṃ", "thīnamiddhaṃ")[0][0]
+        assert a == _seg_lemmas(v2, "thinamiddhaṃ", "thinamiddhaṃ")[0][0]
+
+    def test_main_homonym_decides(self, v2):
+        # jāni 1.1 "loss" is DPD's main homonym; only jāni 2.1 "wife" is in janī's group
+        assert ("jāni", "fem") not in v2.respell_map
+        assert v2.respell_map[("saṃkilesa", "masc")] == "saṅkilesa"
+
+    def test_respelled_in_components(self, v2):
+        seg = v2.lemmatize_segment({"id": "t:1", "pali": "thinamiddhanīvaraṇaṃ"})
+        t = seg["tokens"][0]
+        lemmas = [c["lemma"] for c in t["components"]] if t.get("sandhi") else [t["lemma"]]
+        assert "thinamiddha" not in lemmas or "thīnamiddha" not in lemmas
+
+    def test_no_knock_on_readings(self, v2):
+        # unrelated homonyms keep the choice made without variant groups
+        assert _seg_lemmas(v2, "mudhā", "mudhā")[0][0] == "mudhā"
+        seg = v2.lemmatize_segment({"id": "t:1", "pali": "sahassampi"})
+        assert [c["lemma"] for c in seg["tokens"][0]["components"]] == ["sahassa", "api"]
+        seg = v2.lemmatize_segment({"id": "t:1", "pali": "vāsaṃ kappesahaṃ"})
+        assert [c["lemma"] for c in seg["tokens"][1]["components"]] == ["kappeti", "ahaṃ"]
+        assert _seg_lemmas(v2, "ussukkaṃ na karī", "karī")[0][0] != "kārī"
+
+    def test_respell_is_pure(self, v2):
+        from lemmatize_canon import V25_RULES
+        with Lemmatizer(rules=V25_RULES - {"respell"}, priors=v2.priors) as plain:
+            for text in ("saṃkileso ca thīnamiddhaṃ ca", "khuddā vitakkā", "mudhā labhati"):
+                a = v2.lemmatize_segment({"id": "t:1", "pali": text})["tokens"]
+                b = plain.lemmatize_segment({"id": "t:1", "pali": text})["tokens"]
+                for x, y in zip(a, b):
+                    assert x.get("pos") == y.get("pos")
+                    if x.get("lemma") != y.get("lemma"):
+                        assert v2.respell_map[(y["lemma"], y.get("pos"))] == x["lemma"]
+
+
+@requires_dpd
+@requires_priors
+class TestV25Rules:
+    """Agreement and context checks of v2.5."""
+
+    def test_name_gender_agrees_with_noun(self, v2):
+        assert _seg_lemmas(v2, "sudhammā nāma janikā", "sudhammā")[0][0] != "sudhamma"
+        assert _seg_lemmas(v2, "sāvatthiyaṃ saddhā nāma upāsikā hoti", "saddhā")[0][0] == "saddhā"
+        assert _seg_lemmas(v2, "tena kho pana samayena tisso nāma bhikkhu", "tisso")[0][0] == "tissa"
+        assert _seg_lemmas(v2, "vajirāya bhikkhuniyā", "vajirāya")[0][0] == "vajirā"
+
+    def test_name_needs_same_case_as_title(self, v2):
+        assert _seg_lemmas(v2, "dhammāya ca pokkharaṇiyā rājā mahāsudassano",
+                           "pokkharaṇiyā")[0][0] == "pokkharaṇī"
+        assert _seg_lemmas(v2, "āyasmantaṃ channaṃ etadavoca", "channaṃ")[0][0] == "channa"
+
+    def test_definition_is_not_name(self, v2):
+        seg = v2.lemmatize_segment({"id": "t:1", "pali": "visāṇaṃ nāma"}, None, None,
+                                   "yaṃ kiñci visāṇaṃ")
+        assert seg["tokens"][0]["lemma"] == "visāṇa"
+
+    def test_imperative_before_vocative_is_verb(self, v2):
+        assert _seg_lemmas(v2, "ciraṃ jīva gahapati", "jīva")[0][0] == "jīvati"
+
+    def test_agent_needs_masculine_person(self, v2):
+        assert _seg_lemmas(v2, "bhittipi rakkhitā hoti", "rakkhitā")[0][0] == "rakkhita"
+        assert _seg_lemmas(v2, "aññehi manussehi ñātā hoti", "ñātā")[0][0] == "ñāta"
+        assert _seg_lemmas(v2, "vācaṃ bhāsitā hoti", "bhāsitā")[0][0] == "bhāsitar"
+        assert _seg_lemmas(v2, "rañño nāgo sotā ca hoti", "sotā")[0][0] == "sotar"
+
+    def test_imperative_not_a_noun_plural(self, v2):
+        assert _seg_lemmas(v2, "kāmehi bho gotama kāmasukhaṃ", "kāmehi")[0][0] == "kāma"
+        assert _seg_lemmas(v2, "āgamehi tvaṃ mahānāma", "āgamehi")[0][0] == "āgameti"
+        assert v2.lookup_word("ehi").lemma == "eti"
+
+    def test_assu_across_segments(self, v2):
+        seg = v2.lemmatize_segment({"id": "t:1", "pali": "assu"}, None, "medo", "vasā")
+        assert seg["tokens"][0]["lemma"] == "assu"
+        seg = v2.lemmatize_segment({"id": "t:1", "pali": "assu"}, None, None, None)
+        assert seg["tokens"][0]["lemma"] == "atthi"
+
+    def test_assu_heat_and_stain(self, v2):
+        assert _seg_lemmas(v2, "ekassa kho mahārāja assu rāgadosamohehi samalaṃ uṇhaṃ",
+                           "assu")[0][0] == "assu"
+        assert _seg_lemmas(v2, "ye assu darathā", "assu")[0][0] == "atthi"
+
+    def test_v24_reproduced_without_v25_rules(self):
+        from lemmatize_canon import V24_RULES
+        with Lemmatizer(rules=V24_RULES, priors={}) as lem:
+            assert lem.respell_map == {} and lem.variant_map
+            assert _seg_lemmas(lem, "bhittipi rakkhitā hoti", "rakkhitā")[0][0] == "rakkhitar"

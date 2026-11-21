@@ -26,7 +26,15 @@ main). The mass is
 taken from the v2.3 corpus (commit d95d9e81d), so the table does not depend
 on its own effect.
 
-Usage: python3 scripts/build_lemma_variant_groups.py
+v2.5 ("respell" rule) adds the identity guard of variant_pair_reason
+(identity=True): headwords with DPD constructions must be built from the same
+letters up to the folds (visabhāgabādha, visabhāga + bādha, is not
+visabhāgābādha, visabhāga + ābādha), and the meanings must share a word other
+than a generic gloss word ("various", "kinds", ...). That table is written to
+data/lemmatizer/lemma_variant_groups_v25.json; --v24 rebuilds the v2.4 table
+(data/lemmatizer/lemma_variant_groups.json) without the guard.
+
+Usage: python3 scripts/build_lemma_variant_groups.py [--v24]
 """
 import io
 import json
@@ -40,6 +48,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from lemmatize_canon import (DPD_DB, VARIANT_EXCLUDED_POS, VARIANT_GROUPS_FILE,  # noqa: E402
+                             VARIANT_GROUPS_V25_FILE,
                              READING_OVERRIDES, clean_lemma, fold_gemination, fold_l,
                              fold_length, fold_nasal, variant_pair_reason)
 
@@ -82,6 +91,9 @@ def surface_counts() -> tuple:
 
 
 def main():
+    # v2.4 table (no identity guard) with --v24, else the v2.5 table.
+    v24 = "--v24" in sys.argv[1:]
+    out_file = VARIANT_GROUPS_FILE if v24 else VARIANT_GROUPS_V25_FILE
     con = sqlite3.connect(DPD_DB)
     con.row_factory = sqlite3.Row
     dpd_version = con.execute(
@@ -90,7 +102,7 @@ def main():
     overridden = set(READING_OVERRIDES) | {v[0] for v in READING_OVERRIDES.values()}
     heads = []
     for r in con.execute("SELECT id, lemma_1, pos, meaning_1, meaning_2, stem, root_key, "
-                         "root_sign FROM dpd_headwords ORDER BY id"):
+                         "root_sign, construction FROM dpd_headwords ORDER BY id"):
         if r["pos"] in VARIANT_EXCLUDED_POS or (r["stem"] or "").startswith("!"):
             continue
         lemma = clean_lemma(r["lemma_1"])
@@ -98,7 +110,8 @@ def main():
             continue
         heads.append({"id": r["id"], "lemma": lemma, "pos": r["pos"],
                       "meaning": r["meaning_1"] or r["meaning_2"] or "",
-                      "root_key": r["root_key"], "root_sign": r["root_sign"]})
+                      "root_key": r["root_key"], "root_sign": r["root_sign"],
+                      "construction": r["construction"]})
     parent = {}
 
     def find(x):
@@ -123,7 +136,7 @@ def main():
     by_id = {h["id"]: h for h in heads}
     links = 0
     for a, b in sorted(pairs):
-        if variant_pair_reason(by_id[a], by_id[b]) is None:
+        if variant_pair_reason(by_id[a], by_id[b], identity=not v24) is None:
             parent[find(a)] = find(b)
             links += 1
     comps = defaultdict(list)
@@ -210,8 +223,13 @@ def main():
         "headwords": sum(len(m["ids"]) for g in groups for m in g["members"]),
         "groups": groups,
     }
-    VARIANT_GROUPS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(VARIANT_GROUPS_FILE, "w", encoding="utf-8") as f:
+    if not v24:
+        payload["description"] = payload["description"].replace(
+            "(lemmatizer v2.4 rule 'variants')",
+            "(lemmatizer v2.5 rule 'respell'; pairs also pass the identity guard: "
+            "same construction letters, a shared non-generic gloss word)")
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_file, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=1, ensure_ascii=False)
         f.write("\n")
     minority = sum(m["mass"] for g in groups for m in g["members"]
