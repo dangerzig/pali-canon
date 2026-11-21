@@ -956,6 +956,44 @@ class TestMarkupHeadings:
         assert cc._unit_end_heading(e, []) is False
         assert e["category"] == "peyyala" and not e["readings"][1].get("heading")
 
+    def test_unit_end_expansion_needs_text_support(self):
+        # round 11: a unit-end reading is counted only when most of its words
+        # occur in the unit in the base or another witness; paratext (uddāna,
+        # editors' notes, a lone next-unit nidāna, ordinals) stays a heading
+        uk = {w: {cc.ortho_key(k) for k in ks} for w, ks in
+              {"pts": ("paññāya", "abhisamayo", "bhikkhave"), "sc": ("bhikkhave",),
+               "bjt": ("rūpaṃ", "aniccaṃ")}.items()}
+        def ent(text, keys):
+            return {"pts": [9, 9], "readings": [
+                {"text": "", "wits": ["pts", "sc"], "base": True, "_keys": ()},
+                {"text": text, "wits": ["bjt"], "category": "peyyala",
+                 "features": ["addition", "expansion"], "_keys": keys}]}
+        e = ent("paññāya abhisamayo", ("paññāya", "abhisamayo"))
+        assert cc._unit_end_heading(e, [], unit_keys=uk) is False
+        for keys in [("cuddasamo", "tatruddānaṃ", "tathāgataṃ"), ("antaritapāṭho", "machasaṃ"),
+                     ("imo", "iti", "machasaṃ", "potthake", "na"), ("sāvatthi",),
+                     ("sāvatthinidānaṃ",), ("dasamaṃ",), ("pe",), ("gaṅgāpeyyālaṃ",)]:
+            e = ent(" ".join(keys), keys)
+            assert cc._unit_end_heading(e, [], unit_keys=uk) is True, keys
+        # words not in the unit (another unit's text): stays a heading
+        e = ent("rūpaṃ aniccaṃ", ("rūpaṃ", "aniccaṃ"))
+        assert cc._unit_end_heading(e, [], unit_keys=uk) is True
+        # one expansion split over entries is judged as a whole: a supported
+        # short fragment of an unsupported expansion stays a heading
+        e = ent("bhikkhave", ("bhikkhave",))
+        ww = {"bjt": ["bhikkhave", "rūpaṃ", "aniccaṃ", "vedanā"]}
+        assert cc._unit_end_heading(e, [], unit_keys=uk, wit_words=ww) is True
+        e = ent("bhikkhave", ("bhikkhave",))
+        ww = {"bjt": ["bhikkhave", "paññāya", "abhisamayo", "vedanā"]}
+        assert cc._unit_end_heading(e, [], unit_keys=uk, wit_words=ww) is False
+
+    def test_unit_end_paratext_words(self):
+        assert cc._unit_end_paratext(("tassuddānaṃ",))
+        assert cc._unit_end_paratext(("namo", "tassa", "sammāsambuddhassa"))
+        assert cc._unit_end_paratext(("rājagahe", "nidānaṃ"))
+        assert not cc._unit_end_paratext(("sāvatthiyaṃ", "viharati", "jetavane", "anāthapiṇḍikassa"))
+        assert not cc._unit_end_paratext(("dukkhaṃ", "aniccaṃ"))
+
     def test_text_variant_outside_markup_is_kept(self):
         toks = {"pts": T("evaṃ me sutaṃ", "pts"), "sc": T("evaṃ me sūtaṃ")}
         res = cc.collate_tokens(toks, sc_heading=([False, False, False], set()))
@@ -1317,6 +1355,81 @@ class TestKvCeNoise:
         for w in ("A:", "Ā:", "Niga:", "Ṭiññā:", "Sapu:", "Paṭu:", "Paṭiññā:", "[A.]", "Suttanipāta", "[B]"):
             assert w not in out
         assert "sveva" in out and "attheva" in out and "āmantā." in out
+
+
+class TestDivisionGuardPerWitness:
+    def _app(self, toks):
+        r = cc.collate_tokens({w: cc.tokenize_witness(t, w) for w, t in toks.items()})
+        return [(e["category"], e["base"]) for e in r["apparatus"]]
+
+    def test_merge_across_division_when_others_become_equal(self):
+        # round 11 item 4 (SN 22.15): M/Be/Se 'aniccaṃ yadaniccaṃ' vs Ee
+        # 'aniccam yad aniccaṃ' is one word-division entry, not a shifted
+        # chain with a spurious addition
+        assert cc.DIVISION_GUARD_PER_WITNESS
+        app = self._app({"pts": "rūpaṃ aniccaṃ viññāṇam aniccam yad aniccaṃ taṃ dukkhaṃ",
+                         "sc": "rūpaṃ aniccaṃ viññāṇaṃ aniccaṃ yadaniccaṃ taṃ dukkhaṃ",
+                         "vri": "rūpaṃ aniccaṃ viññāṇaṃ aniccaṃ yadaniccaṃ taṃ dukkhaṃ",
+                         "bjt": "rūpaṃ aniccaṃ viññāṇaṃ aniccā yadaniccaṃ taṃ dukkhaṃ",
+                         "thai": "rūpaṃ aniccaṃ viññāṇaṃ aniccaṃ yadaniccaṃ taṃ dukkhaṃ"})
+        assert app == [("word_division", "viññāṇam aniccam yad aniccaṃ")]
+        app = self._app({"pts": "so evam āha ahosīti Evam āvuso ti so bhagavā",
+                         "sc": "so evam āha ahosī’ti Evamāvuso’ti so bhagavā",
+                         "bjt": "so evam āha ahosī Ti evamāvuso'ti so bhagavā",
+                         "thai": "so evam āha ahosī’ti Evamāvuso’ti so bhagavā"})
+        assert app == [("word_division", "ahosīti Evam āvuso ti")]
+
+    def test_division_is_not_swallowed(self):
+        app = self._app({"pts": "na vattabbaṃ avipākan ti āmantā kusalaṃ",
+                         "sc": "na vattabbaṃ avipākanti āmantā kusalaṃ",
+                         "bjt": "na vattabbaṃ avipākan ti kusalaṃ",
+                         "thai": "na vattabbaṃ avipākanti kusalaṃ"})
+        assert app == [("word_division", "avipākan ti"), ("omission", "āmantā")]
+
+
+class TestEditorialNotesRound11:
+    def test_note_vocabulary(self):
+        T_ = lambda t: cc.tokenize_witness(t).keys
+        for t in ("Ayaṃ pāṭho machasaṃ potthake na dissate", "Uddāne loke ti suttanāmaṃ",
+                  "bhavanti Uddāne āraddhaviriyo'ti padañca sammādiṭṭhiyā ti", "Anvāsattotipi pāṭho",
+                  "Na kalyāṇarāmo syāmapotthake", "Machasaṃ", "Sāvatthiyaṃ simu"):
+            assert cc._editorial_note(T_(t)), t
+        # canonical words are not notes: potthaka 'bark cloth', uddāne alone,
+        # and a siglum inside a long passage (its other words are text)
+        for t in ("navo pi bhikkhave potthako dubbaṇṇo", "Varapotthake kambale ca", "uddāne vuttaṃ",
+                  "evaṃ me sutaṃ ekaṃ samayaṃ bhagavā sāvatthiyaṃ viharati machasaṃ jetavane"):
+            assert not cc._editorial_note(T_(t)), t
+
+    def test_note_reading_is_not_counted(self):
+        app = [{"pts": [3, 3], "category": "addition", "readings": [
+            {"text": "", "wits": ["pts", "sc"], "base": True, "_keys": ()},
+            {"text": "Uddāne loke ti suttanāmaṃ", "wits": ["bjt"], "category": "addition",
+             "_keys": ("uddāne", "loke", "ti", "suttanāmaṃ")}]},
+            {"pts": [5, 6], "category": "lexical", "readings": [
+            {"text": "x", "wits": ["pts"], "base": True, "_keys": ("x",)},
+            {"text": "y", "wits": ["sc"], "category": "orthographic", "_keys": ("y",)},
+            {"text": "pāṭho", "wits": ["bjt"], "category": "lexical", "_keys": ("pāṭho",)}]}]
+        assert cc._editorial_note_readings(app) == 2
+        assert app[0]["heading"] and app[0]["heading_by"] == "editorial_note"
+        assert not app[1].get("heading") and app[1]["category"] == "orthographic"
+
+
+class TestKvLabelsRound11:
+    def test_lowercase_spaced_and_midline_labels(self):
+        import collate_nikaya as cn
+        t = ("Anu. Ṭha: hañci arahato pahīnaṃ, anu. Pā: no ca vata re vattabbe \n\n"
+             "Sa anu: dhammataṇhā \n\n14.Sa:pu: sotāpatti \n\nAnu, pā: no ca \n\n"
+             "Pa. Paṭi: na hevaṃ vattabbe -pesa.Anu: sīlaṃ \n\n anu. Ā: tena hi \n\n"
+             "Niggaṇhātī'ti pa. Paṭi: na hevaṃ \n\nAnu ṭha: hañci \n\n"
+             "taṃ anāsavanti Paṭi- na hevaṃ \n\n1. Cakkhu - pa. A. \n\nvaḍḍhati - pu. \n\nPa.Paṭi' na")
+        out = cn.clean_bjt_text(t, kathavatthu=True).split()
+        labels = {"sa", "pa", "anu", "pā", "paṭi", "ṭha", "pu", "ā", "a"}
+        assert not [w for w in out if w.strip(".:,'’-").lower() in labels], out
+        for w in ("hañci", "pahīnaṃ,", "dhammataṇhā", "sotāpatti", "sīlaṃ", "tena", "anāsavanti", "Cakkhu"):
+            assert w in out
+        # text 'pa' (an abbreviation) and Sa/Anu outside the Kathāvatthu are kept
+        assert "pa" in cn.clean_bjt_text("jivhaṃ upādāya pa kāyaṃ", kathavatthu=True).split()
+        assert cn.clean_bjt_text("Sa anu: x").split()[:2] == ["Sa", "anu:"]
 
 
 class TestApadanaSplit:

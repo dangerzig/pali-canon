@@ -44,13 +44,13 @@ import re
 import sqlite3
 import unicodedata
 from bisect import bisect_left
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-ALGORITHM_VERSION = "2.9.5"
+ALGORITHM_VERSION = "2.9.6"
 
 # Internal witness keys, in display order. The base (lemma) witness is 'pts'.
 WITNESSES = ("pts", "sc", "vri", "bjt", "thai")
@@ -1175,6 +1175,9 @@ def merge_dissimilar_runs(units: list, toks: dict, base: str):
     return out, merges
 
 
+# round 11 item 4: the word-division guard of merge_staggered applied per
+# witness (division_merge_ok); False keeps the 2.9.x guard
+DIVISION_GUARD_PER_WITNESS = True
 STAGGER_MAX_UNITS = 6
 STAGGER_MAX_BASE = 6
 
@@ -1209,6 +1212,36 @@ def merge_staggered(units: list, toks: dict, base: str,
     def key(w, lo, hi):
         return ortho_key("".join(toks[w].keys[lo:hi]))
 
+    def div_wits(u):
+        # the witnesses that divide differently from the base in unit u
+        if base not in u.spans:
+            return set()
+        bt = tuple(toks[base].keys[u.spans[base][0]:u.spans[base][1]])
+        return {w for w, (lo, hi) in u.spans.items()
+                if w != base and (wt := tuple(toks[w].keys[lo:hi])) != bt and wt and bt
+                and len(wt) != len(bt) and ortho_key("".join(wt)) == ortho_key("".join(bt))}
+
+    def base_equal(w, i, j):
+        sp, bs = _window_span(units, i, j, w), _window_span(units, i, j, base)
+        if sp is None or bs is None:
+            return False
+        a, b = tuple(toks[w].keys[sp[0]:sp[1]]), tuple(toks[base].keys[bs[0]:bs[1]])
+        return a == b or (bool(a) and bool(b) and sandhi_equal(a, b))
+
+    def division_merge_ok(i, j):
+        # round 11, per witness: a merge may cross a division-only unit when it
+        # makes another witness, one that differs from the base somewhere in
+        # the window, ortho- or sandhi-equal to the base over the window
+        # (SN 22.15: M/Be/Se 'aniccaṃ Yadaniccaṃ', Ee 'aniccam yad aniccaṃ'),
+        # and every dividing witness keeps a reading sandhi-equal to the base
+        # (its division stays a word-division reading, nothing is swallowed)
+        divs = {w for k in range(i, j + 1) for w in div_wits(units[k])}
+        if not all(base_equal(w, i, j) for w in divs):
+            return False
+        return any(w != base and w not in divs and base_equal(w, i, j) and any(
+                   key(w, *units[k].spans[w]) != key(base, *units[k].spans[base])
+                   for k in range(i, j + 1)) for w in all_wits)
+
     def has_pe(i, j):
         # the division guard does not apply inside a peyyāla window: the
         # merged entry is a peyyāla entry, nothing is swallowed into a lexical
@@ -1227,6 +1260,7 @@ def merge_staggered(units: list, toks: dict, base: str,
     while i < len(units):
         u = units[i]
         best = None
+        blocked = False
         if varies(u):
             for j in range(i + 1, min(i + max_units, len(units))):
                 v = units[j]
@@ -1234,7 +1268,18 @@ def merge_staggered(units: list, toks: dict, base: str,
                     break
                 if any(_window_span(units, i, j, w) is None for w in all_wits):
                     break
-                if (division_only(v) or (j == i + 1 and division_only(u))) and not has_pe(i, j):
+                if DIVISION_GUARD_PER_WITNESS:
+                    # a window that crossed a division-only unit without passing
+                    # the guard stays guarded when it later reaches an
+                    # abbreviation marker (otherwise the peyyāla exemption would
+                    # let it swallow the division: MN 147 'vā ti' in 'vā ti
+                    # Aniccaṃ bhante …pe…')
+                    if any(division_only(units[k]) for k in range(i, j + 1)):
+                        pe = has_pe(i, j)
+                        if (not pe or blocked) and not division_merge_ok(i, j):
+                            blocked = blocked or not pe
+                            continue
+                elif (division_only(v) or (j == i + 1 and division_only(u))) and not has_pe(i, j):
                     break
                 if not varies(v):
                     continue
@@ -1937,14 +1982,35 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     # readings there) has its other text there counted as the same expansion
     pey_wits = {w for e in unit_end for r in e["readings"]
                 if r.get("category") == "peyyala" and r.get("_keys") for w in r["wits"]}
+    # round 11: such text is counted only when it expands text of the unit (most
+    # of the witness's unit-end words occur in the base or another witness)
+    # (each witness's words before the unit-end entries: its own title or
+    # colophon there is no evidence)
+    def _cut(w):
+        starts = [(e["pts"][0] if w == base else e.get("loc", {}).get(w, (len(toks[w]),))[0])
+                  for e in unit_end]
+        return min(starts, default=len(toks[w]))
+    unit_keys = {w: {ortho_key(k) for k in toks[w].keys[:_cut(w)] if k} for w in witnesses} \
+        if unit_end else None
+    wit_words = defaultdict(list)
+    for e in unit_end:
+        for r in e["readings"]:
+            keys = r.get("_keys")
+            if r.get("base") or r.get("boundary_slip") or not keys or "sc" in r["wits"] \
+                    or _unit_end_paratext(keys):
+                continue
+            if r.get("category") == "peyyala" or set(r["wits"]) <= pey_wits:
+                for w in r["wits"]:
+                    wit_words[w].extend(keys)
     for e in unit_end:
         e.pop("_unit_end", None)
-        if _unit_end_heading(e, titles, pey_wits):
+        if _unit_end_heading(e, titles, pey_wits, unit_keys, wit_words):
             e["heading"] = True
             e["heading_by"] = "markup"
         else:
             e.pop("heading", None)
             e.pop("heading_by", None)
+    editorial_notes = _editorial_note_readings(apparatus)
     apparatus = _merge_omission_runs(apparatus, base)
     duplicate_readings = sum(_merge_duplicate_readings(e, len(witnesses)) for e in apparatus)
     for e in apparatus:
@@ -1962,6 +2028,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
     stats["base_gap_entries"] = base_gaps
     stats["boundary_slips_suppressed"] = len(slips)
+    stats["editorial_note_readings"] = editorial_notes
     stats["staggered_units_merged"] = staggered
     stats["duplicate_readings_merged"] = duplicate_readings
     stats["peyyala_contiguous_readings"] = peyyala_contiguous
@@ -2495,7 +2562,45 @@ def _title_like(keys, titles) -> bool:
                            for t in titles)
 
 
-def _unit_end_heading(e, titles, pey_wits=frozenset()) -> bool:
+# paratext at a unit end (round 11): uddāna forms (Tassuddānaṃ, Tatruddānaṃ,
+# Uddāne), vagga / peyyāla titles, closing words, the homage and book titles
+# (sammāsambuddhassa, -piṭake, -nikāyo), and the BJT editors' note
+# vocabulary (suttanāmaṃ, pāṭho, potthake, machasaṃ, likhitaṃ)
+_UNIT_END_PARATEXT_RE = re.compile(
+    r"(?:udd[āa]n|suttanām|potthak|machasaṃ|likhit|sammāsambuddhassa|piṭak|nikāy|"
+    r"(?:vagg|peyyāl)(?:o|ā|aṃ|assa)$|^pāṭho$|samatt(?:o|ā)$|niṭṭhit(?:o|ā|aṃ)$)")
+# the next unit's opening abbreviated to its place ('Sāvatthi',
+# 'Sāvatthinidānaṃ', 'Rājagahe nidānaṃ')
+_NIDANA_RE = re.compile(r"(?:^(?:sāvatth|rājagah|vesāl|kosamb|bārāṇas|kapilavatth|campā)|nidān)")
+UNIT_END_SUPPORT = 0.6
+
+
+def _unit_end_paratext(keys) -> bool:
+    """A unit-end reading that is paratext, not text (round 11): it contains an
+    uddāna, title, closing, or editorial-note word, or it is only colophon
+    ordinals or a lone nidāna place of at most three words."""
+    keys = [k for k in keys if k and k != PEYYALA_TOKEN]
+    if not keys:
+        return True
+    if any(_UNIT_END_PARATEXT_RE.search(k) or _HEADING_WORD_RE.search(k) for k in keys):
+        return True
+    if all(_ORDINAL_RE.search(k) for k in keys):
+        return True
+    return len(keys) <= 3 and all(_NIDANA_RE.search(k) for k in keys)
+
+
+def _unit_end_support(keys, wits, unit_keys) -> float:
+    """Share of a reading's words (ortho keys, colophon ordinals and 'pe' left
+    out) that occur somewhere in the same unit of the base or of a witness
+    not in `wits` (`unit_keys`: witness -> set of ortho keys)."""
+    ks = [ortho_key(k) for k in keys if k and k != PEYYALA_TOKEN and not _ORDINAL_RE.search(k)]
+    if not ks:
+        return 0.0
+    pool = set().union(*(v for w, v in unit_keys.items() if w not in wits))
+    return sum(1 for k in ks if k in pool) / len(ks)
+
+
+def _unit_end_heading(e, titles, pey_wits=frozenset(), unit_keys=None, wit_words=None) -> bool:
     """Per-reading heading rule after M's last word (R3-3). There the base's
     words and M's are title or uddāna material (the markup rule). If M's
     words in the entry are uddāna verse or other paratext (not title-like),
@@ -2504,7 +2609,13 @@ def _unit_end_heading(e, titles, pey_wits=frozenset()) -> bool:
     reading, or any reading of a witness with a peyyāla reading in the
     unit-end entries, `pey_wits`: Ce 'paññāya abhisamayo …', 'karaṇīyaṃ
     sāvakānaṃ …') is not a heading because another witness's title stands at
-    the same place: it is counted as peyyāla. Every other reading there (a
+    the same place: it is counted as peyyāla, but only when it expands text
+    (round 11): it is not paratext (_unit_end_paratext) and, given
+    `unit_keys`, at least UNIT_END_SUPPORT of its words occur in the same
+    unit of the base or of another witness; with `wit_words` (witness -> the
+    words of all its candidate readings at the unit end) the share is taken
+    over the witness's whole unit-end text, so that one expansion split over
+    several entries is counted or hidden as a whole. Every other reading there (a
     title, a colophon ordinal, the next title, a homage formula, the text
     not printed) stays a heading. Returns True when no counted reading is
     left (a heading entry)."""
@@ -2522,7 +2633,10 @@ def _unit_end_heading(e, titles, pey_wits=frozenset()) -> bool:
             continue
         keys = list(r.get("_keys") or ())
         expansion = r.get("category") == "peyyala" or set(r["wits"]) <= set(pey_wits)
-        if not keys or "sc" in r["wits"] or not expansion or _title_like(keys, tl):
+        if not keys or "sc" in r["wits"] or not expansion or _title_like(keys, tl) \
+                or _unit_end_paratext(keys) or (unit_keys is not None and _unit_end_support(
+                    [k for w in r["wits"] for k in wit_words.get(w, ())] if wit_words else keys,
+                    r["wits"], unit_keys) < UNIT_END_SUPPORT):
             r["heading"] = True
             continue
         r.pop("heading", None)
@@ -2534,6 +2648,59 @@ def _unit_end_heading(e, titles, pey_wits=frozenset()) -> bool:
         return True
     _recategorize(e)
     return False
+
+
+# Editors' notes typed into a witness's text (round 11): BJT/VRI notes on
+# readings of other editions ('Ayaṃ pāṭho machasaṃ potthake na dissate',
+# 'Uddāne loke ti suttanāmaṃ', '… itipi pāṭho'). The words are never text of
+# the Mahāsaṅgīti (M has none of them), and the DPD attests 'pāṭha' (variant
+# reading) and 'potthaka' (book) only in bracketed editorial notes; the
+# canonical 'potthaka' (bark cloth: potthako, varapotthake) is not matched.
+_NOTE_WORD_RE = re.compile(
+    r"(?:pāṭho(?:yaṃ)?$|^(?:pāḷi|pāli|syāma|maramma|sīhaḷa|sīhala|sīhaḷakkhara|sīhalamuddita)?"
+    r"potthak(?:e|esu)$|suttanām)")
+# edition sigla in a note ('machasaṃ' = the Chaṭṭhasaṅgāyana edition, 'sīmu' =
+# the Sinhala printed edition): a note only in a short reading, since a long
+# Ce passage can carry one inline and its other words are text
+_NOTE_SIGLUM_RE = re.compile(r"^(?:machas(?:aṃ|u)|sachasaṃ|s[iī]mu)$")
+NOTE_SIGLUM_MAX_WORDS = 6
+
+
+def _editorial_note(keys) -> bool:
+    """A reading that carries an editors' note (_NOTE_WORD_RE; an edition
+    siglum in a reading of at most NOTE_SIGLUM_MAX_WORDS words), or an
+    'Uddāne' note on a word of the uddāna ('Uddāne āraddhaviriyo'ti padañca')."""
+    keys = [k for k in keys if k]
+    if any(_NOTE_WORD_RE.search(k) for k in keys):
+        return True
+    if len(keys) <= NOTE_SIGLUM_MAX_WORDS and any(_NOTE_SIGLUM_RE.search(k) for k in keys):
+        return True
+    return "uddāne" in keys and any(k in ("padañca", "padaṃ", "padāni") for k in keys)
+
+
+def _editorial_note_readings(app) -> int:
+    """Readings with an editors' note are flagged heading (not counted); an
+    entry left with no counted reading becomes a heading entry ('heading_by'
+    'editorial_note'). Returns the number of readings flagged."""
+    n = 0
+    for e in app:
+        if e.get("heading"):
+            continue
+        flagged = False
+        for r in e["readings"]:
+            if not r.get("base") and not r.get("heading") and _editorial_note(r.get("_keys") or ()):
+                r["heading"] = True
+                flagged = True
+                n += 1
+        if not flagged:
+            continue
+        if not [r for r in e["readings"] if not r.get("base") and not r.get("heading")
+                and not r.get("boundary_slip")]:
+            e["heading"] = True
+            e["heading_by"] = "editorial_note"
+        else:
+            _recategorize(e)
+    return n
 
 
 def _title_words_apply(e, sc_heading) -> bool:
