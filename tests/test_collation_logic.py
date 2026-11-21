@@ -1357,6 +1357,24 @@ class TestKvCeNoise:
         assert "sveva" in out and "attheva" in out and "āmantā." in out
 
 
+class TestKvLabelsRound11:
+    def test_lowercase_spaced_and_midline_labels(self):
+        import collate_nikaya as cn
+        t = ("Anu. Ṭha: hañci arahato pahīnaṃ, anu. Pā: no ca vata re vattabbe \n\n"
+             "Sa anu: dhammataṇhā \n\n14.Sa:pu: sotāpatti \n\nAnu, pā: no ca \n\n"
+             "Pa. Paṭi: na hevaṃ vattabbe -pesa.Anu: sīlaṃ \n\n anu. Ā: tena hi \n\n"
+             "Niggaṇhātī'ti pa. Paṭi: na hevaṃ \n\nAnu ṭha: hañci \n\n"
+             "taṃ anāsavanti Paṭi- na hevaṃ \n\n1. Cakkhu - pa. A. \n\nvaḍḍhati - pu. \n\nPa.Paṭi' na")
+        out = cn.clean_bjt_text(t, kathavatthu=True).split()
+        labels = {"sa", "pa", "anu", "pā", "paṭi", "ṭha", "pu", "ā", "a"}
+        assert not [w for w in out if w.strip(".:,'’-").lower() in labels], out
+        for w in ("hañci", "pahīnaṃ,", "dhammataṇhā", "sotāpatti", "sīlaṃ", "tena", "anāsavanti", "Cakkhu"):
+            assert w in out
+        # text 'pa' (an abbreviation) and Sa/Anu outside the Kathāvatthu are kept
+        assert "pa" in cn.clean_bjt_text("jivhaṃ upādāya pa kāyaṃ", kathavatthu=True).split()
+        assert cn.clean_bjt_text("Sa anu: x").split()[:2] == ["Sa", "anu:"]
+
+
 class TestApadanaSplit:
     def test_split_at_theri_heading(self):
         import collate_nikaya as cn
