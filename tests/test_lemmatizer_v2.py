@@ -630,3 +630,55 @@ class TestReview2:
             lem.lemmatize_segment({"id": "t:1", "pali": "imasmiṃ sati idaṃ hoti"})
             top = dict(lem.get_stats()["top_lemmas"])
             assert top.get("santa") == 1 and "sati" not in top
+
+
+@requires_dpd
+@requires_priors
+class TestCodexReview2:
+    """v2.3: review2-codex.md R2-CX-3 and R2-CX-4."""
+
+    def test_negation_needs_evidence(self, v2):
+        # A lexical a-word is not a negation: attā is atta "self", not a + ttā.
+        assert not v2._is_negation_of("attā", "ttā")
+        assert not v2._is_negation_of("attha", "ttha")
+        # DPD marks ahetuka as a negative compound (na > a + ...).
+        assert v2._is_negation_of("ahetuko", "hetuko")
+        # apariyāpanna: no neg mark, but spelled a + the headword pariyāpanna.
+        assert v2._is_negation_of("apariyāpanno", "pariyāpanno")
+
+    def test_lexical_a_word_split_allowed(self, v2):
+        t = v2.lookup_word("atthattā")
+        assert t.sandhi == ["atthi", "attā"]
+        assert _comp_lemmas(t) == ["atthi", "atta"]
+
+    def test_respelled_boundary_still_blocked(self, v2):
+        # The abstract suffix: mutta + ttā, not mutto + attā ("freed self").
+        assert v2.lookup_word("muttattā").sandhi == ["mutta", "ttā"]
+
+    def test_reanalysis_of_word_before_blocked(self, v2):
+        # Without negation evidence, a candidate that also changes the lemma
+        # of the word before does not replace DPD's first split.
+        assert v2.lookup_word("buddhipaṭilābhattā").sandhi == ["buddhi", "paṭilābha", "ttā"]
+        assert v2.lookup_word("vādasatassu").sandhi == ["vāda", "sata", "ssu"]
+
+    def test_r2_1_negation_guards_kept(self, v2):
+        assert _comp_lemmas(v2.lookup_word("avijjāhetuko")) == ["avijjā", "hetuka"]
+        assert _comp_lemmas(v2.lookup_word("saṅkhārahetukaṃ")) == ["saṅkhāra", "hetuka"]
+        assert _comp_lemmas(v2.lookup_word("vipākābyākataṃ")) == ["vipāka", "abyākata"]
+
+    def test_quote_form_gets_context_rules(self, v2):
+        # The short form of satī before ti is a locative absolute after a
+        # locative, as the plain sati would be.
+        long, = _seg_lemmas(v2, "passaddhiyā satī ti", "satī")
+        plain, = _seg_lemmas(v2, "passaddhiyā sati", "sati")
+        assert long[0] == plain[0] == "santa"
+
+    def test_quote_form_without_context_is_type_level(self, v2):
+        # No locative: the short form's own choice (the noun sati).
+        (lemma, _), = _seg_lemmas(v2, "ayaṃ vuccati satī ti", "satī")
+        (plain, _), = _seg_lemmas(v2, "ayaṃ vuccati sati", "sati")
+        assert lemma == plain
+
+    def test_quote_keeps_surface(self, v2):
+        seg = v2.lemmatize_segment({"id": "t:1", "pali": "passaddhiyā satī ti"})
+        assert [t["word"] for t in seg["tokens"]] == ["passaddhiyā", "satī", "ti"]

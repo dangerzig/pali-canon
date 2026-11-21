@@ -177,7 +177,7 @@ CASE_ENDINGS = ['assa', 'ānaṃ', 'ena', 'āya', 'ssa', 'aṃ', 'ehi', 'āsu', 
 #
 # Lemmatizer(rules=frozenset()) reproduces v1 exactly.
 
-LEMMATIZER_VERSION = "2.2"
+LEMMATIZER_VERSION = "2.3"
 V2_RULES = frozenset({"forms", "free", "priors", "overrides"})
 # Lemmatizer v2.1 (code review of 20 Nov 2026, FIX-LIST section B). Each fix
 # is a rule so its effect can be measured; Lemmatizer(rules=V2_RULES) still
@@ -209,6 +209,11 @@ V21_RULES = V2_RULES | V21_FIXES
 V22_FIXES = frozenset({"context", "v22_overrides", "splits2"})
 V22_RULES = V21_RULES | V22_FIXES
 ALL_RULES = V22_RULES
+# R2-CX-3: DPD marks of a negative compound: a construction that starts with
+# the prefix na ("na > a + hetu + ka", "na + ..."), and meanings that negate.
+NEG_CONSTRUCTION = re.compile(r'\s*na\s*[>+]')
+NEG_MEANING = re.compile(r'\s*(not|without|lacking|free from|no|neither|never|absence|'
+                         r'devoid)\b|\s*(un|non-?)\w', re.I)
 # Root of the copula atthi (B5), as DPD gives it for atthi 1.1.
 COPULA_ROOT = "√as 1"  # _root_of() spelling of DPD root key "√as 1"
 # B1 exceptions: forms that are DPD headwords but in this corpus are mostly
@@ -1329,6 +1334,7 @@ class Lemmatizer:
             priors = load_lemma_priors(priors_path)
         self.priors = priors or {}
         self._hw_cache = {}        # headword id -> sqlite3.Row
+        self._neg_cache = {}       # (lemma, pos) -> rows for _is_negation_of
         self._lemma_index = None   # clean lemma -> [headword ids], built lazily
         self._form_cache = {}      # form headword id -> [target rows]
         # word -> ((prior key, weight), ...) for free-standing tokens decided
@@ -2119,7 +2125,19 @@ class Lemmatizer:
         disappear into the a-: avijjāhetuko = avijjā + hetuko, not avijja +
         ahetuko ("uncaused"). Where the boundary shows the elision (a long
         vowel the plain parts do not have: vipākābyākata), the negated
-        reading stays available (vipāka + abyākata)."""
+        reading stays available (vipāka + abyākata).
+
+        R2-CX-3: an a-initial part counts as a negation only with evidence
+        (_is_negation_of): a lexical word that merely begins with a (attā,
+        attha) is not one, so atthattā = atthi + attā ("is there a self?")
+        is not blocked by DPD's first split attha + ttā. A candidate that only
+        re-spells the part before (same stem) and moves the boundary a into
+        the next part (muttattā: mutto + attā for mutta + ttā, the abstract
+        suffix) is still blocked without such evidence: the plain reading
+        needs no elision and that one does. So is one that, without
+        negation evidence, also gives the word before a different lemma
+        (buddhipaṭilābhattā: paṭilābhī + attā for paṭilābha + ttā): that
+        re-analyses both words on prior mass alone."""
         if ''.join(first) != word:
             return False
         folded = [self._fold(p) for p in first]
@@ -2129,22 +2147,76 @@ class Lemmatizer:
                 if c in first or not ((fc.startswith('an') and fc[2:] == fp)
                                       or (fc.startswith('a') and fc[1:] == fp)):
                     continue
-                # Block the negated reading when the plain boundary cannot
-                # hide an elided a-: (a) the part before ends in short a
-                # (saṅkhāra|hetuka: a + a- would give ā), or the negation is
-                # on the first part; (b) the part before is spelled as its
-                # own lemma and the candidate only re-spells it
-                # (avijjā|hetuka vs avijja + ahetuka). Where the part before
-                # is an inflected form whose long vowel is the elided a-
-                # (vipākā|byākata), the negated reading stays available.
-                if k == 0 or first[k - 1].endswith('a'):
-                    return True
-                info = self._get_headword_info(first[k - 1])
                 j = cand.index(c)
-                if (info and info.get('lemma') == first[k - 1] and j > 0
-                        and self._fold(cand[j - 1]) == self._fold(first[k - 1])):
+                respelled = (k > 0 and j > 0
+                             and self._fold(cand[j - 1]) == self._fold(first[k - 1]))
+                # (a) The candidate only re-spells the part before, which ends
+                # in short a, so the plain boundary cannot hide an elided
+                # vowel (mutta|ttā, saṅkhāra|hetuka).
+                if respelled and first[k - 1].endswith('a'):
                     return True
+                # (b) The part before is spelled as its own lemma and the
+                # candidate only re-spells it (avijjā|hetuka vs avijja +
+                # ahetuka). Where it is an inflected form whose long vowel is
+                # the elided a- (vipākā|byākata), the reading stays available.
+                info = self._get_headword_info(first[k - 1]) if k > 0 else None
+                if respelled and info and info.get('lemma') == first[k - 1]:
+                    return True
+                # (c) Otherwise the candidate is a different analysis; it is
+                # blocked only if its a-/an- part really is the negation of
+                # the plain part and the boundary cannot hide the a- (the
+                # negation is on the first part, or the part before ends in
+                # short a).
+                if (k == 0 or first[k - 1].endswith('a')) and self._is_negation_of(
+                        c, first[k]):
+                    return True
+                # (d) Not a negation, but the candidate also gives the word
+                # before a different lemma: it then rests on prior mass alone
+                # and re-analyses both words, so DPD's first analysis stands
+                # (buddhipaṭilābhattā is not paṭilābhī + attā, vādasatassu
+                # not sati + assu, yānassu not ya + assu). atthattā keeps
+                # DPD's lemma atthi for the word before, so atthi + attā is
+                # allowed.
+                if k > 0 and j > 0 and first[k - 1].endswith('a'):
+                    before = self._get_headword_info(first[k - 1])
+                    after = self._get_headword_info(cand[j - 1])
+                    if not (before and after and before.get('lemma') == after.get('lemma')):
+                        return True
         return False
+
+    def _negation_rows(self, lemma: str, pos: Optional[str]) -> list:
+        """(neg, construction, meaning_1) of the DPD headwords for a lemma
+        (those with the given pos if any)."""
+        key = (lemma, pos)
+        if key not in self._neg_cache:
+            rows = [self.conn.execute(
+                "SELECT pos, neg, construction, meaning_1 FROM dpd_headwords WHERE id = ?",
+                (hid,)).fetchone() for hid in self._headwords_for_lemma(lemma)]
+            same = [r for r in rows if r['pos'] == pos]
+            self._neg_cache[key] = same or rows
+        return self._neg_cache[key]
+
+    def _is_negation_of(self, neg_part: str, plain_part: str) -> bool:
+        """R2-CX-3: evidence that neg_part is the a-/an- negation of
+        plain_part (both split parts). Either DPD analyses neg_part's chosen
+        headword as a negative (its neg field, or a construction starting
+        with the prefix na: "na > a + hetu + ka"), or plain_part is a DPD
+        headword and neg_part's headword is spelled as a(n) + its lemma with a
+        negating meaning (or none; apariyāpanna has no meaning or neg mark
+        in DPD). attā (atta 1.1 "self") passes neither test."""
+        ic = self._get_headword_info(neg_part)
+        if not ic or not ic.get('lemma'):
+            return False
+        rows = self._negation_rows(ic['lemma'], ic.get('pos'))
+        for r in rows:
+            if (r['neg'] or '').startswith('neg') or NEG_CONSTRUCTION.match(r['construction'] or ''):
+                return True
+        ip = self._get_headword_info(plain_part)
+        if not ip or not ip.get('lemma') or ic['lemma'] not in ('a' + ip['lemma'],
+                                                               'an' + ip['lemma']):
+            return False
+        return any(not (r['meaning_1'] or '').strip()
+                   or NEG_MEANING.match(r['meaning_1'] or '') for r in rows)
 
     def _best_split_v22(self, splits: list, word: str) -> list:
         """v2.2: compare every later split with DPD's FIRST split (v2.1
@@ -2603,38 +2675,47 @@ class Lemmatizer:
         ... te"). Otherwise te stays ta, with tvaṃ as an alternative.
         """
         for i, tok in enumerate(toks):
-            word = tok.get('word')
             nxt = toks[i + 1]['word'] if i + 1 < len(toks) else None
-            if word == 'sati' and tok.get('lemma') == 'sati':
-                if self._sati_is_loc_abs(toks, i):
-                    alts = ['sati'] + [a for a in (tok.get('lemma_alternatives') or [])
-                                       if a not in ('santa', 'sati')]
-                    tok.update({'lemma': 'santa', 'pos': 'prp', 'root': COPULA_ROOT,
-                                'lemma_alternatives': alts})
-                    self.stats['context_sati'] += 1
-            elif word == 'te' and tok.get('lemma') == 'ta':
-                if self._te_is_second_person(toks, i):
-                    alts = ['ta'] + [a for a in (tok.get('lemma_alternatives') or [])
-                                     if a not in ('ta', 'tvaṃ')]
-                    tok.update({'lemma': 'tvaṃ', 'pos': 'pron', 'lemma_alternatives': alts})
-                    tok.pop('root', None)
-                    self.stats['context_te'] += 1
-            elif word == 'vāti' and i == 0 and tok.get('sandhi') and nxt is not None:
-                # R2-9: segment-initial vāti (verse: "vāti gandho disā sabbā",
-                # dhp56 "vāti devesu uttamo") is the verb "blows"; the
-                # quotative vā + iti ends a list item, never starts one.
-                verb = self._headword_reading('vāti', 'pr')
-                if verb:
-                    for key in ('sandhi', 'components'):
-                        tok.pop(key, None)
-                    tok.update({'lemma': verb.lemma, 'pos': verb.pos,
-                                'lemma_alternatives': ['vā', 'iti']})
-                    if verb.root:
-                        tok['root'] = verb.root
-                    self.stats['context_vati'] += 1
-            elif (tok.get('lemma') and not tok.get('sandhi') and word and word[-1] in 'īū'
-                  and nxt in QUOTATIVE_WORDS):
-                self._before_quotative(tok)
+            word = tok.get('word')
+            if (tok.get('lemma') and not tok.get('sandhi') and word and word[-1] in 'īū'
+                    and nxt in QUOTATIVE_WORDS):
+                self._before_quotative(toks, i)
+            else:
+                self._context_token(toks, i)
+
+    def _context_token(self, toks: list, i: int) -> None:
+        """The token-level rules for toks[i] (sati, te, vāti); see
+        _apply_context_rules."""
+        tok = toks[i]
+        word = tok.get('word')
+        nxt = toks[i + 1]['word'] if i + 1 < len(toks) else None
+        if word == 'sati' and tok.get('lemma') == 'sati':
+            if self._sati_is_loc_abs(toks, i):
+                alts = ['sati'] + [a for a in (tok.get('lemma_alternatives') or [])
+                                   if a not in ('santa', 'sati')]
+                tok.update({'lemma': 'santa', 'pos': 'prp', 'root': COPULA_ROOT,
+                            'lemma_alternatives': alts})
+                self.stats['context_sati'] += 1
+        elif word == 'te' and tok.get('lemma') == 'ta':
+            if self._te_is_second_person(toks, i):
+                alts = ['ta'] + [a for a in (tok.get('lemma_alternatives') or [])
+                                 if a not in ('ta', 'tvaṃ')]
+                tok.update({'lemma': 'tvaṃ', 'pos': 'pron', 'lemma_alternatives': alts})
+                tok.pop('root', None)
+                self.stats['context_te'] += 1
+        elif word == 'vāti' and i == 0 and tok.get('sandhi') and nxt is not None:
+            # R2-9: segment-initial vāti (verse: "vāti gandho disā sabbā",
+            # dhp56 "vāti devesu uttamo") is the verb "blows"; the
+            # quotative vā + iti ends a list item, never starts one.
+            verb = self._headword_reading('vāti', 'pr')
+            if verb:
+                for key in ('sandhi', 'components'):
+                    tok.pop(key, None)
+                tok.update({'lemma': verb.lemma, 'pos': verb.pos,
+                            'lemma_alternatives': ['vā', 'iti']})
+                if verb.root:
+                    tok['root'] = verb.root
+                self.stats['context_vati'] += 1
 
     def _headword_reading(self, lemma: str, pos: str) -> Optional[Reading]:
         """The first DPD headword with this lemma and pos, as a Reading."""
@@ -2644,25 +2725,43 @@ class Lemmatizer:
                 return Reading(lemma, pos, self._root_of(row), 0)
         return None
 
-    def _before_quotative(self, tok: dict) -> None:
+    def _before_quotative(self, toks: list, i: int) -> None:
         """R2-2: a final ī/ū right before the quotative ti is sandhi
         lengthening (atthī ti = atthi + iti), so the word is lemmatized as its
         short form: as the verb if the short form is a finite verb, else by
         the short form's own type-level choice. Applied only when the short
-        form resolves to a different lemma."""
+        form resolves to a different lemma.
+
+        R2-CX-4: the short form then goes through the same token-level
+        context rules as if it stood in the text (_context_token), so
+        "passaddhiyā satī ti" is the locative absolute santa, like
+        "passaddhiyā sati". The recorded surface stays the long form."""
+        tok = toks[i]
         short = tok['word'][:-1] + METRICAL_NORMALIZATIONS[tok['word'][-1]]
         if not self._has_useful_data(self._lookup_dpd(short)):
             return
-        st = self.lookup_word(short)
-        if not st.lemma or st.lemma == tok['lemma']:
+        st = self.lookup_word(short).to_dict()
+        if not st.get('lemma'):
             return
-        alts = [tok['lemma']] + [a for a in (st.lemma_alternatives or []) if a != tok['lemma']]
-        tok.update({'lemma': st.lemma, 'pos': st.pos, 'lemma_alternatives': alts})
-        if st.root:
-            tok['root'] = st.root
+        if "context" in self.rules:
+            probe = dict(st, word=short)
+            saved = toks[i]
+            toks[i] = probe
+            try:
+                self._context_token(toks, i)
+            finally:
+                toks[i] = saved
+            st = probe
+        if st['lemma'] == tok['lemma']:
+            return
+        alts = [tok['lemma']] + [a for a in (st.get('lemma_alternatives') or [])
+                                 if a != tok['lemma']]
+        tok.update({'lemma': st['lemma'], 'pos': st.get('pos'), 'lemma_alternatives': alts})
+        if st.get('root'):
+            tok['root'] = st['root']
         else:
             tok.pop('root', None)
-        key = 'context_quote_verb' if st.pos in FINITE_VERB_POS else 'context_quote_other'
+        key = 'context_quote_verb' if st.get('pos') in FINITE_VERB_POS else 'context_quote_other'
         self.stats[key] += 1
 
     def _is_vocative(self, tok: dict) -> bool:
