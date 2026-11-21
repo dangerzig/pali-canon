@@ -1357,6 +1357,33 @@ class TestKvCeNoise:
         assert "sveva" in out and "attheva" in out and "āmantā." in out
 
 
+class TestEditorialNotesRound11:
+    def test_note_vocabulary(self):
+        T_ = lambda t: cc.tokenize_witness(t).keys
+        for t in ("Ayaṃ pāṭho machasaṃ potthake na dissate", "Uddāne loke ti suttanāmaṃ",
+                  "bhavanti Uddāne āraddhaviriyo'ti padañca sammādiṭṭhiyā ti", "Anvāsattotipi pāṭho",
+                  "Na kalyāṇarāmo syāmapotthake", "Machasaṃ", "Sāvatthiyaṃ simu"):
+            assert cc._editorial_note(T_(t)), t
+        # canonical words are not notes: potthaka 'bark cloth', uddāne alone,
+        # and a siglum inside a long passage (its other words are text)
+        for t in ("navo pi bhikkhave potthako dubbaṇṇo", "Varapotthake kambale ca", "uddāne vuttaṃ",
+                  "evaṃ me sutaṃ ekaṃ samayaṃ bhagavā sāvatthiyaṃ viharati machasaṃ jetavane"):
+            assert not cc._editorial_note(T_(t)), t
+
+    def test_note_reading_is_not_counted(self):
+        app = [{"pts": [3, 3], "category": "addition", "readings": [
+            {"text": "", "wits": ["pts", "sc"], "base": True, "_keys": ()},
+            {"text": "Uddāne loke ti suttanāmaṃ", "wits": ["bjt"], "category": "addition",
+             "_keys": ("uddāne", "loke", "ti", "suttanāmaṃ")}]},
+            {"pts": [5, 6], "category": "lexical", "readings": [
+            {"text": "x", "wits": ["pts"], "base": True, "_keys": ("x",)},
+            {"text": "y", "wits": ["sc"], "category": "orthographic", "_keys": ("y",)},
+            {"text": "pāṭho", "wits": ["bjt"], "category": "lexical", "_keys": ("pāṭho",)}]}]
+        assert cc._editorial_note_readings(app) == 2
+        assert app[0]["heading"] and app[0]["heading_by"] == "editorial_note"
+        assert not app[1].get("heading") and app[1]["category"] == "orthographic"
+
+
 class TestKvLabelsRound11:
     def test_lowercase_spaced_and_midline_labels(self):
         import collate_nikaya as cn

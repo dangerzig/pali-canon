@@ -1965,6 +1965,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
         else:
             e.pop("heading", None)
             e.pop("heading_by", None)
+    editorial_notes = _editorial_note_readings(apparatus)
     apparatus = _merge_omission_runs(apparatus, base)
     duplicate_readings = sum(_merge_duplicate_readings(e, len(witnesses)) for e in apparatus)
     for e in apparatus:
@@ -1982,6 +1983,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     stats = _stats(apparatus, base, witnesses, n, n_units, varying)
     stats["base_gap_entries"] = base_gaps
     stats["boundary_slips_suppressed"] = len(slips)
+    stats["editorial_note_readings"] = editorial_notes
     stats["staggered_units_merged"] = staggered
     stats["duplicate_readings_merged"] = duplicate_readings
     stats["peyyala_contiguous_readings"] = peyyala_contiguous
@@ -2601,6 +2603,59 @@ def _unit_end_heading(e, titles, pey_wits=frozenset(), unit_keys=None, wit_words
         return True
     _recategorize(e)
     return False
+
+
+# Editors' notes typed into a witness's text (round 11): BJT/VRI notes on
+# readings of other editions ('Ayaṃ pāṭho machasaṃ potthake na dissate',
+# 'Uddāne loke ti suttanāmaṃ', '… itipi pāṭho'). The words are never text of
+# the Mahāsaṅgīti (M has none of them), and the DPD attests 'pāṭha' (variant
+# reading) and 'potthaka' (book) only in bracketed editorial notes; the
+# canonical 'potthaka' (bark cloth: potthako, varapotthake) is not matched.
+_NOTE_WORD_RE = re.compile(
+    r"(?:pāṭho(?:yaṃ)?$|^(?:pāḷi|pāli|syāma|maramma|sīhaḷa|sīhala|sīhaḷakkhara|sīhalamuddita)?"
+    r"potthak(?:e|esu)$|suttanām)")
+# edition sigla in a note ('machasaṃ' = the Chaṭṭhasaṅgāyana edition, 'sīmu' =
+# the Sinhala printed edition): a note only in a short reading, since a long
+# Ce passage can carry one inline and its other words are text
+_NOTE_SIGLUM_RE = re.compile(r"^(?:machas(?:aṃ|u)|sachasaṃ|s[iī]mu)$")
+NOTE_SIGLUM_MAX_WORDS = 6
+
+
+def _editorial_note(keys) -> bool:
+    """A reading that carries an editors' note (_NOTE_WORD_RE; an edition
+    siglum in a reading of at most NOTE_SIGLUM_MAX_WORDS words), or an
+    'Uddāne' note on a word of the uddāna ('Uddāne āraddhaviriyo'ti padañca')."""
+    keys = [k for k in keys if k]
+    if any(_NOTE_WORD_RE.search(k) for k in keys):
+        return True
+    if len(keys) <= NOTE_SIGLUM_MAX_WORDS and any(_NOTE_SIGLUM_RE.search(k) for k in keys):
+        return True
+    return "uddāne" in keys and any(k in ("padañca", "padaṃ", "padāni") for k in keys)
+
+
+def _editorial_note_readings(app) -> int:
+    """Readings with an editors' note are flagged heading (not counted); an
+    entry left with no counted reading becomes a heading entry ('heading_by'
+    'editorial_note'). Returns the number of readings flagged."""
+    n = 0
+    for e in app:
+        if e.get("heading"):
+            continue
+        flagged = False
+        for r in e["readings"]:
+            if not r.get("base") and not r.get("heading") and _editorial_note(r.get("_keys") or ()):
+                r["heading"] = True
+                flagged = True
+                n += 1
+        if not flagged:
+            continue
+        if not [r for r in e["readings"] if not r.get("base") and not r.get("heading")
+                and not r.get("boundary_slip")]:
+            e["heading"] = True
+            e["heading_by"] = "editorial_note"
+        else:
+            _recategorize(e)
+    return n
 
 
 def _title_words_apply(e, sc_heading) -> bool:
