@@ -418,7 +418,7 @@ class TestEditorialExclusion:
 
 
 # =============================================================================
-# v2.1 (code review fixes, FIX-LIST section B)
+# v2.1 (code review fixes B1-B6)
 # =============================================================================
 
 def _comp_lemmas(t):
@@ -513,7 +513,7 @@ class TestV21Exports:
 
 
 # =============================================================================
-# v2.2 (ROUND9 residual errors)
+# v2.2 (residual errors found after an evaluation of v2.1)
 # =============================================================================
 
 def _seg_lemmas(lem, text, word):
@@ -578,12 +578,12 @@ def test_custom_lemma_yaml_has_only_strings():
 
 
 # =============================================================================
-# v2.2 review fixes (review2-lemmatizer.md, R2-1 to R2-10)
+# v2.2 follow-up fixes (found in code review)
 # =============================================================================
 
 @requires_dpd
 @requires_priors
-class TestReview2:
+class TestV22Fixes:
     def test_no_hidden_negation(self, v2):
         assert _comp_lemmas(v2.lookup_word("avijjāhetuko")) == ["avijjā", "hetuka"]
         assert _comp_lemmas(v2.lookup_word("saṅkhārakkhandhapariyāpanno")) == [
@@ -635,8 +635,8 @@ class TestReview2:
 
 @requires_dpd
 @requires_priors
-class TestCodexReview2:
-    """v2.3: review2-codex.md R2-CX-3 and R2-CX-4."""
+class TestV23Fixes:
+    """v2.3: negations need evidence; quote normalisation uses the context rules."""
 
     def test_negation_needs_evidence(self, v2):
         # A lexical a-word is not a negation: attā is atta "self", not a + ttā.
@@ -686,10 +686,10 @@ class TestCodexReview2:
 
 
 # =============================================================================
-# v2.4 (ROUND12)
+# v2.4 (fixes from an error analysis)
 # =============================================================================
 
-class TestRound12Folds:
+class TestV24Folds:
     """Pure tests of the spelling folds and the variant-pair test."""
 
     def test_one_fold_apart(self):
@@ -732,8 +732,8 @@ class TestRound12Folds:
 
 @requires_dpd
 @requires_priors
-class TestRound12:
-    """v2.4: ROUND12 rules (variants, names, agent, verbforms, assu, nana)."""
+class TestV24Rules:
+    """v2.4 rules (variants, names, agent, verbforms, assu, nana)."""
 
     def test_variant_groups_table(self):
         from lemmatize_canon import VARIANT_GROUPS_FILE

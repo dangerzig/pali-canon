@@ -919,7 +919,7 @@ class TestMarkupHeadings:
         assert res["stats"]["heading_entries_by"] == {"markup": len(app)}
 
     def test_unit_end_heading_is_per_reading(self):
-        # R3-3: after M's last word Ee prints the next title, Se its colophon
+        # 2.9.5: after M's last word Ee prints the next title, Se its colophon
         # title, and Ce writes out the abbreviated text: Ce's reading is
         # counted (peyyāla), the title readings are headings
         e = {"pts": [9, 10], "readings": [
@@ -957,7 +957,7 @@ class TestMarkupHeadings:
         assert e["category"] == "peyyala" and not e["readings"][1].get("heading")
 
     def test_unit_end_expansion_needs_text_support(self):
-        # round 11: a unit-end reading is counted only when most of its words
+        # 2.9.6: a unit-end reading is counted only when most of its words
         # occur in the unit in the base or another witness; paratext (uddāna,
         # editors' notes, a lone next-unit nidāna, ordinals) stays a heading
         uk = {w: {cc.ortho_key(k) for k in ks} for w, ks in
@@ -1155,7 +1155,7 @@ class TestLongBoundarySlip:
         assert res["stats"]["boundary_slips_suppressed"] >= 1
 
 
-class TestParticlesRound9:
+class TestParticlesV29:
     def test_elided_single_consonant(self):
         assert cc.classify_reading(("na", "c", "attakilamatha"), ("na", "ca", "attakilamatha"))[0] == "word_division"
 
@@ -1173,7 +1173,7 @@ class TestParticlesRound9:
         assert cc.classify_reading(("ca",), ("ce",))[0] == "lexical"
 
     def test_short_form_plus_particle(self, monkeypatch):
-        # R3-2: a short form with an attached particle the DPD confirms is a
+        # 2.9.5: a short form with an attached particle the DPD confirms is a
         # particle addition, not morphology; yad / yaṃ is a sandhi spelling
         import collate_nikaya as cn
         if not cn.DPD_DB.exists():
@@ -1203,7 +1203,7 @@ class TestDuplicateWithSlip:
 
     def test_slip_and_expansion_keep_entry_peyyala(self):
         # M/Be/Se expand an abbreviation; Ce's same (empty) reading is a slip:
-        # the merged reading stays peyyāla and Ce is not counted (R3-1)
+        # the merged reading stays peyyāla and Ce is not counted (2.9.5)
         e = {"readings": [{"text": "me", "wits": ["pts"], "base": True},
                           {"text": "", "wits": ["sc", "vri", "thai"], "category": "peyyala",
                            "features": ["omission", "expansion"]},
@@ -1238,7 +1238,7 @@ class TestDuplicateWithSlip:
 
 class TestEvidentTruncationSandhi:
     def test_sandhi_m_and_elision_are_not_cuts(self):
-        # R3-5
+        # 2.9.5: sandhi m and elision are not cuts
         assert cc._evident_truncation(("thullaccayāp",), ("thullaccayāpattikkhandhena",))
         assert not cc._evident_truncation(("idam",), ("idampimassa",))
         assert not cc._evident_truncation(("yam",), ("yampāyasmā",))
@@ -1249,7 +1249,7 @@ class TestEvidentTruncationSandhi:
 
 class TestSandhiDivision:
     def test_assimilation_and_elided_n(self):
-        # R3-4: one word-division unit, not an omission plus a lexical reading
+        # 2.9.5: one word-division unit, not an omission plus a lexical reading
         k = lambda t: tuple(cc.tokenize_witness(t, "pts").keys)
         assert cc.sandhi_equal(k("taṃ yev' ettha"), k("taññevettha"))
         assert cc.sandhi_equal(k("n' eva attavyābādhāya pi"), k("nevattabyābādhāyapi"))
@@ -1264,7 +1264,7 @@ class TestSandhiDivision:
 
 class TestNotASlip:
     def test_ordinals_and_abbreviated_close(self):
-        # R3-8: colophon ordinals and an abbreviated close are not slips
+        # 2.9.5: colophon ordinals and an abbreviated close are not slips
         assert cc._not_a_slip(("navamaṃ",)) and cc._not_a_slip(("aṭṭhārasamaṃ",))
         assert cc._not_a_slip(("dasamo",)) and cc._not_a_slip(("vīsatimaṃ",))
         assert cc._not_a_slip((cc.PEYYALA_TOKEN, "amatadvāraṃ", "āhacca"))
@@ -1301,7 +1301,7 @@ class TestPageBreakHyphen:
         assert "…pe…" not in t
 
     def test_spaced_hyphen_and_sentence_break(self):
-        # R3-6: 'nīvaraṇasam - [page 252] payuttā' is one word; 'hoti- [page]
+        # 2.9.5: 'nīvaraṇasam - [page 252] payuttā' is one word; 'hoti- [page]
         # Kathaṃ' (two known words, unknown joined form) is a sentence break;
         # 'saha- [page] Jāto' (sahajāto) is one word
         import collate_nikaya as cn
@@ -1363,7 +1363,7 @@ class TestDivisionGuardPerWitness:
         return [(e["category"], e["base"]) for e in r["apparatus"]]
 
     def test_merge_across_division_when_others_become_equal(self):
-        # round 11 item 4 (SN 22.15): M/Be/Se 'aniccaṃ yadaniccaṃ' vs Ee
+        # 2.9.6 (SN 22.15): M/Be/Se 'aniccaṃ yadaniccaṃ' vs Ee
         # 'aniccam yad aniccaṃ' is one word-division entry, not a shifted
         # chain with a spurious addition
         assert cc.DIVISION_GUARD_PER_WITNESS
@@ -1387,7 +1387,7 @@ class TestDivisionGuardPerWitness:
         assert app == [("word_division", "avipākan ti"), ("omission", "āmantā")]
 
 
-class TestEditorialNotesRound11:
+class TestEditorialNotesV296:
     def test_note_vocabulary(self):
         T_ = lambda t: cc.tokenize_witness(t).keys
         for t in ("Ayaṃ pāṭho machasaṃ potthake na dissate", "Uddāne loke ti suttanāmaṃ",
@@ -1414,7 +1414,7 @@ class TestEditorialNotesRound11:
         assert not app[1].get("heading") and app[1]["category"] == "orthographic"
 
 
-class TestKvLabelsRound11:
+class TestKvLabelsV296:
     def test_lowercase_spaced_and_midline_labels(self):
         import collate_nikaya as cn
         t = ("Anu. Ṭha: hañci arahato pahīnaṃ, anu. Pā: no ca vata re vattabbe \n\n"

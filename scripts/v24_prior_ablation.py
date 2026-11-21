@@ -7,12 +7,12 @@ variants (merged spellings), verbforms (the ehi override anchors eti), and
 nana (the prefix entry na 4 is demoted). For each, this script estimates the
 prior table with that rule switched off (work/lemmatizer_v2/priors_v24_minus_<rule>.json,
 kept as a checkpoint and reused on restart) and re-lemmatizes every changed
-type of work/lemmatizer_v2/r12_changes.tsv in the groups variants_prior and
+type of work/lemmatizer_v2/v24_changes.tsv in the groups variants_prior and
 other with the full v2.4 rules but that table. A token whose analysis then
 returns to its v2.3 analysis is attributed to the rule. Writes
-work/lemmatizer_v2/r12_prior_attribution.tsv and prints the counts.
+work/lemmatizer_v2/v24_prior_attribution.tsv and prints the counts.
 
-Usage: PYTHONPATH=src python3 scripts/round12_prior_ablation.py
+Usage: PYTHONPATH=src python3 scripts/v24_prior_ablation.py
 """
 import json
 import sys
@@ -43,7 +43,7 @@ def main():
             print("estimating priors without", r, flush=True)
             write_prior_table(build_prior_table(V24_RULES - {r}), path)
         tables[r] = load_lemma_priors(path)
-    rows = [l.rstrip("\n").split("\t") for l in open(WORK / "r12_changes.tsv", encoding="utf-8")][1:]
+    rows = [l.rstrip("\n").split("\t") for l in open(WORK / "v24_changes.tsv", encoding="utf-8")][1:]
     todo = [r for r in rows if r[0] in ("variants_prior", "other")]
     lems = {r: Lemmatizer(rules=V24_RULES, priors=tables[r]) for r in RULES}
     out, counts = [], Counter()
@@ -55,7 +55,7 @@ def main():
                 break
         counts[(rule, got)] += 1
         out.append((rule, got, seg, form, old, new, ctx))
-    with open(WORK / "r12_prior_attribution.tsv", "w", encoding="utf-8") as o:
+    with open(WORK / "v24_prior_attribution.tsv", "w", encoding="utf-8") as o:
         o.write("group\tprior_moved_by\tsegment\tform\tv2.3\tv2.4\tcontext\n")
         for x in out:
             o.write("\t".join(x) + "\n")

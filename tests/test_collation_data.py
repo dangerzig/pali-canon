@@ -161,7 +161,7 @@ def _has_pe(text):
 
 
 def test_pe_readings_follow_per_reading_rule(collations):
-    """Round 3, item 4: wherever a reading (or the base) contains an abbreviation,
+    """Wherever a reading (or the base) contains an abbreviation,
     the other readings' categories were computed by the per-reading rule: either
     peyyala, or a real category carrying the feature 'peyyala' (the pe and the
     written-out words were set aside), or the reading has no pe and differs from
@@ -255,7 +255,7 @@ def test_per_witness_stats_equal_recount_of_critical(collations):
     """readings_by_witness and tokens_by_witness in _stats.json (scope all)
     equal a recount from data/critical in which a witness listed in a
     reading's expansion_wits counts as peyyāla and one in slip_wits is not
-    counted (the duplicate-reading merge keeps per-witness status, R3-1)."""
+    counted (the duplicate-reading merge keeps per-witness status, 2.9.5)."""
     from collections import Counter, defaultdict
     if not CRIT.exists():
         pytest.skip("no critical output")
@@ -395,7 +395,7 @@ def test_base_gap_entries_zero_width_and_in_patthana(collations):
 
 
 def test_no_bare_label_token_in_ce_kathavatthu():
-    """Round 11 item 2: the Ce Kathāvatthu's speaker/step labels (sa, pa, anu,
+    """2.9.6: the Ce Kathāvatthu's speaker/step labels (sa, pa, anu,
     pā, paṭi, ṭha, pu, …) are removed in either case, chained or mid-line. The
     labels that are never Pāli words alone must be gone; 'sa' and 'anu'
     (BJT typos such as 'sa hevaṃ' for 'na hevaṃ') at most a handful."""

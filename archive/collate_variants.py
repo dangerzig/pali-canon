@@ -24,7 +24,7 @@ OUTPUT_DIR = DATA_DIR / "collation/dn"
 
 # DPD word validation delegates to collate_nikaya, which FAILS CLOSED (raises)
 # when no DPD source is available rather than treating every word as valid.
-# (This legacy module previously failed open; see CODE_REVIEW finding 2.)
+# (This legacy module previously failed open, found in code review.)
 
 
 def load_dpd_words() -> set:

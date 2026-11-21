@@ -628,7 +628,7 @@ def _clean_kathavatthu_labels(text: str) -> str:
     text = re.sub(r'\[[A-F]\.?\]', ' ', text)
     _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Ṭiññā|Paṭu|Pu|Sapu|Anu|Anuyogo|Pā|Ni|Niga|Ṭha|Vi)'
     _B, _E = r'(?<![\w\'’-])', r'(?![\w\'’-])'
-    # round 11: labels in either case, chained with a stop, colon, comma,
+    # 2.9.6: labels in either case, chained with a stop, colon, comma,
     # apostrophe or a space, also mid-line after a sentence: 'Sa anu:',
     # 'Anu, pā:', 'Pa.Paṭi\'', 'Anu: pā:', '… passati sa. Anu:'. A chain is a
     # label when it ends in a colon, or when it has two or more labels.

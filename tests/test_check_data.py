@@ -1,4 +1,4 @@
-"""Tests for the pali-check-data external-data report (CODE_REVIEW finding 8)."""
+"""Tests for the pali-check-data external-data report (found in code review)."""
 
 import sys
 from pathlib import Path

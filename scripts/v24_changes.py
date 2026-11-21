@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Changes for lemmatizer v2.4 (ROUND12), token by token.
+"""Changes for lemmatizer v2.4, token by token.
 
 Compares the v2.3 corpus (git archive d95d9e81d data/lemmatized, extracted to
 work/lemmatizer_v2/v23_data/) with data/lemmatized and attributes every
@@ -19,12 +19,12 @@ changed token to one v2.4 rule:
              v2.3 prior table, see --check-priors)
   other      anything else (must be 0)
 
-Writes work/lemmatizer_v2/r12_changes.tsv (every change with its rule) and
+Writes work/lemmatizer_v2/v24_changes.tsv (every change with its rule) and
 prints the counts. With GROUP:N:SEED arguments it also writes a random sample
 of N changed tokens of that group to docs/lemmatizer_v24_precision_GROUP_seedSEED.tsv
 (with a 'judgement' column to fill in by hand).
 
-Usage: PYTHONPATH=src python3 scripts/round12_changes.py [names:40:SEED ...]
+Usage: PYTHONPATH=src python3 scripts/v24_changes.py [names:40:SEED ...]
 """
 import io
 import json
@@ -43,7 +43,7 @@ from lemmatize_canon import DPD_DB, VARIANT_GROUPS_FILE, NAME_MEANING  # noqa: E
 BASE = "d95d9e81d"
 OLD = ROOT / "work" / "lemmatizer_v2" / "v23_data" / "data" / "lemmatized"
 NEW = ROOT / "data" / "lemmatized"
-OUT = ROOT / "work" / "lemmatizer_v2" / "r12_changes.tsv"
+OUT = ROOT / "work" / "lemmatizer_v2" / "v24_changes.tsv"
 QUOTE = ("ti", "tī", "iti")
 
 

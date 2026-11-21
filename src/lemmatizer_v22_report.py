@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # Default: v2.1 -> v2.2. With --review: the frozen v2.2 (2eb82571c) -> the
-# v2.2 review fixes (R2-1 to R2-10), into their own section.
+# v2.2 follow-up fixes, into their own section.
 REVIEW = "--review" in sys.argv
 BASE = "2eb82571c" if REVIEW else "8162992da"
 WORK = ROOT / "work" / "lemmatizer_v2" / ("v22_data" if REVIEW else "v21_data")
@@ -69,17 +69,17 @@ def main():
                 w = b["word"]
                 nxt = toks[i + 1]["word"] if i + 1 < len(toks) else None
                 if REVIEW and w == "te":
-                    k = "te (R2-4)"
+                    k = "te"
                 elif REVIEW and w == "vāti":
-                    k = "vāti (R2-9)"
+                    k = "vāti"
                 elif REVIEW and not b.get("sandhi") and w[-1:] in "īū" and nxt in ("ti", "tī", "iti"):
-                    k = "before quotative (R2-2)"
+                    k = "before quotative"
                 elif REVIEW and (w == "assaṃ" or "assaṃ" in (b.get("sandhi") or [])):
-                    k = "assaṃ (R2-8)"
+                    k = "assaṃ"
                 elif REVIEW and w == "sati":
-                    k = "sati (R2-3)"
+                    k = "sati"
                 elif REVIEW and (a.get("sandhi") or b.get("sandhi")):
-                    k = "splits (R2-1, R2-10)"
+                    k = "splits (negations, long splits)"
                 elif w == "sati" and b.get("lemma") == "santa":
                     k = "context_sati"
                 elif w == "te" and b.get("lemma") == "tvaṃ":
@@ -96,8 +96,8 @@ def main():
     lines = [f"### {title} change counts (token by token)", "",
              f"All {total:,} tokens at commit {BASE} compared with the working tree.", "",
              "| Fix | Tokens changed |", "|---|---:|"]
-    keys = (["sati (R2-3)", "te (R2-4)", "before quotative (R2-2)", "vāti (R2-9)", "assaṃ (R2-8)",
-             "splits (R2-1, R2-10)", "other"] if REVIEW
+    keys = (["sati", "te", "before quotative", "vāti", "assaṃ",
+             "splits (negations, long splits)", "other"] if REVIEW
             else ["context_sati", "context_te", "assaṃ", "splits2", "other"])
     for k in keys:
         lines.append(f"| {k} | {counts[k]:,} |")
