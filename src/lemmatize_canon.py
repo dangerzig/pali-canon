@@ -17,7 +17,7 @@ import re
 import sqlite3
 from abc import ABC, abstractmethod
 from pathlib import Path
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Optional
 
@@ -177,7 +177,7 @@ CASE_ENDINGS = ['assa', 'ānaṃ', 'ena', 'āya', 'ssa', 'aṃ', 'ehi', 'āsu', 
 #
 # Lemmatizer(rules=frozenset()) reproduces v1 exactly.
 
-LEMMATIZER_VERSION = "2.4"
+LEMMATIZER_VERSION = "2.5"
 V2_RULES = frozenset({"forms", "free", "priors", "overrides"})
 # Lemmatizer v2.1 (code review of 20 Nov 2026, fixes B1-B6). Each fix
 # is a rule so its effect can be measured; Lemmatizer(rules=V2_RULES) still
@@ -212,7 +212,7 @@ V22_RULES = V21_RULES | V22_FIXES
 # Lemmatizer(rules=V23_RULES) with the v2.3 prior table (git show
 # d95d9e81d:data/lemmatizer/lemma_priors_v2.json) reproduces v2.3.
 V23_RULES = V22_RULES
-# Lemmatizer v2.4 (fixes from an error analysis). V24_RULES is the default.
+# Lemmatizer v2.4 (fixes from an error analysis).
 #   "variants"   spelling-variant headwords (thīnamiddha/thinamiddha,
 #                saṃkilesa/saṅkilesa) are one lemma: the canonical spelling
 #                of their group in data/lemmatizer/lemma_variant_groups.json
@@ -233,7 +233,53 @@ V23_RULES = V22_RULES
 #                (nānaṃ -> nāna "different"); nanahetu = na + na + hetu.
 V24_FIXES = frozenset({"variants", "names", "agent", "verbforms", "assu", "nana"})
 V24_RULES = V23_RULES | V24_FIXES
-ALL_RULES = V24_RULES
+# Lemmatizer v2.5 (fixes from a code review of v2.4). V25_RULES is the
+# default; Lemmatizer(rules=V24_RULES) with the v2.4 prior table (git show
+# 59d4ae2c9:data/lemmatizer/lemma_priors_v2.json) reproduces v2.4.
+#   "respell"           replaces "variants". The readings, the EM candidate
+#                       sets, the prior table, and every choice (type level
+#                       and context rules) are made on DPD's own spellings,
+#                       exactly as without variant groups; only then is the
+#                       chosen lemma of each free token and component respelled
+#                       to its group's canonical spelling (Lemmatizer.
+#                       _respell_tokens). A respelling cannot move any other
+#                       choice, and each change it makes stays inside one
+#                       group. A lemma and pos are respelled only if every DPD
+#                       headword with that lemma and pos is in the same group
+#                       (otherwise the reading does not say which homonym it is).
+#   "variant_identity"  the groups for "respell" also pass the identity guard
+#                       of variant_pair_reason (identity=True): equal compound
+#                       constituents, and a shared gloss word that is not
+#                       generic ("various kinds of ..."). Without it, "respell"
+#                       uses the v2.4 table.
+#   "names_agree"       the names rule checks agreement: the name reading's
+#                       gender must be one the surface form has, and fit a
+#                       feminine or masculine noun that follows; "X nāma"
+#                       needs nāma right after X and is not a name when X is
+#                       explained (repeated) in the same or the next segment
+#                       (the Vinaya's word commentary: "visāṇaṃ nāma ... yaṃ
+#                       kiñci visāṇaṃ"); a title does not reach across a new
+#                       subject; and the imperative jīva in "ciraṃ jīva" is a
+#                       verb.
+#   "agent_subject"     the agent rule needs a masculine person as subject: a
+#                       feminine or neuter subject of hoti in the clause, or an
+#                       agent in the instrumental plural before the -tā form
+#                       ("aññehi manussehi ñātā hoti"), makes it the participle.
+#   "imperative_noun"   an -ehi form before a vocative is the imperative only
+#                       if it is not also the instrumental/ablative plural of a
+#                       noun DPD offers for it ("kāmehi, bho gotama"). Every such
+#                       form in the canon has a noun reading, so in effect only
+#                       -ehi before tvaṃ is the imperative (the vocative part
+#                       of the v2.4 rule is dropped: no general test kept it
+#                       precise; see _imperative_is_noun).
+#   "assu_context"      the tear clues of the assu rule are also looked for in
+#                       the neighbouring segments (lists of body parts and
+#                       fluids given one item per segment), and adjectives of
+#                       heat or staining (uṇha, samala) next to assu are clues.
+V25_FIXES = frozenset({"respell", "variant_identity", "names_agree", "agent_subject",
+                       "imperative_noun", "assu_context"})
+V25_RULES = (V24_RULES - {"variants"}) | V25_FIXES
+ALL_RULES = V25_RULES | V24_RULES
 # v2.3 negation evidence: DPD marks of a negative compound: a construction that starts with
 # the prefix na ("na > a + hetu + ka", "na + ..."), and meanings that negate.
 NEG_CONSTRUCTION = re.compile(r'\s*na\s*[>+]')
@@ -316,6 +362,10 @@ NAME_BLOCKED_BEFORE_NOUN = frozenset({"adj", "pp", "prp", "ptp", "ordin"})
 # ("ukkaṭṭhaṃ nāma nāmaṃ", "the superior name"), not names.
 NAME_BLOCKED_BEFORE_NAMA = frozenset({"pp", "prp", "ptp"})
 NAME_MEANING = re.compile(r'\bname of\b', re.I)
+# v2.5 "names_agree": genders of DPD analyses, and the lemma of nāma (which is
+# not the referent noun in "nandiyo nāma nāmena").
+GENDERS = frozenset({"masc", "fem", "nt"})
+NAME_MARKER_LEMMAS = frozenset({"nāma"})
 # v2.4 "agent": singular forms of hoti/bhavati (and the optative siyā) after
 # which a -tā form is the agent noun in -tar ("bhāsitā hoti", "kattā hoti",
 # "katthitā siyā"). Plural honti/bhavanti take the participle ("rakkhitā
@@ -336,6 +386,9 @@ ASSU_TEAR_LEMMAS = frozenset({
 # Word forms that are the noun itself: the plural assūni, and assumukha
 # "tearful". (assū before ti is the lengthened optative: "dummanā assū ti".)
 ASSU_TEAR_WORDS = ("assūni", "assumukh")
+# v2.5 "assu_context": more clues for the noun: adjectives of heat or staining
+# said of tears ("assu ... samalaṃ uṇhaṃ"), and milk, listed with them.
+ASSU_CONTEXT_LEMMAS = frozenset({"uṇha", "samala", "khīra"})
 ASSU_WINDOW = 3
 # v2.4 "nana": DPD grammar marking a grammatical-prefix entry (na 4 "masc,
 # prefix": the negative prefix as a grammatical term), not a free word.
@@ -490,6 +543,9 @@ LEMMA_MERGES: dict[str, tuple[str, str, str]] = {
 # category (collate_variants.normalize_for_comparison: ṁ/ṃ, ṅ/ṃ before k/g)
 # to every nasal before a consonant, and add vowel length, gemination, and ḷ/l.
 VARIANT_GROUPS_FILE = DATA_DIR / "lemmatizer" / "lemma_variant_groups.json"
+# v2.5: the same table built with the identity guard (variant_pair_reason
+# identity=True), used by the "respell" rule.
+VARIANT_GROUPS_V25_FILE = DATA_DIR / "lemmatizer" / "lemma_variant_groups_v25.json"
 _NASALS = frozenset("ṃṅñṇnm")
 _VOWELS = frozenset("aāiīuūeo")
 _ASPIRABLE = frozenset("kgcjṭḍtdpb")
@@ -578,11 +634,96 @@ def one_fold_apart(a: str, b: str) -> bool:
 def meaning_words(m: Optional[str]) -> frozenset:
     """Content words of a DPD meaning (lower case, plural -s dropped)."""
     ws = re.findall(r"[a-z]+", (m or '').lower())
-    return frozenset(w[:-1] if w.endswith('s') and len(w) > 3 else w
-                     for w in ws if w not in VARIANT_STOPWORDS and len(w) > 2)
+    return frozenset(_plural_s(w) for w in ws if w not in VARIANT_STOPWORDS and len(w) > 2)
 
 
-def variant_pair_reason(a: dict, b: dict) -> Optional[str]:
+def _plural_s(w: str) -> str:
+    """A gloss word with a plural -s dropped (meaning_words' normalisation)."""
+    return w[:-1] if w.endswith('s') and len(w) > 3 else w
+
+
+# v2.5 variant identity guard: gloss words that show no shared sense when
+# they are all two meanings have in common ("various kinds of oppression" /
+# "various kinds of illness"), compared after meaning_words' normalisation.
+VARIANT_GENERIC_WORDS = frozenset("""various kind kinds of one who is being state act the""".split())
+_GENERIC_NORMALISED = frozenset(w[:-1] if w.endswith('s') and len(w) > 3 else w
+                                for w in VARIANT_GENERIC_WORDS)
+
+
+_CONSTRUCTION_ENDINGS = frozenset({"a", "ā", "i", "ī", "u", "ū", "e", "o", "aṃ", "iṃ", "uṃ"})
+_STEM_FINAL = re.compile(r'[ṃmnrdtsḷl]$')
+
+
+def construction_parts(construction: Optional[str]) -> list:
+    """The word constituents of a DPD compound construction, as
+    (underlying, surface) lists per line; [] when DPD gives no compound
+    construction.
+
+    Only lines joining words with "+" count: a line with a root (√) is a
+    derivation ("√kul + a" / "√kul + a + ya" show how kula and kulla are
+    formed, not different parts), and a line without "+" lists spellings
+    ("kiṇāti kināti"). A constituent's underlying shape is the one before the
+    first ">" (dvi > dvī: dvi), its surface shape the one after the last
+    (na > a: a). Signs are dropped, and so are inserted letters ("[r]"),
+    secondary suffixes ("*a"), a bare augment or linking vowel inside the
+    line (pa + a + jaha + i, sama + ā + sama), and a final case ending
+    ("+ ā", "+ aṃ"). Parts are folded (spelling_fold)."""
+    def clean(p):
+        return spelling_fold(re.sub(r'[^a-zāīūṭḍṇṅñṃḷ]', '', p.lower()))
+    out = []
+    for line in (construction or '').split('\n'):
+        if '+' not in line or '√' in line:
+            continue
+        raw = [p.strip() for p in line.split('+')]
+        raw = [p for p in raw if p and not p.startswith('*') and not re.fullmatch(r'\[.*\]', p)]
+        if len(raw) > 1 and clean(raw[-1].split('>')[0]) in _CONSTRUCTION_ENDINGS_FOLDED:
+            raw.pop()
+        raw = [p for k, p in enumerate(raw) if not (0 < k < len(raw) - 1 and p in ('a', 'ā'))]
+        under = [w for w in (clean(p.split('>')[0]) for p in raw) if w]
+        surface = [w for w in (clean(p.split('>')[-1]) for p in raw) if w]
+        if len(under) > 1:
+            out.append((under, surface))
+    return out
+
+
+_CONSTRUCTION_ENDINGS_FOLDED = frozenset(spelling_fold(e) for e in _CONSTRUCTION_ENDINGS)
+# Most letters a derivational suffix adds at the end of one construction
+# and not the other (agāra + iya / agāra + *iya; brahmacariya + ka).
+CONSTRUCTION_SUFFIX_LETTERS = 5
+
+
+def _joined(parts: list) -> str:
+    """Constituents joined, with niggahīta before a vowel written m as in
+    sandhi (adukkhaṃ + asukha = adukkhamasukha)."""
+    return re.sub(r'ṃ(?=[aāiīuūeo])', 'm', ''.join(parts))
+
+
+def constructions_agree(ca: Optional[str], cb: Optional[str]) -> bool:
+    """True unless both headwords have a compound construction
+    (construction_parts) and no line of one has the same constituents as a
+    line of the other (visabhāga + bādha / visabhāga + ābādha differ;
+    thīna + middha / thina + middha agree). The same parts up to a
+    stem-final consonant (catur/catu, etad/eta), split more finely
+    (thīnamiddha + nīvaraṇa / thina + middha + nīvaraṇa; na > a + manussa +
+    X / amanussa + X), or with a short derivational suffix more
+    (agāra + iya / agāra) agree."""
+    la, lb = construction_parts(ca), construction_parts(cb)
+    if not la or not lb:
+        return True
+    def stem(ws):
+        return [_STEM_FINAL.sub('', w) or w for w in ws]
+    for ux, sx in la:
+        for uy, sy in lb:
+            if stem(ux) == stem(uy):
+                return True
+            for x, y in ((_joined(ux), _joined(uy)), (_joined(sx), _joined(sy))):
+                short, long_ = sorted((x, y), key=len)
+                if long_.startswith(short) and len(long_) - len(short) <= CONSTRUCTION_SUFFIX_LETTERS:
+                    return True
+    return False
+
+
+def variant_pair_reason(a: dict, b: dict, identity: bool = False) -> Optional[str]:
     """Why two DPD headwords (dicts with lemma, pos, meaning, root_key,
     root_sign) are NOT spelling variants of one word, or None if they are.
 
@@ -594,7 +735,12 @@ def variant_pair_reason(a: dict, b: dict) -> Optional[str]:
     VARIANT_MIN_OVERLAP, or one meaning empty) and agree on negation, on
     numbers, and on being a proper name (alīna/allīna, satadhā/sattadhā).
     "Empty" means DPD gives no meaning text; a meaning made only of stopwords
-    ("oneself") is compared word for word (samaṃ "evenly" / sāmaṃ "oneself")."""
+    ("oneself") is compared word for word (samaṃ "evenly" / sāmaṃ "oneself").
+
+    identity (v2.5): also require that the two headwords are built from the
+    same parts, when DPD gives both a construction (constructions_agree), and
+    that the meanings share at least one word that is not a generic gloss
+    word (VARIANT_GENERIC_WORDS: "various kinds of ...")."""
     la, lb = a['lemma'], b['lemma']
     if a['pos'] != b['pos']:
         return "pos"
@@ -625,6 +771,10 @@ def variant_pair_reason(a: dict, b: dict) -> Optional[str]:
             wb = frozenset(re.findall(r"[a-z]+", mb.lower()))
         if not wa or not wb or len(wa & wb) / len(wa | wb) < VARIANT_MIN_OVERLAP:
             return "meaning"
+        if identity and not {_plural_s(w) for w in wa & wb} - _GENERIC_NORMALISED:
+            return "generic"
+    if identity and not constructions_agree(a.get('construction'), b.get('construction')):
+        return "construction"
     return None
 
 
@@ -643,6 +793,46 @@ def load_variant_map(path: Path = VARIANT_GROUPS_FILE) -> dict:
                 for hid in m["ids"]:
                     out[hid] = g["canonical"]
     return out
+
+
+def _homonym_order(lemma_1: str) -> tuple:
+    """Sort key of a DPD lemma by its homonym number (jāni 1.1 before
+    jāni 2.1; no number first)."""
+    m = re.search(r'\s+(\d+)(?:\.(\d+))?$', lemma_1 or '')
+    return (int(m.group(1)), int(m.group(2) or 0)) if m else (0, 0)
+
+
+def load_respell_map(conn, path: Path = VARIANT_GROUPS_V25_FILE) -> tuple:
+    """v2.5 "respell": ({(lemma, pos): canonical}, {lemma: canonical}) from a
+    variant-group table and the DPD headwords (conn).
+
+    A reading names a lemma and pos, not a headword, so the map is by (lemma,
+    pos). It is respelled to C when DPD's MAIN homonym of that lemma and pos
+    (the lowest homonym number, then the lowest id) is a merged member of C's
+    group, and no headword with that lemma and pos is merged into another
+    group (paṭigaṇhāti pr is in two; it keeps its spelling). So saṃkilesa
+    (main homonym saṃkilesa 1 "defilement") is respelled saṅkilesa although
+    saṃkilesa 2 "darkening" is not in the group, but jāni (main homonym
+    jāni 1.1 "loss") is not respelled janī, although jāni 2.1 "wife" is in
+    janī's group. A bare lemma (lemma_alternatives carry no pos) is
+    respelled under the same test over all its parts of speech."""
+    by_id = load_variant_map(path)
+    if not by_id:
+        return {}, {}
+    keys, lemmas = defaultdict(list), defaultdict(list)
+    for r in conn.execute("SELECT id, lemma_1, pos FROM dpd_headwords"):
+        lemma = clean_lemma(r[1])
+        item = (_homonym_order(r[1]), r[0], by_id.get(r[0]))
+        keys[(lemma, r[2])].append(item)
+        lemmas[lemma].append(item)
+
+    def decide(items):
+        targets = {t for _o, _i, t in items if t}
+        main = min(items)[2]
+        return main if main and len(targets) == 1 else None
+    out_keys = {k: c for k, items in keys.items() if (c := decide(items))}
+    out_lemmas = {k: c for k, items in lemmas.items() if (c := decide(items))}
+    return out_keys, out_lemmas
 
 
 def clean_lemma(lemma_1: str) -> str:
@@ -1561,7 +1751,7 @@ class Lemmatizer:
 
     def __init__(self, db_path: Path = DPD_DB, dppn_path: Path = DPPN_FILE,
                  sandhi_rules_path: Path = SANDHI_RULES_FILE,
-                 rules: frozenset = V24_RULES, priors: Optional[dict] = None,
+                 rules: frozenset = V25_RULES, priors: Optional[dict] = None,
                  priors_path: Path = PRIORS_FILE):
         """rules: the v2 rules to apply (frozenset() reproduces v1).
         priors: a prior table ({lemma: mass}); if None and "priors" is in
@@ -1579,6 +1769,12 @@ class Lemmatizer:
         self.priors = priors or {}
         # v2.4 "variants": headword id -> canonical spelling of its group.
         self.variant_map = load_variant_map() if "variants" in self.rules else {}
+        # v2.5 "respell": (lemma, pos) -> canonical spelling, and lemma ->
+        # canonical spelling for lemma_alternatives (see load_respell_map).
+        self.respell_map, self.respell_alt = (
+            load_respell_map(self.conn, VARIANT_GROUPS_V25_FILE if "variant_identity" in self.rules
+                             else VARIANT_GROUPS_FILE)
+            if "respell" in self.rules else ({}, {}))
         self._hw_cache = {}        # headword id -> sqlite3.Row
         self._neg_cache = {}       # (lemma, pos) -> rows for _is_negation_of
         self._lemma_index = None   # clean lemma -> [headword ids], built lazily
@@ -1590,6 +1786,8 @@ class Lemmatizer:
         self.word_freq = Counter()  # corpus token count per surface form
         self.emitted_lemmas = Counter()  # free-token lemma counts as written
         self._grammar_cache = {}    # word -> DPD lookup grammar analyses
+        self._prev_words = []       # words of the segment before (v2.5 context)
+        self._next_words = []       # words of the segment after (v2.5 context)
         self.cache = {}  # word -> TokenInfo
         self._valid_word_cache = {}  # word -> bool (for _is_valid_word)
         self._finite_verb_cache = {}  # word -> bool (for _is_finite_verb)
@@ -2884,10 +3082,17 @@ class Lemmatizer:
         return None
 
     def lemmatize_segment(self, segment: dict,
-                          strategies: list[LookupStrategy] = None) -> dict:
-        """Lemmatize a single segment."""
+                          strategies: list[LookupStrategy] = None,
+                          prev_pali: Optional[str] = None,
+                          next_pali: Optional[str] = None) -> dict:
+        """Lemmatize a single segment. prev_pali/next_pali: the text of the
+        segments before and after it (None at the edge of a text), which the
+        v2.5 context rules may consult (assu lists split one item per
+        segment; a Vinaya definition "X nāma" explained in the next segment)."""
         pali_text = segment.get("pali", "")
         tokens = self.tokenize(pali_text)
+        self._prev_words = self.tokenize(prev_pali) if prev_pali else []
+        self._next_words = self.tokenize(next_pali) if next_pali else []
 
         token_infos = []
         for word in tokens:
@@ -2899,6 +3104,8 @@ class Lemmatizer:
 
         if "context" in self.rules:
             self._apply_context_rules(token_infos)
+        if self.respell_map:
+            token_infos = self._respell_tokens(token_infos)
         for t in token_infos:
             if t.get('lemma') and not t.get('editorial'):
                 self.emitted_lemmas[t['lemma']] += 1
@@ -2908,6 +3115,59 @@ class Lemmatizer:
             "pali": pali_text,
             "tokens": token_infos
         }
+
+    def _respell_tokens(self, toks: list) -> list:
+        """v2.5 "respell": the final step of a segment. Every free lemma and
+        component lemma whose (lemma, pos) is in respell_map takes its group's
+        canonical spelling, and lemma_alternatives are respelled the same way
+        (respell_alt; duplicates and the chosen lemma dropped). Nothing else
+        changes. Token dicts are copied, so the word cache keeps DPD's
+        spellings and no later choice sees a respelled lemma."""
+        def lemma_of(d):
+            return self.respell_map.get((d.get('lemma'), d.get('pos')), d.get('lemma'))
+
+        def alts_of(lemma, alts):
+            out = []
+            for a in alts or []:
+                a = self.respell_alt.get(a, a)
+                if a != lemma and a not in out:
+                    out.append(a)
+            return out
+
+        out = []
+        for t in toks:
+            new = t
+            if t.get('lemma') and (t['lemma'], t.get('pos')) in self.respell_map:
+                new = dict(t, lemma=lemma_of(t))
+            if t.get('lemma_alternatives'):
+                alts = alts_of(new.get('lemma'), t['lemma_alternatives'])
+                if alts != t['lemma_alternatives']:
+                    new = dict(new)
+                    if alts:
+                        new['lemma_alternatives'] = alts
+                    else:
+                        new.pop('lemma_alternatives', None)
+            comps = t.get('components')
+            if comps and any((c.get('lemma'), c.get('pos')) in self.respell_map
+                             or c.get('lemma_alternatives') for c in comps):
+                new_comps = []
+                for c in comps:
+                    nc = c
+                    if (c.get('lemma'), c.get('pos')) in self.respell_map:
+                        nc = dict(c, lemma=lemma_of(c))
+                    if c.get('lemma_alternatives'):
+                        alts = alts_of(nc.get('lemma'), c['lemma_alternatives'])
+                        if alts != c['lemma_alternatives']:
+                            nc = dict(nc)
+                            if alts:
+                                nc['lemma_alternatives'] = alts
+                            else:
+                                nc.pop('lemma_alternatives', None)
+                    new_comps.append(nc)
+                if new_comps != comps:
+                    new = dict(new, components=new_comps)
+            out.append(new)
+        return out
 
     # ------------------------------------------------------------------
     # v2.2 context rules (token level)
@@ -3110,14 +3370,16 @@ class Lemmatizer:
             j = i + 1
             if j < len(toks) and toks[j]['word'] in CONTEXT_ENCLITICS:
                 j += 1
-            if j < len(toks) and toks[j]['word'] in AGENT_COPULAS:
+            if (j < len(toks) and toks[j]['word'] in AGENT_COPULAS
+                    and not ("agent_subject" in self.rules and self._not_agent_subject(toks, i))):
                 agents = [r for r in self._word_readings(word)
                           if r.lemma.endswith('tar') and r.pos == 'masc']
                 if agents:
                     self._set_reading(tok, agents[0], 'context_agent')
                     return
         if ("verbforms" in self.rules and IMPERATIVE_ENDING.search(word)
-                and tok.get('pos') not in VERBAL_POS and self._imperative_context(toks, i)):
+                and tok.get('pos') not in VERBAL_POS and self._imperative_context(toks, i)
+                and not ("imperative_noun" in self.rules and self._imperative_is_noun(toks, i))):
             imps = [a for a in self._lookup_grammar(word) if a[2].startswith('imp 2nd sg')]
             r = self._headword_reading(imps[0][0], 'pr') if imps else None
             if r:
@@ -3133,9 +3395,213 @@ class Lemmatizer:
                            and tok.get('pos') not in NAME_BLOCKED_BEFORE_NOUN
                            and self._noun_singular(nxt['word']))
             if after_title or before_nama or before_noun:
+                if "names_agree" in self.rules:
+                    self._agreeing_name(toks, i, after_title, before_nama, before_noun)
+                    return
                 r = self._name_reading(word)
                 if r and r.lemma != tok['lemma'] and not self._is_name_lemma(tok['lemma']):
                     self._set_reading(tok, r, 'context_name')
+
+    # ------------------------------------------------------------------
+    # v2.5 context checks
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _features(analyses: list, lemma: Optional[str] = None) -> set:
+        """(gender, case, number) of DPD analyses ("masc nom sg"), for one
+        lemma if given; analyses that are not nominal are skipped."""
+        out = set()
+        for lem, _pos, a in analyses:
+            parts = a.split()
+            if (lemma is None or lem == lemma) and len(parts) == 3 \
+                    and parts[0] in GENDERS and parts[2] in ('sg', 'pl'):
+                out.add(tuple(parts))
+        return out
+
+    def _noun_features(self, tok: dict) -> set:
+        """(gender, case, number) of a token's noun analyses (nāma itself
+        and its forms are not a referent noun)."""
+        nouns = [a for a in self._lookup_grammar(tok['word'])
+                 if a[1] == 'noun' and a[0] not in NAME_MARKER_LEMMAS]
+        return self._features(nouns)
+
+    @staticmethod
+    def _agrees(name: set, noun: set) -> bool:
+        """The name's forms and the noun's share a case and number, and a
+        gender when the noun shows the referent's sex (all its analyses
+        masculine, or all feminine); a neuter noun (nagaraṃ) does not show
+        it."""
+        genders = {g for g, _c, _n in noun}
+        check_gender = len(genders) == 1 and genders <= {'masc', 'fem'}
+        return any(c1 == c2 and n1 == n2 and (g1 == g2 or not check_gender)
+                   for g1, c1, n1 in name for g2, c2, n2 in noun)
+
+    def _name_readings(self, word: str) -> list:
+        """Every DPD reading of a form whose headword is a proper name, in
+        DPD order (see _name_reading)."""
+        row = self._lookup_dpd(word)
+        if not row or not row['headwords']:
+            return []
+        out = []
+        for hid in json.loads(row['headwords']):
+            h = self._headword_row(hid)
+            if not h:
+                continue
+            srcs = [h]
+            if (h['stem'] or '').startswith('!'):
+                srcs = self._resolve_form(hid) or [h]
+            for src in srcs:
+                m = self.conn.execute("SELECT meaning_1, meaning_2 FROM dpd_headwords "
+                                      "WHERE id = ?", (src['id'],)).fetchone()
+                if m and NAME_MEANING.search(m['meaning_1'] or m['meaning_2'] or ''):
+                    r = Reading(clean_lemma(src['lemma_1']), src['pos'], self._root_of(src), 0)
+                    if all(r.key != o.key for o in out):
+                        out.append(r)
+        return out
+
+    def _is_explained(self, toks: list, i: int) -> bool:
+        """The Vinaya's word commentary: "X nāma" followed by an explanation
+        of X, which repeats X (the same form or another form of the same
+        lemma) after nāma in the segment or in the next segment ("visāṇaṃ
+        nāma" / "yaṃ kiñci visāṇaṃ ..."). Then X is the defined word, not a
+        name."""
+        tok = toks[i]
+        later = [t['word'] for t in toks[i + 2:]] + list(self._next_words)
+        for w in later:
+            if w == tok['word']:
+                return True
+            other = self.lookup_word(w)
+            if other.lemma and other.lemma == tok.get('lemma'):
+                return True
+        return False
+
+    def _agreeing_name(self, toks: list, i: int, after_title: bool, before_nama: bool,
+                       before_noun: bool) -> None:
+        """v2.5 "names_agree": the names rule with agreement checks.
+
+        - An imperative 2nd sg before a word that can be a singular vocative
+          is the verb ("ciraṃ jīva gahapati": live long, householder), unless
+          the token's own lemma has PRIOR_MARGIN times the verb's prior mass
+          (ānanda before bhikkhu is the name, not ānandati; rājā rājā).
+        - "X nāma" explained in what follows is a definition (_is_explained).
+        - Of the DPD name readings, the first whose gender is one the surface
+          form has (DPD analyses the form as that name in that gender), and
+          which agrees (_agrees) with the noun that shows the referent: the
+          title before it (āyasmā), the honorific noun after it, or the noun
+          after nāma (or, if none, a noun of the same case and number right
+          before X). "sudhammā nāma janikā" is feminine and keeps no
+          masculine name; "pokkharaṇiyā rājā" (a locative before a new
+          subject) shares no case with rājā and is no name."""
+        tok, word = toks[i], toks[i]['word']
+        nxt = toks[i + 1] if i + 1 < len(toks) else None
+        if nxt is not None and nxt['word'] not in NAME_MARKERS and (self._is_vocative(nxt) or any(
+                'voc sg' in a[2] for a in self._lookup_grammar(nxt['word']))):
+            imps = [a for a in self._lookup_grammar(word) if a[2].startswith('imp 2nd sg')]
+            r = self._headword_reading(imps[0][0], 'pr') if imps else None
+            if r and (self.priors.get(prior_key(tok['lemma'], tok.get('pos')), 0.0)
+                      < PRIOR_MARGIN * self.priors.get(r.prior_key, 0.0)):
+                if r.lemma != tok['lemma']:
+                    self._set_reading(tok, r, 'context_imperative')
+                return
+        if before_nama and not after_title and self._is_explained(toks, i):
+            return
+        if self._is_name_lemma(tok['lemma']):
+            return
+        nouns = []
+        if after_title:
+            nouns.append(self._features(self._lookup_grammar(toks[i - 1]['word'])))
+        if before_noun:
+            nouns.append(self._noun_features(nxt))
+        analyses = self._lookup_grammar(word)
+        if before_nama:
+            f = self._noun_features(toks[i + 2]) if i + 2 < len(toks) else set()
+            if not f:
+                # No noun after nāma: a noun right before X (skipping ca and
+                # enclitics) in the same case and number shows the referent
+                # ("mātā ca candimā nāma").
+                j = i - 1
+                while j >= 0 and toks[j]['word'] in CONTEXT_ENCLITICS:
+                    j -= 1
+                if j >= 0:
+                    prev_f = self._noun_features(toks[j])
+                    own = {(c, n) for _g, c, n in self._features(analyses)}
+                    if {(c, n) for _g, c, n in prev_f} & own:
+                        f = prev_f
+            if f:
+                nouns.append(f)
+        for r in self._name_readings(word):
+            forms = {f for f in self._features(analyses, r.lemma) if f[0] == r.pos}
+            if forms and all(self._agrees(forms, n) for n in nouns if n):
+                if r.lemma != tok['lemma']:
+                    self._set_reading(tok, r, 'context_name')
+                return
+
+    def _head_analyses(self, tok: dict) -> list:
+        """Analyses of a token's main word: the word, or its last sandhi part
+        that is not an enclitic (bhittipi: bhitti)."""
+        parts = [p for p in (tok.get('sandhi') or [tok['word']])
+                 if p not in CONTEXT_ENCLITICS]
+        return self._lookup_grammar(parts[-1]) if parts else []
+
+    def _not_agent_subject(self, toks: list, i: int) -> bool:
+        """v2.5 "agent_subject": the -tā form at toks[i] is the participle,
+        not the agent noun, if the word before it (skipping enclitics and na)
+        is an agent in the instrumental plural (every noun and pronoun
+        analysis instr or abl, one plural: "aññehi manussehi ñātā hoti",
+        known by other people; a singular instrumental is usually manner or
+        company: "mettacittena bhāsitā hoti", "janena kattā hoti"), or a
+        feminine or neuter subject (a nominative singular noun or pronoun
+        analysis, none of them masculine, and no accusative analysis, since a
+        neuter in -aṃ is also the object: "dhūmaṃ kattā hoti" is the agent;
+        "bhittipi rakkhitā hoti", the wall is protected). Adjective analyses
+        do not count (vācaṃ is also the
+        neuter nominative of an adjective vāca, but here the object)."""
+        j = i - 1
+        while j >= 0 and toks[j]['word'] in CONTEXT_ENCLITICS | {'na'}:
+            j -= 1
+        if j < 0:
+            return False
+        head = self._head_analyses(toks[j])
+        feats = self._features([a for a in head if a[1] in ('noun', 'pron')])
+        if not feats:
+            return False
+        if all(c in ('instr', 'abl') for _g, c, _n in feats) and any(n == 'pl' for *_x, n in feats):
+            return True
+        nom_sg = {g for g, c, n in feats if c == 'nom' and n == 'sg'}
+        if any(c == 'acc' for _g, c, _n in feats):
+            return False  # -aṃ nouns are also accusatives: the object (dhūmaṃ kattā)
+        return bool(nom_sg) and 'masc' not in nom_sg
+
+    def _imperative_is_noun(self, toks: list, i: int) -> bool:
+        """v2.5 "imperative_noun": before a vocative (not before tvaṃ), an
+        -ehi form that DPD also analyses as the instrumental or ablative
+        plural of a noun stays the noun ("kāmehi, bho gotama").
+
+        In the canon every -ehi form the v2.4 rule made an imperative before
+        a vocative also has such a noun reading (āgamehi, pasādehi, kappehi,
+        kāmehi), and all but kāmehi are imperatives, so this test does not
+        separate them: with it, the -ehi + vocative part of the v2.4 rule
+        changes nothing, and only -ehi before tvaṃ is the imperative."""
+        j = i + 1
+        while j < len(toks) and j - i <= 2 and toks[j]['word'] in IMPERATIVE_SKIP:
+            j += 1
+        if j < len(toks) and toks[j]['word'] == 'tvaṃ':
+            return False
+        return any(a[1] == 'noun' and re.search(r'\b(instr|abl) pl\b', a[2])
+                   for a in self._lookup_grammar(toks[i]['word']))
+
+    def _neighbour_tokens(self, toks: list, i: int, window: int) -> list:
+        """v2.5: tokens of the neighbouring segments that fall within
+        `window` words of toks[i] (type-level lemmas), so that a list given
+        one item per segment ("medo" / "assu" / "vasā") is read as a list."""
+        out = []
+        before = window - i
+        if before > 0 and self._prev_words:
+            out += [self.lookup_word(w).to_dict() for w in self._prev_words[-before:]]
+        after = window - (len(toks) - 1 - i)
+        if after > 0 and self._next_words:
+            out += [self.lookup_word(w).to_dict() for w in self._next_words[:after]]
+        return out
 
     def _imperative_context(self, toks: list, i: int) -> bool:
         """The next word (after tāva, dāni, me) is tvaṃ or a singular
@@ -3162,6 +3628,10 @@ class Lemmatizer:
         token. The other readings stay as alternatives."""
         tok = toks[i]
         near = toks[max(0, i - ASSU_WINDOW):i] + toks[i + 1:i + 1 + ASSU_WINDOW]
+        clues = ASSU_TEAR_LEMMAS
+        if "assu_context" in self.rules:
+            near = near + self._neighbour_tokens(toks, i, ASSU_WINDOW)
+            clues = ASSU_TEAR_LEMMAS | ASSU_CONTEXT_LEMMAS
         lemmas = set()
         for t in near:
             if t.get('lemma'):
@@ -3169,7 +3639,7 @@ class Lemmatizer:
             for c in t.get('components') or []:
                 if c.get('lemma'):
                     lemmas.add(c['lemma'])
-        tear = bool(lemmas & ASSU_TEAR_LEMMAS) or any(
+        tear = bool(lemmas & clues) or any(
             (t.get('word') or '').startswith(ASSU_TEAR_WORDS) for t in near)
         r = (self._headword_reading('assu', 'nt') if tear
              else Reading('atthi', 'opt', COPULA_ROOT, 0))
@@ -3313,7 +3783,8 @@ class Lemmatizer:
             "dpd_version": self.dpd_version,
             "lemmatizer_version": ("1" if not self.rules else "2.0" if self.rules == V2_RULES
                                    else "2.1" if self.rules == V21_RULES
-                                   else "2.3" if self.rules == V23_RULES else LEMMATIZER_VERSION),
+                                   else "2.3" if self.rules == V23_RULES
+                                   else "2.4" if self.rules == V24_RULES else LEMMATIZER_VERSION),
             "lemmatizer_rules": sorted(self.rules),
             "lemma_priors_sha256": priors_checksum(self.priors) if self.priors else None,
             "total_words": self.stats["total_words"],
@@ -3363,8 +3834,14 @@ class Lemmatizer:
 
 def _lemmatize_segments(segments: list, lemmatizer: Lemmatizer,
                         strategies: list[LookupStrategy] = None) -> list:
-    """Lemmatize a list of segments."""
-    return [lemmatizer.lemmatize_segment(seg, strategies) for seg in segments]
+    """Lemmatize a list of segments. Each segment is given the text of its
+    neighbours in the list, for the v2.5 rules that look across segments."""
+    out = []
+    for k, seg in enumerate(segments):
+        prev_pali = segments[k - 1].get("pali", "") if k > 0 else None
+        next_pali = segments[k + 1].get("pali", "") if k + 1 < len(segments) else None
+        out.append(lemmatizer.lemmatize_segment(seg, strategies, prev_pali, next_pali))
+    return out
 
 
 def process_file(input_path: Path, output_path: Path, lemmatizer: Lemmatizer,
@@ -3477,7 +3954,7 @@ def collect_reading_observations(rules: frozenset, counts: Counter,
     return dict(observations), lem
 
 
-def build_prior_table(rules: frozenset = V24_RULES, collections: list = ALL_COLLECTIONS,
+def build_prior_table(rules: frozenset = V25_RULES, collections: list = ALL_COLLECTIONS,
                       counts: Counter = None) -> dict:
     """Run the EM estimation over the canon and return the prior-file payload."""
     with Lemmatizer(rules=rules, priors={}) as tmp:
@@ -3542,6 +4019,10 @@ def main() -> None:
                         help='Lemmatizer v2.3 rules (no v2.4 fixes). With --priors set to '
                              'the v2.3 table (git show d95d9e81d:data/lemmatizer/'
                              'lemma_priors_v2.json) this reproduces the v2.3 corpus exactly')
+    parser.add_argument('--v24', action='store_true',
+                        help='Lemmatizer v2.4 rules (no v2.5 fixes). With --priors set to '
+                             'the v2.4 table (git show 59d4ae2c9:data/lemmatizer/'
+                             'lemma_priors_v2.json) this reproduces the v2.4 corpus exactly')
     parser.add_argument('--priors', type=Path, default=None,
                         help='Prior table to use instead of data/lemmatizer/'
                              'lemma_priors_v2.json (not with --estimate-priors)')
@@ -3551,7 +4032,8 @@ def main() -> None:
                              f'before lemmatizing')
     args = parser.parse_args()
     rules = (frozenset() if args.v1 else V2_RULES if args.v2
-             else V21_RULES if args.v21 else V23_RULES if args.v23 else V24_RULES)
+             else V21_RULES if args.v21 else V23_RULES if args.v23
+             else V24_RULES if args.v24 else V25_RULES)
 
     if args.estimate_priors and not args.v1:
         print("Estimating lemma priors over the whole canon...")
@@ -3578,7 +4060,7 @@ def main() -> None:
         print(f"DPD release: {lemmatizer.dpd_version}")
         label = ('v1' if not rules else 'v2.0' if rules == V2_RULES
                  else 'v2.1' if rules == V21_RULES else 'v2.3' if rules == V23_RULES
-                 else 'v' + LEMMATIZER_VERSION)
+                 else 'v2.4' if rules == V24_RULES else 'v' + LEMMATIZER_VERSION)
         print(f"Lemmatizer: {label} "
               f"rules={sorted(rules)}")
         lemmatizer._active_strategies = strategies
