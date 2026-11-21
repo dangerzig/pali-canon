@@ -179,7 +179,7 @@ CASE_ENDINGS = ['assa', 'ānaṃ', 'ena', 'āya', 'ssa', 'aṃ', 'ehi', 'āsu', 
 
 LEMMATIZER_VERSION = "2.4"
 V2_RULES = frozenset({"forms", "free", "priors", "overrides"})
-# Lemmatizer v2.1 (code review of 20 Nov 2026, FIX-LIST section B). Each fix
+# Lemmatizer v2.1 (code review of 20 Nov 2026, fixes B1-B6). Each fix
 # is a rule so its effect can be measured; Lemmatizer(rules=V2_RULES) still
 # reproduces v2 (given v2's prior table) and rules=frozenset() reproduces v1.
 #   "splits"          B1: a whole-word DPD headword spelled like the form
@@ -196,7 +196,7 @@ V2_RULES = frozenset({"forms", "free", "priors", "overrides"})
 V21_FIXES = frozenset({"splits", "function_words", "comp_overrides", "comp_free",
                        "copula", "low"})
 V21_RULES = V2_RULES | V21_FIXES
-# Lemmatizer v2.2 (ROUND9 review items 1-6).
+# Lemmatizer v2.2 (six residual errors found after an evaluation of v2.1).
 #   "context"        token-level rules after type-level lemmatization (see
 #                    Lemmatizer._apply_context_rules): sati as the locative
 #                    absolute of atthi; te as the 2nd person pronoun.
@@ -208,11 +208,11 @@ V21_RULES = V2_RULES | V21_FIXES
 #                    na + ajjava).
 V22_FIXES = frozenset({"context", "v22_overrides", "splits2"})
 V22_RULES = V21_RULES | V22_FIXES
-# v2.3 (Codex round 2) changed code behind the v2.2 rules; it adds no rule.
+# v2.3 (a second code review) changed code behind the v2.2 rules; it adds no rule.
 # Lemmatizer(rules=V23_RULES) with the v2.3 prior table (git show
 # d95d9e81d:data/lemmatizer/lemma_priors_v2.json) reproduces v2.3.
 V23_RULES = V22_RULES
-# Lemmatizer v2.4 (ROUND12). V24_RULES is the default.
+# Lemmatizer v2.4 (fixes from an error analysis). V24_RULES is the default.
 #   "variants"   spelling-variant headwords (thīnamiddha/thinamiddha,
 #                saṃkilesa/saṅkilesa) are one lemma: the canonical spelling
 #                of their group in data/lemmatizer/lemma_variant_groups.json
@@ -234,7 +234,7 @@ V23_RULES = V22_RULES
 V24_FIXES = frozenset({"variants", "names", "agent", "verbforms", "assu", "nana"})
 V24_RULES = V23_RULES | V24_FIXES
 ALL_RULES = V24_RULES
-# R2-CX-3: DPD marks of a negative compound: a construction that starts with
+# v2.3 negation evidence: DPD marks of a negative compound: a construction that starts with
 # the prefix na ("na > a + hetu + ka", "na + ..."), and meanings that negate.
 NEG_CONSTRUCTION = re.compile(r'\s*na\s*[>+]')
 NEG_MEANING = re.compile(r'\s*(not|without|lacking|free from|no|neither|never|absence|'
@@ -290,7 +290,7 @@ ADDRESS_WORDS = frozenset({"āvuso", "bhante", "bho", "ambho", "mārisa", "bhada
                            "samma", "amma", "tāta"})
 # The quotative clitic as the tokenizer leaves it after a closing quote.
 QUOTATIVE_WORDS = frozenset({"ti", "tī", "iti"})
-# R2-8: parts next to which a split-off assaṃ is the optative "I would be".
+# v2.2: parts next to which a split-off assaṃ is the optative "I would be".
 ASSAM_NEIGHBOURS = frozenset({"ahaṃ", "ca", "pana", "vata", "nu", "kho", "hi", "ce", "ve",
                               "kira", "tu", "su", "ssu", "iti"})
 # Neighbours that do not decide either way (assampi: horse too).
@@ -394,27 +394,27 @@ READING_OVERRIDES: dict[str, tuple[str, str, str]] = {
     "tī": ("iti", "ind",
            "Metrically lengthened quotative clitic; as for ti."),
     "no": ("no", "ind",
-           "B2 (code review L-2): DPD's no 1.x (negative/interrogative "
+           "B2 (found in code review): DPD's no 1.x (negative/interrogative "
            "particle) is listed before the pronoun forms, but EM gives it zero "
-           "mass because the particle never occurs unambiguously. The "
-           "reviewer's samples found the particle in 16-17 of 20 tokens across "
+           "mass because the particle never occurs unambiguously. Code review "
+           "samples found the particle in 16-17 of 20 tokens across "
            "the canon and 13-15 of 20 in the suttas alone; ahaṃ (1st pl "
            "acc/instr/dat/gen) stays in lemma_alternatives."),
     "va": ("va", "ind",
-           "B2 (code review L-3): free-standing va is DPD's abbreviation of "
+           "B2 (found in code review): free-standing va is DPD's abbreviation of "
            "eva, iva, or vā (va 1.1-3.1); Rule 3 had moved all 132 tokens to "
            "vāti 'blows', which is never right. Which of the three it stands "
            "for depends on context, so the lemma stays va with eva, iva, and "
            "vā as alternatives."),
     "assaṃ": ("atthi", "opt",
-              "v2.2 (ROUND9 item 3): assaṃ is DPD's assa 3.1 'opt of atthi' "
+              "v2.2: assaṃ is DPD's assa 3.1 'opt of atthi' "
               "(lookup grammar 'opt 1st sg'), 'I would be' (piyo ca assaṃ, "
               "sotāpanno assaṃ); a concordance check found it in 19 of 20 random "
               "tokens (the other: assa 'horse', acc). Rule 3 had chosen ima "
               "(fem loc sg), never right in the check. ima and assa stay as "
               "alternatives."),
     "ehi": ("eti", "pr",
-            "v2.4 (ROUND12 item 4): ehi is DPD's ehi 'imp 2nd sg of etu', 'come!', "
+            "v2.4: ehi is DPD's ehi 'imp 2nd sg of etu', 'come!', "
             "a form of eti. Rule 3 had chosen the pronoun ima (instr pl), which is "
             "spelled imehi in the canon: a concordance check found the imperative in "
             "40 of 40 random tokens (ehi bhikkhū ti, ehi tvaṃ samma, ehi bhante). "
@@ -438,7 +438,7 @@ READING_OVERRIDES: dict[str, tuple[str, str, str]] = {
            "Tokens are also flagged editorial (EDITORIAL_MARKERS) so that "
            "frequency counts and exports leave them out by default."),
     "sato": ("sata", "pp",
-             "Dan Zigmond's decision (2026-11-19): sato is overwhelmingly "
+             "Decided 2026-11-19: sato is overwhelmingly "
              "sata 'mindful' (pp of sarati), as in sato sampajāno. DPD lists "
              "it first as the pronoun sa and, by mass, Rule 3 picks the "
              "participle santa ('of one who is'); neither is the usual sense. "
@@ -470,7 +470,7 @@ EDITORIAL_MARKERS: dict[str, str] = {"pe": "peyyala"}
 # and components, and in the prior table): (target lemma, pos, reason).
 LEMMA_MERGES: dict[str, tuple[str, str, str]] = {
     "chandas": ("chanda", "masc",
-                "Dan Zigmond's decision (2026-11-19): DPD lists chandas 2.1 "
+                "Decided 2026-11-19: DPD lists chandas 2.1 "
                 "(mano group, 'desire') beside chanda 1 'desire', so chando "
                 "and chandaṃ went to chandas. The word gets one lemma, chanda; "
                 "the rare chandas 1.1 'metre' is merged too."),
@@ -1001,7 +1001,7 @@ class DPDLookupStrategy(LookupStrategy):
                     row = met_row
                     ctx.stats["metrical_normalizations"] += 1
 
-        # B6 (L-8): a form whose only DPD readings cannot be free words (cā:
+        # B6: a form whose only DPD readings cannot be free words (cā:
         # the letter ca) is a metrically lengthened word; use its base.
         if ("low" in ctx.rules and ctx._has_useful_data(row) and not row['deconstructor']
                 and ctx._only_non_free(row)):
@@ -2291,7 +2291,7 @@ class Lemmatizer:
 
     def _split_reconstructs(self, word: str, parts: list) -> bool:
         """True if DPD's sandhi rules rebuild `word` from a two-part split
-        (tu + eva -> tveva yes; iti + eva -> tveva no). Longer splits (R2-10):
+        (tu + eva -> tveva yes; iti + eva -> tveva no). Longer splits (v2.2):
         every part must have a DPD reading and the parts' inner letters must
         appear in order in the word (midhekacce is not m + idha + ekacca,
         since m has no reading)."""
@@ -2344,7 +2344,7 @@ class Lemmatizer:
         return any(neg) and all(n or strip(c) == strip(f) for n, f, c in zip(neg, first, cand))
 
     def _assam_in_split(self, parts: list, components: list) -> None:
-        """R2-8: inside a split, assaṃ is the optative of atthi only when the
+        """v2.2: inside a split, assaṃ is the optative of atthi only when the
         other parts are the pronoun ahaṃ or particles (cassaṃ = ca + assaṃ,
         panassaṃ, vatassāhaṃ, ahampāssaṃ). Elsewhere (assampi 'the horse
         too', soḷasaṃsaṃ, futures in -issaṃ) the ordinary choice stands."""
@@ -2394,7 +2394,7 @@ class Lemmatizer:
         iti that DPD analyses as a 3rd plural present is the verb
         (uttarantīti = uttaranti + iti, "they cross over"; not the adjective
         uttara or the participle), as the free form before ti already is
-        (R2-2)."""
+        (the v2.2 quotative rule)."""
         for j in range(len(parts) - 1):
             p = parts[j]
             if parts[j + 1] != 'iti' or not re.search(r'nt[iī]$', p):
@@ -2422,7 +2422,7 @@ class Lemmatizer:
         return part
 
     def _hides_negation(self, word: str, first: list, cand: list) -> bool:
-        """R2-1: True if cand reads a part as the a-/an- negation of a part of
+        """v2.2: True if cand reads a part as the a-/an- negation of a part of
         DPD's first split, and the first split is the plain concatenation of
         its parts (no sound change at any boundary).
 
@@ -2433,7 +2433,7 @@ class Lemmatizer:
         vowel the plain parts do not have: vipākābyākata), the negated
         reading stays available (vipāka + abyākata).
 
-        R2-CX-3: an a-initial part counts as a negation only with evidence
+        v2.3: an a-initial part counts as a negation only with evidence
         (_is_negation_of): a lexical word that merely begins with a (attā,
         attha) is not one, so atthattā = atthi + attā ("is there a self?")
         is not blocked by DPD's first split attha + ttā. A candidate that only
@@ -2503,7 +2503,7 @@ class Lemmatizer:
         return self._neg_cache[key]
 
     def _is_negation_of(self, neg_part: str, plain_part: str) -> bool:
-        """R2-CX-3: evidence that neg_part is the a-/an- negation of
+        """v2.3: evidence that neg_part is the a-/an- negation of
         plain_part (both split parts). Either DPD analyses neg_part's chosen
         headword as a negative (its neg field, or a construction starting
         with the prefix na: "na > a + hetu + ka"), or plain_part is a DPD
@@ -3015,7 +3015,7 @@ class Lemmatizer:
                 tok.pop('root', None)
                 self.stats['context_te'] += 1
         elif word == 'vāti' and i == 0 and tok.get('sandhi') and nxt is not None:
-            # R2-9: segment-initial vāti (verse: "vāti gandho disā sabbā",
+            # v2.2: segment-initial vāti (verse: "vāti gandho disā sabbā",
             # dhp56 "vāti devesu uttamo") is the verb "blows"; the
             # quotative vā + iti ends a list item, never starts one.
             verb = self._headword_reading('vāti', 'pr')
@@ -3185,13 +3185,13 @@ class Lemmatizer:
         return None
 
     def _before_quotative(self, toks: list, i: int) -> None:
-        """R2-2: a final ī/ū right before the quotative ti is sandhi
+        """v2.2: a final ī/ū right before the quotative ti is sandhi
         lengthening (atthī ti = atthi + iti), so the word is lemmatized as its
         short form: as the verb if the short form is a finite verb, else by
         the short form's own type-level choice. Applied only when the short
         form resolves to a different lemma.
 
-        R2-CX-4: the short form then goes through the same token-level
+        v2.3: the short form then goes through the same token-level
         context rules as if it stood in the text (_context_token), so
         "passaddhiyā satī ti" is the locative absolute santa, like
         "passaddhiyā sati". The recorded surface stays the long form."""
@@ -3233,7 +3233,7 @@ class Lemmatizer:
         return bool(g) and all(' voc ' in f" {a[2]} " for a in g)
 
     def _sati_is_loc_abs(self, toks: list, i: int) -> bool:
-        """R2-3: sati is the locative absolute if (a) the nearest word before
+        """v2.2: sati is the locative absolute if (a) the nearest word before
         it, skipping enclitics and vocatives (jātiyā kho sati, rūpe kho
         bhikkhave sati, roge hi bho gotama sati), is a locative other than
         samaye; or (b) the nearest word after it, skipping enclitics and vā,
@@ -3257,8 +3257,8 @@ class Lemmatizer:
         """te is tvaṃ if the segment has a singular vocative or one of the
         next two words is a 2nd sg finite verb, and nothing marks it as the
         plural pronoun: te does not open the segment (the 2nd-person te is an
-        enclitic; R2-4, te na sakkoma); no other word (another te does not
-        count, R2-4) within one before and three after with a nom/acc plural
+        enclitic; v2.2, te na sakkoma); no other word (another te does not
+        count, v2.2) within one before and three after with a nom/acc plural
         analysis; no 3rd plural verb in the segment (-un spelled like -uṃ);
         and no relative ye/yā/yāni before it. (A 1st plural verb does not
         block: "nivesanaṃ te deva māpessāma", "we will build for you".)"""
@@ -3299,7 +3299,7 @@ class Lemmatizer:
             if token and (token.lemma or token.sandhi):
                 words_found += 1
                 if token.lemma and not getattr(token, 'editorial', None):
-                    # B6 (L-7): token counts (v2 counted surface forms).
+                    # B6: token counts (v2 counted surface forms).
                     lemma_counts[token.lemma] += self.word_freq.get(word, 1)
             else:
                 words_not_found += 1
@@ -3353,7 +3353,7 @@ class Lemmatizer:
             "english_words": self.stats["english_words"],
             "coverage": f"{words_found / max(1, num_unique) * 100:.1f}%",
             # Free-standing tokens per lemma as written to the corpus, after
-            # the context rules (R2-5); sandhi components and editorial tokens
+            # the context rules (v2.2); sandhi components and editorial tokens
             # not counted. (v2.0 and earlier counted distinct forms.)
             "top_lemmas": (self.emitted_lemmas or lemma_counts).most_common(100),
             "unknown_words": unknown_words.most_common(500),

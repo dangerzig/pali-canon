@@ -6,7 +6,7 @@ write out peyyāla and number the expanded suttas; the Thai edition is only
 available as volume text; the PTS AN volumes number suttas within vaggas or
 with Roman numerals), and the earlier splitters guessed unit boundaries
 from titles and numbers. Many witness files were paired with the wrong PTS
-sutta (alignment-eval/textlevel.md).
+sutta (found in the alignment evaluation).
 
 Method. The unit inventory is SuttaCentral's sutta list (canonical/*):
 ids such as sn12.38 or an1.1-10, which follow the PTS numbering for these

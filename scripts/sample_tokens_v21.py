@@ -2,7 +2,7 @@
 """Draw a stratified random sample of corpus tokens and show each token's
 analysis in v2 (commit 1189d1186) and in the working tree (v2.1), for judging.
 
-Strata as in the code review's check 2: 9 DN, 9 MN, 9 SN, 9 AN, 8 KN,
+Strata as in the code review's sample check: 9 DN, 9 MN, 9 SN, 9 AN, 8 KN,
 8 Vinaya, 8 Abhidhamma tokens (60). Tokens are drawn uniformly within each
 collection. The seed is fixed per run and printed.
 

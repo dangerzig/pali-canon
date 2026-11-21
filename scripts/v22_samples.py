@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Samples for the v2.2 review fixes (docs/lemmatizer_v2_report.md).
+"""Samples for the v2.2 follow-up fixes (docs/lemmatizer_v2_report.md).
 
 Compares the frozen v2.2 corpus (extract `git archive 2eb82571c data/lemmatized`
 into work/lemmatizer_v2/v22_data/, as src/lemmatizer_v22_report.py --review
 does) with data/lemmatized, and draws random samples per group:
 sati_new, sati_untouched, quote, te_new, te_all, te_untouched, vati,
-assam_comp. Usage: python3 scripts/review2_samples.py GROUP:N:SEED ...
-(writes work/lemmatizer_v2/r2_GROUP.tsv).
+assam_comp. Usage: python3 scripts/v22_samples.py GROUP:N:SEED ...
+(writes work/lemmatizer_v2/v22_GROUP.tsv).
 """
 import json, random, sys
 from pathlib import Path
@@ -36,6 +36,6 @@ for f in sorted(new.rglob('*.json')):
             if 'assaṃ' in (y.get('sandhi') or []): groups['assam_comp'].append(item+(json.dumps([c.get('lemma') for c in y['components']],ensure_ascii=False),))
 for spec in sys.argv[1:]:
     g,n,seed=spec.split(':'); n=int(n); seed=int(seed)
-    with open(f'work/lemmatizer_v2/r2_{g}.tsv','w') as o:
+    with open(f'work/lemmatizer_v2/v22_{g}.tsv','w') as o:
         o.write(f'# {g}: {len(groups[g])} tokens; sample {n}, seed {seed}\n')
         for k,it in enumerate(random.Random(seed).sample(groups[g],min(n,len(groups[g]))),1): o.write('\t'.join(map(str,(k,)+it))+'\n')

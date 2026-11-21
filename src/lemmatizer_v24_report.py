@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Change tables for lemmatizer v2.3 -> v2.4 (ROUND12), token by token.
+"""Change tables for lemmatizer v2.3 -> v2.4, token by token.
 
-Reads work/lemmatizer_v2/r12_changes.tsv (scripts/round12_changes.py: every
-changed token with its rule) and work/lemmatizer_v2/r12_prior_attribution.tsv
-(scripts/round12_prior_ablation.py: the knock-on changes, attributed to the
+Reads work/lemmatizer_v2/v24_changes.tsv (scripts/v24_changes.py: every
+changed token with its rule) and work/lemmatizer_v2/v24_prior_attribution.tsv
+(scripts/v24_prior_ablation.py: the knock-on changes, attributed to the
 type-level rule whose effect on the candidate sets and prior table moved
 them). Final attribution:
 
@@ -31,9 +31,9 @@ TOTAL_TOKENS = 2847446
 
 
 def main():
-    rows = [l.rstrip("\n").split("\t") for l in open(WORK / "r12_changes.tsv", encoding="utf-8")][1:]
+    rows = [l.rstrip("\n").split("\t") for l in open(WORK / "v24_changes.tsv", encoding="utf-8")][1:]
     abl = {}
-    for l in list(open(WORK / "r12_prior_attribution.tsv", encoding="utf-8"))[1:]:
+    for l in list(open(WORK / "v24_prior_attribution.tsv", encoding="utf-8"))[1:]:
         g, by, seg, form, old, new, ctx = l.rstrip("\n").split("\t")
         abl[(seg, form, old, new, ctx)] = by
     final, sub = [], Counter()

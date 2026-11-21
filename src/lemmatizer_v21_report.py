@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Blast radius of lemmatizer v2.1 (code-review fixes), attributed fix by fix.
+"""Blast radius of lemmatizer v2.1 (code review fixes), attributed fix by fix.
 
 Resolves every surface type of the canon under cumulative rule sets, from the
 frozen v2 (rules V2_RULES with the v2 prior table from commit 1189d1186) to

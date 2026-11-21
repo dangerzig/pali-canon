@@ -5,7 +5,7 @@ contains and which PTS unit it is paired with, not the token alignment
 algorithm (that is `src/collate_nikaya.py`, revised separately). Each
 section ends with a paragraph written for the paper's methods section.
 Evaluation numbers come from `scripts/check_witness_mapping.py` (below) and
-from the alignment evaluation in `pali-papers/lre/alignment-eval/`.
+from the alignment evaluation (kept outside this repository).
 
 ## Content check used throughout
 
@@ -124,8 +124,7 @@ units by content rather than by numbering:
    witness abbreviates away). Its few tokens go to the neighbouring unit
    they resemble.
 
-A random spot check of 28 units (`alignment-eval/datafix/spotcheck.md`)
-shows the same sutta in every witness, with boundary differences of a title
+A random spot check of 28 units shows the same sutta in every witness, with boundary differences of a title
 word or a closing formula.
 
 **Collator integration (not done here; `collate_nikaya.py` belongs to the
@@ -203,7 +202,7 @@ SHA-256 of every file for the 16 source directories.
 
 PTS tokens in units flagged MISMATCH (share of the collection's PTS tokens).
 "Before": released data, collator loaders (data as used for the released
-collation, `alignment-eval/mirror`). "After, legacy loaders": fixed data
+collation). "After, legacy loaders": fixed data
 read by the unchanged collator loaders. "After, concordance": DN-AN through
 `witness_units`, other collections through the collator loaders.
 
@@ -245,8 +244,8 @@ KN rows understate the Jātaka problem before the fix: the Jātaka unit
 overlap 0.10 to 0.19, so it was flagged WEAK rather than MISMATCH (VRI:
 MISMATCH). After the fix its cov3 is SC 0.45, BJT 0.40, Thai 0.42, VRI 0.21
 (VRI reads only the first of its two Jātaka books). The remaining KN
-MISMATCH is the Cullaniddesa (GRETIL Part I only). Full per-unit results:
-`pali-papers/lre/alignment-eval/datafix/{before,after_legacy,after}/`.
+MISMATCH is the Cullaniddesa (GRETIL Part I only). Full per-unit results are kept
+with the alignment evaluation, outside this repository.
 
 ## Open issues
 
@@ -261,6 +260,6 @@ MISMATCH is the Cullaniddesa (GRETIL Part I only). Full per-unit results:
   collation statistics.
 - Concordance residue: a few dozen SN/AN units per witness remain flagged
   (mostly peyyāla ranges that one edition writes out and another
-  abbreviates); see `alignment-eval/datafix/after/mapping_check.md`.
+  abbreviates), as the alignment evaluation's mapping check shows.
 - BJT footnote references written as separate numbers ("anottappī 6 hoti")
   are not anchored (33% of BJT notes have no offset).

@@ -355,7 +355,7 @@ def sandhi_equal(split: tuple, joined: tuple) -> bool:
         # nasal assimilated at the junction: paṭhamaṃ jhānaṃ / paṭhamajjhānaṃ;
         # an elided final n (n' eva / neva, ten' upasaṃkami / tenupasaṅkami;
         # the fold makes it m); ṃ + y assimilated to ññ (taṃ yev' ettha /
-        # taññevettha; ññ folds to ñ) (R3-4)
+        # taññevettha; ññ folds to ñ) (2.9.5)
         if x[0] not in _VOWELS and y[0] not in _VOWELS:
             fx, fy = x.replace("n", "m"), y.replace("n", "m")
             if (x.replace("m", "") == y.replace("m", "") and x.replace("m", "")) or fx == fy \
@@ -730,7 +730,7 @@ def _low_identity_units(toks, base, links, links_pre, sc_segments, min_tokens=30
 
 
 DISPLACED_MIN_RUN = 4
-# EXPERIMENTAL, OFF since 2.9.1 (round 9, items 8-9). Two extensions of
+# EXPERIMENTAL, OFF since 2.9.1 (2.9, displaced additions). Two extensions of
 # repair_displaced were tried and are kept behind these switches:
 #  - DISPLACED_SHORT_RUNS: also try base runs of one to three words against a
 #    verbatim copy of at least DISPLACED_MIN_LETTERS letters (DN 11
@@ -743,8 +743,7 @@ DISPLACED_MIN_RUN = 4
 # (DN 11, DN 14, Vinaya 20 and 23: the misplacements sit among zero-width
 # additions against an Ee abbreviation, which this repair does not reach)
 # and roughly tripled the Yamaka and Paṭṭhāna runtimes; the short runs added
-# entries and cost about 40% runtime. See
-# collation-v2-run/round9_ablation.json and collation_method.md §14.
+# entries and cost about 40% runtime. See collation_method.md §14.
 DISPLACED_SHORT_RUNS = False
 DISPLACED_MIN_LETTERS = 8
 DISPLACED_ADDITIONS = False
@@ -1175,7 +1174,7 @@ def merge_dissimilar_runs(units: list, toks: dict, base: str):
     return out, merges
 
 
-# round 11 item 4: the word-division guard of merge_staggered applied per
+# 2.9.6: the word-division guard of merge_staggered applied per
 # witness (division_merge_ok); False keeps the 2.9.x guard
 DIVISION_GUARD_PER_WITNESS = True
 STAGGER_MAX_UNITS = 6
@@ -1229,7 +1228,7 @@ def merge_staggered(units: list, toks: dict, base: str,
         return a == b or (bool(a) and bool(b) and sandhi_equal(a, b))
 
     def division_merge_ok(i, j):
-        # round 11, per witness: a merge may cross a division-only unit when it
+        # 2.9.6, per witness: a merge may cross a division-only unit when it
         # makes another witness, one that differs from the base somewhere in
         # the window, ortho- or sandhi-equal to the base over the window
         # (SN 22.15: M/Be/Se 'aniccaṃ Yadaniccaṃ', Ee 'aniccam yad aniccaṃ'),
@@ -1489,7 +1488,7 @@ def _clitic_parts(keys: tuple) -> list:
             # the DPD deconstructor gives that split (yepi = ye + api, meti =
             # me + iti, teva = te + eva, ahudeva = ahu + eva, ceva = ca + eva):
             # the letter rule above needs a stem of three letters and misses
-            # the sandhi consonant (R3-2). Longer forms keep the letter rules
+            # the sandhi consonant (2.9.5). Longer forms keep the letter rules
             # (jānanti is not jānaṃ + iti)
             if w == keys[0]:
                 for p in SPLITS(keys[0]):
@@ -1557,7 +1556,7 @@ def _particle_class(base: tuple, rdg: tuple):
 def _sandhi_consonant(x: str, y: str) -> bool:
     """The niggahīta and its sandhi consonant d before a vowel (yad / yaṃ,
     tad / taṃ, etad / etaṃ): one word written in two sandhi forms, not two
-    endings (R3-2). (yan / yaṃ is already a nasal spelling.)"""
+    endings (2.9.5). (yan / yaṃ is already a nasal spelling.)"""
     if len(x) != len(y) or len(x) < 2 or x[:-1] != y[:-1]:
         return False
     return {x[-1], y[-1]} == {"d", "ṃ"} or {x[-1], y[-1]} == {"d", "m"}
@@ -1982,7 +1981,7 @@ def collate_tokens(toks: dict, base: str = "pts", dpd=None, sc_segments=None,
     # readings there) has its other text there counted as the same expansion
     pey_wits = {w for e in unit_end for r in e["readings"]
                 if r.get("category") == "peyyala" and r.get("_keys") for w in r["wits"]}
-    # round 11: such text is counted only when it expands text of the unit (most
+    # 2.9.6: such text is counted only when it expands text of the unit (most
     # of the witness's unit-end words occur in the base or another witness)
     # (each witness's words before the unit-end entries: its own title or
     # colophon there is no evidence)
@@ -2203,7 +2202,7 @@ def _evident_truncation(base_keys, rdg_keys, elided=frozenset()) -> bool:
     'Sāvatthi' / 'Sāvatthinidānaṃ'). Not a final m or n (the sandhi forms
     idam, yam, pasaṭam before a vowel) and not a word written with an elision
     apostrophe (idh', tatth'; `elided`), which end in a consonant without
-    being cut (R3-5)."""
+    being cut (2.9.5)."""
     for x, y in zip(base_keys, rdg_keys):
         if x == y:
             continue
@@ -2463,7 +2462,7 @@ def _markup_heading(e, sc_heading) -> bool:
     # the end of the unit: from here on M has only heading words (its colophon,
     # 'Pañcamaṃ') or nothing; the other witnesses' text is judged per reading
     # (_unit_end_heading): Ce's written-out ending is not a title because
-    # another witness's title stands at the same place (R3-3)
+    # another witness's title stands at the same place (2.9.5)
     at_end = all(mask[lo:])
     if hi > lo:
         return (UNIT_END if at_end else True) if all(mask[lo:hi]) else False
@@ -2562,7 +2561,7 @@ def _title_like(keys, titles) -> bool:
                            for t in titles)
 
 
-# paratext at a unit end (round 11): uddāna forms (Tassuddānaṃ, Tatruddānaṃ,
+# paratext at a unit end (2.9.6): uddāna forms (Tassuddānaṃ, Tatruddānaṃ,
 # Uddāne), vagga / peyyāla titles, closing words, the homage and book titles
 # (sammāsambuddhassa, -piṭake, -nikāyo), and the BJT editors' note
 # vocabulary (suttanāmaṃ, pāṭho, potthake, machasaṃ, likhitaṃ)
@@ -2576,7 +2575,7 @@ UNIT_END_SUPPORT = 0.6
 
 
 def _unit_end_paratext(keys) -> bool:
-    """A unit-end reading that is paratext, not text (round 11): it contains an
+    """A unit-end reading that is paratext, not text (2.9.6): it contains an
     uddāna, title, closing, or editorial-note word, or it is only colophon
     ordinals or a lone nidāna place of at most three words."""
     keys = [k for k in keys if k and k != PEYYALA_TOKEN]
@@ -2601,7 +2600,7 @@ def _unit_end_support(keys, wits, unit_keys) -> float:
 
 
 def _unit_end_heading(e, titles, pey_wits=frozenset(), unit_keys=None, wit_words=None) -> bool:
-    """Per-reading heading rule after M's last word (R3-3). There the base's
+    """Per-reading heading rule after M's last word (2.9.5). There the base's
     words and M's are title or uddāna material (the markup rule). If M's
     words in the entry are uddāna verse or other paratext (not title-like),
     the entry stays a heading as a whole: the other witnesses have their
@@ -2610,7 +2609,7 @@ def _unit_end_heading(e, titles, pey_wits=frozenset(), unit_keys=None, wit_words
     unit-end entries, `pey_wits`: Ce 'paññāya abhisamayo …', 'karaṇīyaṃ
     sāvakānaṃ …') is not a heading because another witness's title stands at
     the same place: it is counted as peyyāla, but only when it expands text
-    (round 11): it is not paratext (_unit_end_paratext) and, given
+    (2.9.6): it is not paratext (_unit_end_paratext) and, given
     `unit_keys`, at least UNIT_END_SUPPORT of its words occur in the same
     unit of the base or of another witness; with `wit_words` (witness -> the
     words of all its candidate readings at the unit end) the share is taken
@@ -2650,7 +2649,7 @@ def _unit_end_heading(e, titles, pey_wits=frozenset(), unit_keys=None, wit_words
     return False
 
 
-# Editors' notes typed into a witness's text (round 11): BJT/VRI notes on
+# Editors' notes typed into a witness's text (2.9.6): BJT/VRI notes on
 # readings of other editions ('Ayaṃ pāṭho machasaṃ potthake na dissate',
 # 'Uddāne loke ti suttanāmaṃ', '… itipi pāṭho'). The words are never text of
 # the Mahāsaṅgīti (M has none of them), and the DPD attests 'pāṭha' (variant
@@ -2759,7 +2758,7 @@ def _okeys(keys):
 
 
 def _not_a_slip(keys) -> bool:
-    """Readings that are never boundary slips (R3-8): a colophon ordinal
+    """Readings that are never boundary slips (2.9.5): a colophon ordinal
     (Navamaṃ, Dasamaṃ, Aṭṭhārasamaṃ; the heading rules judge it) and an
     abbreviated close ('…pe… amatadvāraṃ āhacca tiṭṭhati itipī”ti'; the
     peyyāla rules judge it)."""

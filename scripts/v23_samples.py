@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Changes for the v2.3 fixes (review2-codex.md R2-CX-3 and R2-CX-4).
+"""Changes for the v2.3 fixes (the negation-split fix and the quote fix).
 
-Compares the v2.2 review-fix corpus (extract `git archive f2b5b33a4
+Compares the v2.2-with-fixes corpus (extract `git archive f2b5b33a4
 data/lemmatized` into work/lemmatizer_v2/v22r_data/) with data/lemmatized and
 sorts every changed token into
-  split   its sandhi split or components changed (R2-CX-3, _hides_negation)
-  quote   a free word in ī/ū before ti/iti whose lemma changed (R2-CX-4)
+  split   its sandhi split or components changed (the negation-split fix, _hides_negation)
+  quote   a free word in ī/ū before ti/iti whose lemma changed (the quote fix)
   other   anything else (expected 0)
-Writes work/lemmatizer_v2/c2_all.tsv (every change) and, for each
-GROUP:N:SEED argument, a random sample work/lemmatizer_v2/c2_GROUP.tsv.
-Usage: python3 scripts/codex2_samples.py split:20:SEED quote:20:SEED
+Writes work/lemmatizer_v2/v23_all.tsv (every change) and, for each
+GROUP:N:SEED argument, a random sample work/lemmatizer_v2/v23_GROUP.tsv.
+Usage: python3 scripts/v23_samples.py split:20:SEED quote:20:SEED
 """
 import json
 import random
@@ -58,7 +58,7 @@ for f in sorted(NEW.rglob('*.json')):
             else:
                 groups['other'].append(item)
 
-with open('work/lemmatizer_v2/c2_all.tsv', 'w') as o:
+with open('work/lemmatizer_v2/v23_all.tsv', 'w') as o:
     for g, items in groups.items():
         for it in items:
             o.write('\t'.join((g,) + it) + '\n')
@@ -68,7 +68,7 @@ for g, items in groups.items():
 for spec in sys.argv[1:]:
     g, n, seed = spec.split(':')
     items = groups[g]
-    with open(f'work/lemmatizer_v2/c2_{g}.tsv', 'w') as o:
+    with open(f'work/lemmatizer_v2/v23_{g}.tsv', 'w') as o:
         o.write(f'# {g}: {len(items)} tokens; sample {n}, seed {seed}\n')
         for k, it in enumerate(random.Random(int(seed)).sample(items, min(int(n), len(items))), 1):
             o.write('\t'.join(map(str, (k,) + it)) + '\n')
