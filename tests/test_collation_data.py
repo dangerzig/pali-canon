@@ -392,3 +392,22 @@ def test_base_gap_entries_zero_width_and_in_patthana(collations):
                 assert e["pts"][0] == e["pts"][1], (d["id"], e["n"])
                 seen = seen or d["id"].startswith("patthana")
     assert seen
+
+
+def test_no_bare_label_token_in_ce_kathavatthu():
+    """Round 11 item 2: the Ce Kathāvatthu's speaker/step labels (sa, pa, anu,
+    pā, paṭi, ṭha, pu, …) are removed in either case, chained or mid-line. The
+    labels that are never Pāli words alone must be gone; 'sa' and 'anu'
+    (BJT typos such as 'sa hevaṃ' for 'na hevaṃ') at most a handful."""
+    import re, sys
+    sys.path.insert(0, str(ROOT.parent / "src"))
+    import collate_nikaya as cn, collation_core as core
+    job = next(j for j in cn.collection_jobs("abhidhamma") if j[0] == "kathavatthu")
+    data = cn.load_text_data_abhidhamma(*job[2])
+    if "bjt" not in data:
+        pytest.skip("no Ce Kathāvatthu")
+    t = core.tokenize_witness(data["bjt"]["text"], "bjt")
+    words = [re.sub(r"[^\w]", "", s).lower() for s in t.surface]
+    never = {"pā", "paṭi", "ṭha", "pu", "sapu", "paṭu", "ṭiññā", "niga"}
+    assert [w for w in words if w in never] == []
+    assert sum(w in ("sa", "anu") for w in words) <= 5

@@ -626,9 +626,25 @@ def _clean_kathavatthu_labels(text: str) -> str:
     # source citations: "[A.] Suttanipāta - nāḷakasutta", "[B]"
     text = re.sub(r'(?m)^\s*\[[A-F]\.?\]\s*[^\n]*\s-\s[^\n]*$', ' ', text)
     text = re.sub(r'\[[A-F]\.?\]', ' ', text)
+    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Ṭiññā|Paṭu|Pu|Sapu|Anu|Anuyogo|Pā|Ni|Niga|Ṭha|Vi)'
+    _B, _E = r'(?<![\w\'’-])', r'(?![\w\'’-])'
+    # round 11: labels in either case, chained with a stop, colon, comma,
+    # apostrophe or a space, also mid-line after a sentence: 'Sa anu:',
+    # 'Anu, pā:', 'Pa.Paṭi\'', 'Anu: pā:', '… passati sa. Anu:'. A chain is a
+    # label when it ends in a colon, or when it has two or more labels.
+    _SEP = r"(?:[.:,'’]\s*|\s+)"
+    _L2 = r"(?:" + _L + r"|[AĀBC])"     # single-letter labels only inside a chain ('anu. Ā:')
+    # the abbreviation glued to a label: '-pesa.Anu:'
+    text = re.sub(r"(?i)-pe(?=" + _L + r"[.:])", '-pe- ', text)
+    text = re.sub(r"(?i)" + _B + _L + r"(?:" + _SEP + _L2 + r")*\s*:+(?=\s|$|[^\w\s])", ' ', text)
+    text = re.sub(r"(?i)" + _B + _L + r"(?:" + _SEP + _L2 + r")+[.:,'’]*" + _E, ' ', text)
+    # citation tails: '- pu.', 'a.Ni.', and a numbered heading's '- pa. A.'
+    text = re.sub(r"(?i)\s-\s*pu\.(?=\s|$)|" + _B + r"a\.\s*ni\." + _E, ' ', text)
+    text = re.sub(r"(?im)\s-\s*pa\.?(?:\s+[aāb]\.?)?[ \t]*$", ' ', text)
+    # labels that are never words on their own ('… anāsavanti Paṭi na hevaṃ …')
+    text = re.sub(r"(?i)" + _B + r"(?:Paṭi|Pā|Ṭha|Pu|Sapu|Paṭu|Ṭiññā|Niga)[.:,'’-]*" + _E, ' ', text)
     # single-letter labels ("Anu. Ā:", "Sa. A:", "Paṭi. Ā.") only with their stop or colon
     text = re.sub(r'(?<![\w\'’-])[AĀBC][.:](?=\s)', ' ', text)
-    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Ṭiññā|Paṭu|Pu|Sapu|Anu|Anuyogo|Pā|Ni|Niga|Ṭha|Vi)'
     # labels standing alone, also chained: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
     text = re.sub(r'(?<![\w\'’-])' + _L + r'(?:[.:]+' + _L + r')*[.:]*(?![\w\'’-])(?=\s)', ' ', text)
     text = re.sub(r'(?m)(?:^|(?<=\s))(?:Pu|Anu|Paṭiññā|Paṭikkhepo|Ṭhapanā|Pāpanā|Ropanā|Upanayana|'
