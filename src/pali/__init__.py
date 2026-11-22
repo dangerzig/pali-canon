@@ -430,6 +430,8 @@ class Canon:
         self,
         sutta_ids: Union[str, list[str]],
         title: Optional[str] = None,
+        include_variants: bool = True,
+        include_refs: bool = True,
     ) -> str:
         """Generate LaTeX for one or more suttas.
 
@@ -451,13 +453,15 @@ class Canon:
             latex = canon.to_latex("dn1")
             latex = canon.to_latex(["dn1", "dn2"], title="Selected Suttas")
         """
-        return self._get_exporter().to_latex(sutta_ids, title)
+        return self._get_exporter().to_latex(sutta_ids, title, include_variants, include_refs)
 
     def export_latex(
         self,
         sutta_ids: Union[str, list[str]],
         output_path: str,
         title: Optional[str] = None,
+        include_variants: bool = True,
+        include_refs: bool = True,
     ) -> None:
         """Export sutta(s) to LaTeX file.
 
@@ -465,12 +469,15 @@ class Canon:
             sutta_ids: Single sutta ID or list of IDs
             output_path: Output file path (.tex)
             title: Custom document title
+            include_variants: Include the critical apparatus as footnotes
+            include_refs: Include Ee (PTS) page references in the margin
 
         Example:
             canon.export_latex("dn1", "dn1.tex")
             canon.export_latex(["dn1", "dn2"], "dn_selection.tex")
         """
-        self._get_exporter().export_latex(sutta_ids, output_path, title)
+        self._get_exporter().export_latex(sutta_ids, output_path, title,
+                                          include_variants, include_refs)
 
     def export_pdf(
         self,

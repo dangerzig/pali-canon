@@ -158,12 +158,21 @@ class Exporter:
         self,
         sutta_ids: Union[str, list[str]],
         title: Optional[str] = None,
+        include_variants: bool = True,
+        include_refs: bool = True,
     ) -> str:
         """Generate LaTeX for one or more suttas.
 
+        The text printed is the Mahasangiti (M); with ``include_variants`` the
+        readings of Ee, Be, Ce, and Se are set as reledmac footnotes from the
+        critical apparatus, and with ``include_refs`` the Ee (PTS) page
+        references are set in the margin. Compile with XeLaTeX.
+
         Args:
-            sutta_ids: Single sutta ID or list of IDs
+            sutta_ids: Single sutta ID or list of IDs (one collection)
             title: Custom document title
+            include_variants: Include the critical apparatus as footnotes
+            include_refs: Include Ee page references in the margin
 
         Returns:
             Complete LaTeX document as string
@@ -172,6 +181,12 @@ class Exporter:
             latex = canon.to_latex("dn1")
             latex = canon.to_latex(["dn1", "dn2"], title="Selected Suttas")
         """
+        import sys
+        src_dir = str(Path(__file__).resolve().parent.parent)
+        if src_dir not in sys.path:
+            sys.path.insert(0, src_dir)
+        import typeset_critical
+
         if isinstance(sutta_ids, str):
             sutta_ids = [sutta_ids]
 
@@ -189,40 +204,10 @@ class Exporter:
                 nikaya_pali, _ = NIKAYA_NAMES.get(collection, (collection.upper(), ''))
                 title = nikaya_pali
 
-        # Build document
-        doc_lines = [LATEX_PREAMBLE]
-
-        # Title page
-        doc_lines.append(r'\begin{document}')
-        doc_lines.append(r'\begin{titlepage}')
-        doc_lines.append(r'\centering')
-        doc_lines.append(r'\vspace*{2in}')
-        doc_lines.append(f'{{\\Huge\\bfseries {escape_latex(title)}}}')
-        doc_lines.append(r'\vspace{0.5in}')
-        doc_lines.append(r'{\Large Critical Edition}')
-        doc_lines.append(r'\vfill')
-        doc_lines.append(r'{\large Based on PTS, VRI, and SuttaCentral witnesses}')
-        doc_lines.append(r'\vspace{0.25in}')
-        doc_lines.append(f'{{\\small Generated: {datetime.now().strftime("%Y-%m-%d")}}}')
-        doc_lines.append(r'\end{titlepage}')
-        doc_lines.append(r'\beginnumbering')
-        doc_lines.append('')
-
-        # Table of contents for multi-sutta documents
-        if len(sutta_ids) > 1:
-            doc_lines.append(r'\tableofcontents')
-            doc_lines.append(r'\newpage')
-
-        # Generate each sutta
-        for sutta_id in sutta_ids:
-            sutta_latex = self._generate_sutta_latex(sutta_id)
-            if sutta_latex:
-                doc_lines.append(sutta_latex)
-                doc_lines.append(r'\newpage')
-
-        doc_lines.append(LATEX_POSTAMBLE)
-
-        return '\n'.join(doc_lines)
+        return typeset_critical.generate_document(
+            collection, sutta_ids, title=title,
+            include_variants=include_variants, include_refs=include_refs,
+            data_dir=Path(self.data_dir), strict=True)
 
     def _get_collection(self, sutta_id: str) -> str:
         """Get collection (nikaya) from sutta ID."""
@@ -295,19 +280,23 @@ class Exporter:
         sutta_ids: Union[str, list[str]],
         output_path: str,
         title: Optional[str] = None,
+        include_variants: bool = True,
+        include_refs: bool = True,
     ) -> None:
-        """Export sutta(s) to LaTeX file.
+        """Export sutta(s) to LaTeX file (see to_latex).
 
         Args:
             sutta_ids: Single sutta ID or list of IDs
             output_path: Output file path (.tex)
             title: Custom document title
+            include_variants: Include the critical apparatus as footnotes
+            include_refs: Include Ee page references in the margin
 
         Example:
             canon.export_latex("dn1", "dn1.tex")
             canon.export_latex(["dn1", "dn2"], "dn_selection.tex")
         """
-        latex = self.to_latex(sutta_ids, title)
+        latex = self.to_latex(sutta_ids, title, include_variants, include_refs)
         Path(output_path).write_text(latex, encoding='utf-8')
 
     def export_pdf(
@@ -316,6 +305,8 @@ class Exporter:
         output_path: str,
         title: Optional[str] = None,
         keep_tex: bool = False,
+        include_variants: bool = True,
+        include_refs: bool = True,
     ) -> bool:
         """Export sutta(s) to PDF.
 
@@ -337,7 +328,11 @@ class Exporter:
         tex_path = output_path.with_suffix('.tex')
 
         # Generate LaTeX
-        latex = self.to_latex(sutta_ids, title)
+        try:
+            latex = self.to_latex(sutta_ids, title, include_variants, include_refs)
+        except FileNotFoundError as e:
+            logger.error("%s", e)
+            return False
         tex_path.write_text(latex, encoding='utf-8')
 
         # Compile with XeLaTeX (run twice for ToC)

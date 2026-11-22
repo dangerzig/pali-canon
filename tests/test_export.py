@@ -104,9 +104,31 @@ class TestExporterToLatex:
         assert "Custom Title" in latex
 
     def test_nonexistent_sutta(self, exporter):
-        latex = exporter.to_latex("dn999")
-        # Should still produce valid document structure
-        assert "\\begin{document}" in latex
+        with pytest.raises(FileNotFoundError):
+            exporter.to_latex("dn999")
+
+    def test_not_a_collation_unit(self, exporter):
+        # an1.1 is collated inside the unit an1.1-10
+        with pytest.raises(FileNotFoundError, match="an1.1-10"):
+            exporter.to_latex("an1.1")
+
+    def test_apparatus_and_page_refs(self, exporter):
+        latex = exporter.to_latex("dn1", include_variants=True, include_refs=True)
+        assert latex.count("\\edtext{") > 1000
+        assert "\\ledsidenote{D~\\textsc{i}~1}" in latex
+        assert "Ee" in latex and "Se" in latex
+
+    def test_options_off(self, exporter):
+        body = lambda t: t.split("\\begin{document}", 1)[1]  # preamble defines \\variant via \\edtext
+        no_var = body(exporter.to_latex("dn1", include_variants=False, include_refs=True))
+        assert "\\edtext{" not in no_var and "\\ledsidenote{" in no_var
+        no_ref = body(exporter.to_latex("dn1", include_variants=True, include_refs=False))
+        assert "\\edtext{" in no_ref and "\\ledsidenote{" not in no_ref
+
+    def test_grouped_units(self, exporter):
+        # suttas stored inside a samyutta/nipata file, and a KN book
+        for sid in ("sn1.1", "an4.1", "dhp"):
+            assert "\\edtext{" in exporter.to_latex(sid)
 
 
 # =========================================================================
