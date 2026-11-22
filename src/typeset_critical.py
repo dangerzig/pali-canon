@@ -48,6 +48,9 @@ LATEX_PREAMBLE = r'''%!TEX program = xelatex
 % Critical edition package
 \usepackage[series={A},noend,noeledsec,nofamiliar,noledgroup]{reledmac}
 
+% Long compounds: allow looser lines rather than overfull ones
+\emergencystretch=3em
+
 % Page layout
 \usepackage[
   paperwidth=6in,
@@ -211,12 +214,13 @@ def extract_pts_ref(segment_id: str) -> Optional[str]:
     return None
 
 
-def load_sutta(collection: str, sutta_id: str) -> dict:
+def load_sutta(collection: str, sutta_id: str, data_dir: Optional[Path] = None) -> dict:
     """Load a sutta from canonical files."""
-    fpath = DATA_DIR / f"canonical/{collection}/{sutta_id}.json"
+    data_dir = Path(data_dir) if data_dir else DATA_DIR
+    fpath = data_dir / f"canonical/{collection}/{sutta_id}.json"
     if not fpath.exists():
         # Try without number suffix
-        for f in (DATA_DIR / f"canonical/{collection}").glob(f"{sutta_id}*.json"):
+        for f in (data_dir / f"canonical/{collection}").glob(f"{sutta_id}*.json"):
             fpath = f
             break
 
@@ -226,9 +230,36 @@ def load_sutta(collection: str, sutta_id: str) -> dict:
     return json.loads(fpath.read_text())
 
 
-def load_lemmatized(collection: str, sutta_id: str) -> Optional[dict]:
+def resolve_unit(collection: str, sutta_id: str, data_dir: Optional[Path] = None) -> dict:
+    """Canonical data for a text id: a file of its own (dn1, mn1, dhp, mahavagga,
+    sn1) or a sutta inside a group file (sn1.1 in sn1.json, an4.1 in an4.json).
+
+    The apparatus is collated by unit (a DN/MN/SN sutta, an AN sutta or range such
+    as an1.1-10, a KN, Vinaya, or Abhidhamma book), so only those ids can be printed
+    with their apparatus.
+    """
+    try:
+        return load_sutta(collection, sutta_id, data_dir)
+    except FileNotFoundError:
+        pass
+    group = sutta_id.split('.')[0]
+    try:
+        data = load_sutta(collection, group, data_dir)
+    except FileNotFoundError:
+        raise FileNotFoundError(f"Sutta not found: {collection}/{sutta_id}")
+    for sutta in data.get('suttas', []):
+        if sutta.get('id') == sutta_id:
+            return {'id': sutta_id, 'segments': sutta.get('segments', []),
+                    'title_pali': sutta.get('title_pali') or sutta.get('name_pali') or sutta_id,
+                    'title_eng': sutta.get('title_eng') or sutta.get('name_eng', '')}
+    units = [x.get('id') for x in data.get('suttas', data.get('items', []))]
+    raise FileNotFoundError(f"{sutta_id} is not a collation unit; units in {group}: "
+                            f"{', '.join(units[:5])}{', ...' if len(units) > 5 else ''}")
+
+
+def load_lemmatized(collection: str, sutta_id: str, data_dir: Optional[Path] = None) -> Optional[dict]:
     """Load lemmatized version if available."""
-    fpath = DATA_DIR / f"lemmatized/{collection}/{sutta_id}.json"
+    fpath = (Path(data_dir) if data_dir else DATA_DIR) / f"lemmatized/{collection}/{sutta_id}.json"
     if fpath.exists():
         return json.loads(fpath.read_text())
     return None
@@ -272,9 +303,24 @@ def _anchors_for_edition(edition: dict, with_categories: bool) -> list:
     return merged
 
 
+def _ee_page_note(page: str) -> str:
+    """Marginal Ee page reference, e.g. 'D i 3' set as D~\\textsc{i}~3."""
+    parts = page.split()
+    if len(parts) == 3 and parts[1].isalpha():
+        return '\\ledsidenote{%s~\\textsc{%s}~%s}' % tuple(escape_latex(p) for p in parts)
+    return '\\ledsidenote{%s}' % escape_latex(page)
+
+
 def _segment_latex(pali: str, tok_base: int, anchors: list, verse: bool,
-                   with_categories: bool) -> str:
-    """LaTeX for one SC segment with \\edtext apparatus notes on anchored tokens."""
+                   with_categories: bool, include_variants: bool = True,
+                   refs: Optional[dict] = None) -> str:
+    """LaTeX for one SC segment with \\edtext apparatus notes on anchored tokens.
+
+    If ``refs`` is a dict (state across segments), the Ee page of each apparatus
+    entry is tracked and a marginal page reference is set at the first entry of
+    each new Ee page. The reference therefore marks the first recorded variant on
+    that page, not the exact page break; Ee pages with no entry get no note.
+    """
     from collation_core import tokenize_witness
     from pali.apparatus import note_for_witness_text
 
@@ -294,6 +340,18 @@ def _segment_latex(pali: str, tok_base: int, anchors: list, verse: bool,
         if c0 < pos:
             continue
         lemma_text = pali[c0:c1]
+        page_note = ''
+        if refs is not None:
+            page = next((e.get('page') for e, _ in notes if e.get('page')), None)
+            if page and page != refs.get('page'):
+                refs['page'] = page
+                page_note = _ee_page_note(page)
+        if not include_variants:
+            if page_note:
+                out.append(plain(pali[pos:c0]))
+                out.append(page_note + escape_latex(lemma_text))
+                pos = c1
+            continue
         texts = []
         for e, mode in notes:
             note = note_for_witness_text(e, 'sc', with_category=with_categories,
@@ -303,9 +361,13 @@ def _segment_latex(pali: str, tok_base: int, anchors: list, verse: bool,
             if note:
                 texts.append(note)
         if not texts:
+            if page_note:
+                out.append(plain(pali[pos:c0]))
+                out.append(page_note + escape_latex(lemma_text))
+                pos = c1
             continue
         out.append(plain(pali[pos:c0]))
-        out.append('\\edtext{%s}{\\Afootnote{%s}}' % (escape_latex(lemma_text),
+        out.append(page_note + '\\edtext{%s}{\\Afootnote{%s}}' % (escape_latex(lemma_text),
                                                        escape_latex(' | '.join(texts))))
         pos = c1
     out.append(plain(pali[pos:]))
@@ -318,16 +380,21 @@ def _segment_latex(pali: str, tok_base: int, anchors: list, verse: bool,
 def generate_sutta_latex(collection: str, sutta_id: str,
                          include_lemmas: bool = False,
                          include_variants: bool = True,
-                         with_categories: bool = False) -> str:
+                         with_categories: bool = False,
+                         include_refs: bool = True,
+                         data_dir: Optional[Path] = None) -> str:
     """Generate LaTeX for a single sutta or text, printing the Mahāsaṅgīti (SC)
     text with the five-witness apparatus (schema v2, data/critical/) as
     reledmac A-series notes: lemma = the printed M reading, then the other
     readings with sigla (Ee Be Ce Se), "om." for an omission, "post X add." for
-    material M lacks."""
+    material M lacks. With include_refs, Ee (PTS) page references are set in the
+    margin (see _segment_latex)."""
     from pali.apparatus import load_critical
 
-    data = load_sutta(collection, sutta_id)
-    lemmatized = load_lemmatized(collection, sutta_id) if include_lemmas else None  # noqa: F841
+    data_dir = Path(data_dir) if data_dir else DATA_DIR
+    data = resolve_unit(collection, sutta_id, data_dir)
+    lemmatized = load_lemmatized(collection, sutta_id, data_dir) if include_lemmas else None  # noqa: F841
+    refs = {} if include_refs else None
 
     lines = []
 
@@ -353,7 +420,8 @@ def generate_sutta_latex(collection: str, sutta_id: str,
         units.append((segs, sutta_id))
 
     for segments, unit_id in units:
-        edition = load_critical(DATA_DIR, collection, _crit_id(unit_id)) if include_variants else None
+        edition = (load_critical(data_dir, collection, _crit_id(unit_id))
+                   if include_variants or include_refs else None)
         anchors = _anchors_for_edition(edition, with_categories) if edition else []
         tok_base = 0
         for seg in segments:
@@ -371,7 +439,8 @@ def generate_sutta_latex(collection: str, sutta_id: str,
             verse_mode = is_verse(pali)
             # Verse is set inside numbered paragraphs (reledmac notes require
             # \\pstart...\\pend) with line breaks, not in a list-based verse env.
-            formatted = _segment_latex(pali, tok_base, anchors, verse_mode, with_categories)
+            formatted = _segment_latex(pali, tok_base, anchors, verse_mode, with_categories,
+                                       include_variants=include_variants, refs=refs)
             tok_base += len(__import__('collation_core').tokenize_witness(pali, 'sc'))
             if verse_mode:
                 # numbered paragraph (reledmac notes need one), verse line breaks inside
@@ -392,7 +461,10 @@ def generate_document(collection: str, sutta_ids: list,
                       title: str = None,
                       include_lemmas: bool = False,
                       include_variants: bool = True,
-                      with_categories: bool = False) -> str:
+                      with_categories: bool = False,
+                      include_refs: bool = True,
+                      data_dir: Optional[Path] = None,
+                      strict: bool = False) -> str:
     """Generate complete LaTeX document for one or more suttas."""
 
     if title is None:
@@ -431,10 +503,14 @@ def generate_document(collection: str, sutta_ids: list,
         try:
             sutta_latex = generate_sutta_latex(collection, sutta_id, include_lemmas,
                                                include_variants=include_variants,
-                                               with_categories=with_categories)
+                                               with_categories=with_categories,
+                                               include_refs=include_refs,
+                                               data_dir=data_dir)
             doc_lines.append(sutta_latex)
             doc_lines.append(r'\newpage')
         except FileNotFoundError as e:
+            if strict:
+                raise
             print(f"Warning: {e}")
 
     doc_lines.append(LATEX_POSTAMBLE)
@@ -453,6 +529,7 @@ def main():
     parser.add_argument('--lemmas', action='store_true', help='Include lemmatization')
     parser.add_argument('--compile', action='store_true', help='Compile to PDF')
     parser.add_argument('--no-apparatus', action='store_true', help='Omit the critical apparatus')
+    parser.add_argument('--no-refs', action='store_true', help='Omit the marginal Ee page references')
     parser.add_argument('--categories', action='store_true',
                         help='Tag apparatus readings with their category (orth., div., morph., ...)')
 
@@ -468,6 +545,7 @@ def main():
         include_lemmas=args.lemmas,
         include_variants=not args.no_apparatus,
         with_categories=args.categories,
+        include_refs=not args.no_refs,
     )
 
     # Determine output path
