@@ -1789,6 +1789,7 @@ class Lemmatizer:
         self._prev_words = []       # words of the segment before (v2.5 context)
         self._next_words = []       # words of the segment after (v2.5 context)
         self.cache = {}  # word -> TokenInfo
+        self._lookup_stack = set()  # words being resolved (re-entrancy guard)
         self._valid_word_cache = {}  # word -> bool (for _is_valid_word)
         self._finite_verb_cache = {}  # word -> bool (for _is_finite_verb)
         self._active_strategies = ENHANCED_STRATEGIES
@@ -2187,17 +2188,31 @@ class Lemmatizer:
             self.stats["english_words"] += 1
             return token
 
+        # Re-entrancy guard: a strategy's sub-lookup can ask for the very word
+        # that is already being resolved (e.g. a split whose remainder
+        # reconstructs the input, as in "tirittamaṃsaṃ"). The inner call has
+        # identical arguments and state, so it could only recurse forever;
+        # return a not-found token so the outer call fails that split and
+        # tries its next strategy. The inner token is not cached: it reflects
+        # the cycle, not the word.
+        if word in self._lookup_stack:
+            return TokenInfo(word=word)
+
         token = TokenInfo(word=word)
 
-        for strategy in strategies:
-            # Skip if we already have a result
-            if token.lemma or token.sandhi:
-                break
+        self._lookup_stack.add(word)
+        try:
+            for strategy in strategies:
+                # Skip if we already have a result
+                if token.lemma or token.sandhi:
+                    break
 
-            if strategy.try_lookup(word, token, self):
-                # Update stats for successful strategy
-                if strategy.stat_key:
-                    self.stats[strategy.stat_key] += 1
+                if strategy.try_lookup(word, token, self):
+                    # Update stats for successful strategy
+                    if strategy.stat_key:
+                        self.stats[strategy.stat_key] += 1
+        finally:
+            self._lookup_stack.discard(word)
 
         self.cache[word] = token
         return token
