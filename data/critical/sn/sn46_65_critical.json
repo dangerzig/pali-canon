@@ -1,54 +1,131 @@
 {
-  "id": "sn46_65",
-  "schema_version": 1,
-  "nikaya": "SN",
-  "witnesses": [
-    "GRETIL/PTS",
-    "SC",
-    "VRI",
-    "BJT",
-    "Thai"
-  ],
-  "word_counts": {
-    "gretil": 3,
-    "sc": 5,
-    "vri": 5,
-    "bjt": 513,
-    "thai": 1
+ "id": "sn46_65",
+ "schema_version": 2,
+ "collection": "sn",
+ "base": "pts",
+ "apparatus_status": "final",
+ "excluded_from_stats": null,
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "thai": "Se"
+ },
+ "witness_names": {
+  "pts": "PTS edition (Ee), GRETIL digitization",
+  "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+  "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST",
+  "thai": "Syāmaraṭṭhassa Tepiṭakaṃ (Se), BUDSIR digitization"
+ },
+ "word_counts": {
+  "pts": 5,
+  "sc": 5,
+  "vri": 5,
+  "thai": 3
+ },
+ "suspect_witnesses": {},
+ "categories": [
+  "orthographic",
+  "word_division",
+  "morphological",
+  "lexical",
+  "omission",
+  "addition",
+  "peyyala"
+ ],
+ "apparatus_count": 4,
+ "stats": {
+  "base_tokens": 5,
+  "units": 6,
+  "varying_units": 4,
+  "entries": 4,
+  "heading_entries": 2,
+  "heading_entries_by": {
+   "markup": 2
   },
-  "apparatus_count": 1,
-  "apparatus": [
-    {
-      "position": 1,
-      "type": "pts_addition",
-      "selected": "asubhasaññā",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "asubhasaññā",
-        "sc": null,
-        "vri": null,
-        "bjt": "asubhasuttaṃ",
-        "thai": null
-      },
-      "rejected": [
-        "asubhasuttaṃ"
-      ],
-      "notes": "Present in PTS but missing in SC/VRI"
-    }
-  ],
-  "provenance": {
-    "generated_at": "2026-06-29T14:02:39.852925+00:00",
-    "builder": "build_critical_edition.py",
-    "collation_source": "data/collation/sn/sn46_65_collation.json",
-    "dpd_validation_source": "data/dpd/dpd_headwords.json",
-    "collation_stats": {
-      "total_positions": 3,
-      "orthographic": 0,
-      "errors": 0,
-      "variants": 0,
-      "uncertain": 1,
-      "match": 0,
-      "other": 2
-    }
+  "heading_readings_flagged": 0,
+  "entries_by_category": {
+   "orthographic": 1,
+   "word_division": 0,
+   "morphological": 0,
+   "lexical": 0,
+   "omission": 0,
+   "addition": 0,
+   "peyyala": 1
+  },
+  "readings_by_witness": {
+   "sc": {
+    "orthographic": 1,
+    "peyyala": 1
+   },
+   "vri": {
+    "orthographic": 1,
+    "peyyala": 1
+   },
+   "thai": {
+    "orthographic": 1,
+    "agrees_with_base": 1
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 1
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {},
+   "vri": {},
+   "thai": {}
+  },
+  "weak_pairings": {},
+  "base_gap_entries": 0,
+  "boundary_slips_suppressed": 0,
+  "editorial_note_readings": 0,
+  "staggered_units_merged": 0,
+  "duplicate_readings_merged": 1,
+  "peyyala_contiguous_readings": 0,
+  "truncations_without_marker_reclassified": 0,
+  "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
+  "split_word_units_merged": 0,
+  "line_units_merged": 0,
+  "boundary_slip_readings_flagged": 0,
+  "boundary_slip_witnesses_in_merged_readings": 0
+ },
+ "alignment_quality": {
+  "sc": {
+   "identical_rate": 0.4,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
+  },
+  "vri": {
+   "identical_rate": 0.4,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "identical_rate": 0.4,
+   "low_similarity_pairs": 0,
+   "unanchored_base_tokens": 0
   }
+ },
+ "provenance": {
+  "generated_at": "2026-11-21T04:26:58.036508+00:00",
+  "builder": "build_critical_edition.py",
+  "collation_source": "data/collation/sn/sn46_65_collation.json",
+  "collation_algorithm_version": "2.9.6",
+  "dpd_source": "DPD v0.4.20261026 (dpd.db sha256 dbb082026f4c121c3b2682d7cf2b8e4e282333fac8e64e2b6e66fbaa888a7631)"
+ },
+ "apparatus": [
+{"pts":[0,1],"base":"Upekhā","category":"orthographic","categories":["orthographic"],"readings":[{"text":"Upekhā","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Upekkhā","wits":["sc","vri","thai"],"category":"orthographic","features":["gemination"],"dpd":["form"]}],"loc":{"sc":[0,1],"vri":[0,1],"thai":[0,1]},"page":"S v 131","sc_seg":"sn46.65:1.1","n":1},
+{"pts":[3,3],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","thai"],"base":true},{"text":"…pe…","wits":["sc","vri"],"category":"peyyala","dpd":["form"]}],"loc":{"sc":[3,4],"vri":[3,4],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.65:1.1","n":2},
+{"pts":[3,4],"base":"Anāpāna","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Anāpāna","wits":["pts"],"base":true,"singular":true,"dpd":["sandhi"]},{"text":"navamaṃ","wits":["sc","vri"],"category":"lexical","sim":0.429,"weak_pairing":true,"dpd":["form"],"heading":true},{"text":"","wits":["thai"],"category":"omission","singular":true,"heading":true}],"loc":{"sc":[4,5],"vri":[4,5],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.65:1.2","heading":true,"heading_by":"markup","n":3},
+{"pts":[4,5],"base":"VI","category":"omission","categories":["omission"],"readings":[{"text":"VI","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri","thai"],"category":"omission","features":["omission","expansion"],"expansion_wits":["sc","vri"]}],"loc":{"sc":[5,5],"vri":[5,5],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.65:1.2","heading":true,"heading_by":"markup","n":4}
+ ]
 }

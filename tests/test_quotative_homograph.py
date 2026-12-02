@@ -229,7 +229,7 @@ class TestNtiVerbs:
 
 
 class TestCachePipelineIsolation:
-    """Regression for CODE_REVIEW finding 5: cache must not leak across pipelines."""
+    """Regression found in code review: the cache must not leak across pipelines."""
 
     @requires_dpd
     def test_no_cross_pipeline_contamination(self, lemmatizer):

@@ -1,127 +1,139 @@
 {
-  "id": "an9_48",
-  "schema_version": 1,
-  "nikaya": "AN",
-  "witnesses": [
-    "GRETIL/PTS",
-    "SC",
-    "BJT",
-    "Thai"
-  ],
-  "word_counts": {
-    "gretil": 8,
-    "sc": 7,
-    "vri": 0,
-    "bjt": 18,
-    "thai": 5
+ "id": "an9_48",
+ "schema_version": 2,
+ "collection": "an",
+ "base": "pts",
+ "apparatus_status": "final",
+ "excluded_from_stats": null,
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "thai": "Se"
+ },
+ "witness_names": {
+  "pts": "PTS edition (Ee), GRETIL digitization",
+  "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+  "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST",
+  "thai": "Syāmaraṭṭhassa Tepiṭakaṃ (Se), BUDSIR digitization"
+ },
+ "word_counts": {
+  "pts": 6,
+  "sc": 6,
+  "vri": 10,
+  "thai": 8
+ },
+ "suspect_witnesses": {},
+ "categories": [
+  "orthographic",
+  "word_division",
+  "morphological",
+  "lexical",
+  "omission",
+  "addition",
+  "peyyala"
+ ],
+ "apparatus_count": 4,
+ "stats": {
+  "base_tokens": 6,
+  "units": 8,
+  "varying_units": 4,
+  "entries": 4,
+  "heading_entries": 1,
+  "heading_entries_by": {
+   "markup": 1
   },
-  "apparatus_count": 5,
-  "apparatus": [
-    {
-      "position": 0,
-      "type": "error",
-      "selected": "nibbānaṃ",
-      "confidence": 0.95,
-      "witnesses": {
-        "gretil": "lviii",
-        "sc": "nibbānaṃ",
-        "vri": null,
-        "bjt": "anupubbapassaddhi",
-        "thai": "nibbānaṃ"
-      },
-      "rejected": [
-        "anupubbapassaddhi",
-        "lviii"
-      ],
-      "notes": "PTS \"lviii\" not in DPD, SC/Thai \"nibbānaṃ\" is valid"
-    },
-    {
-      "position": 1,
-      "type": "sc_error",
-      "selected": "passaddhi",
-      "confidence": 0.9,
-      "witnesses": {
-        "gretil": "passaddhi",
-        "sc": "nibbānan",
-        "vri": null,
-        "bjt": "suttaṃ",
-        "thai": "nibbānanti"
-      },
-      "rejected": [
-        "nibbānan",
-        "nibbānanti",
-        "suttaṃ"
-      ],
-      "notes": "SC \"nibbānan\" not in DPD, PTS \"passaddhi\" is valid"
-    },
-    {
-      "position": 2,
-      "type": "missing",
-      "selected": null,
-      "confidence": null,
-      "witnesses": {
-        "gretil": "passaddhī",
-        "sc": null,
-        "vri": null,
-        "bjt": "kosambinidānaṃ",
-        "thai": null
-      },
-      "rejected": [
-        "kosambinidānaṃ",
-        "passaddhī"
-      ],
-      "notes": "One reading missing"
-    },
-    {
-      "position": 6,
-      "type": "variant",
-      "selected": null,
-      "confidence": null,
-      "witnesses": {
-        "gretil": "aṅguttaranikāya",
-        "sc": "pe",
-        "vri": null,
-        "bjt": "pe",
-        "thai": "pe"
-      },
-      "rejected": [
-        "aṅguttaranikāya",
-        "pe"
-      ],
-      "notes": "Textual variant: PTS \"aṅguttaranikāya\" vs SC \"pe\" (BJT agrees with SC, Thai agrees with SC)"
-    },
-    {
-      "position": 7,
-      "type": "error",
-      "selected": "sattamaṃ",
-      "confidence": 0.9,
-      "witnesses": {
-        "gretil": "lixlxii",
-        "sc": "sattamaṃ",
-        "vri": null,
-        "bjt": "nirodha",
-        "thai": null
-      },
-      "rejected": [
-        "lixlxii",
-        "nirodha"
-      ],
-      "notes": "PTS \"lixlxii\" not in DPD, SC \"sattamaṃ\" is valid"
-    }
-  ],
-  "provenance": {
-    "generated_at": "2026-06-29T14:02:39.852925+00:00",
-    "builder": "build_critical_edition.py",
-    "collation_source": "data/collation/an/an9_48_collation.json",
-    "dpd_validation_source": "data/dpd/dpd_headwords.json",
-    "collation_stats": {
-      "total_positions": 8,
-      "orthographic": 1,
-      "errors": 3,
-      "variants": 1,
-      "uncertain": 1,
-      "match": 2,
-      "other": 0
-    }
+  "heading_readings_flagged": 0,
+  "entries_by_category": {
+   "orthographic": 0,
+   "word_division": 1,
+   "morphological": 0,
+   "lexical": 0,
+   "omission": 0,
+   "addition": 0,
+   "peyyala": 2
+  },
+  "readings_by_witness": {
+   "sc": {
+    "word_division": 1,
+    "agrees_with_base": 2
+   },
+   "vri": {
+    "word_division": 1,
+    "agrees_with_base": 1,
+    "peyyala": 1
+   },
+   "thai": {
+    "word_division": 1,
+    "peyyala": 1,
+    "agrees_with_base": 1
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 1
+   },
+   "vri": {
+    "peyyala": 1
+   },
+   "thai": {
+    "peyyala": 1
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {},
+   "vri": {},
+   "thai": {}
+  },
+  "weak_pairings": {},
+  "base_gap_entries": 0,
+  "boundary_slips_suppressed": 0,
+  "editorial_note_readings": 0,
+  "staggered_units_merged": 0,
+  "duplicate_readings_merged": 0,
+  "peyyala_contiguous_readings": 3,
+  "truncations_without_marker_reclassified": 0,
+  "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
+  "split_word_units_merged": 0,
+  "line_units_merged": 0,
+  "boundary_slip_readings_flagged": 0,
+  "boundary_slip_witnesses_in_merged_readings": 0
+ },
+ "alignment_quality": {
+  "sc": {
+   "identical_rate": 0.6667,
+   "low_similarity_pairs": 0,
+   "unanchored_base_tokens": 0
+  },
+  "vri": {
+   "identical_rate": 0.6667,
+   "low_similarity_pairs": 0,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "identical_rate": 0.6667,
+   "low_similarity_pairs": 0,
+   "unanchored_base_tokens": 0
   }
+ },
+ "provenance": {
+  "generated_at": "2026-11-21T04:26:58.036508+00:00",
+  "builder": "build_critical_edition.py",
+  "collation_source": "data/collation/an/an9_48_collation.json",
+  "collation_algorithm_version": "2.9.6",
+  "dpd_source": "DPD v0.4.20261026 (dpd.db sha256 dbb082026f4c121c3b2682d7cf2b8e4e282333fac8e64e2b6e66fbaa888a7631)"
+ },
+ "apparatus": [
+{"pts":[1,3],"base":"nibbānan' ti","category":"word_division","categories":["word_division"],"readings":[{"text":"nibbānan' ti","wits":["pts"],"base":true,"singular":true,"dpd":[null,"form"]},{"text":"nibbānan’ti","wits":["sc","vri","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[1,2],"vri":[1,2],"thai":[1,2]},"page":"A iv 454","sc_seg":"an9.48:1.1","n":1},
+{"pts":[5,5],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri"],"base":true},{"text":"…pe… parinibbānaṃ parinibbānanti","wits":["thai"],"category":"peyyala","features":["addition","expansion"],"singular":true,"dpd":["form","form","form"]}],"loc":{"sc":[4,4],"vri":[4,4],"thai":[4,7]},"page":"A iv 454","sc_seg":"an9.48:1.1","n":2},
+{"pts":[6,6],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","thai"],"base":true},{"text":"Sattamaṃ","wits":["sc","vri"],"category":"peyyala","dpd":["form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[5,6],"vri":[5,6],"thai":[8,8]},"page":"A iv 454","sc_seg":"an9.48:1.2","heading":true,"heading_by":"markup","n":3},
+{"pts":[6,6],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","thai"],"base":true},{"text":"Parinibbānaṃ parinibbāna’nti …pe… Aṭṭhamaṃ","wits":["vri"],"category":"peyyala","features":["addition","expansion"],"singular":true,"dpd":["form","form","form","form"]}],"loc":{"sc":[5,5],"vri":[6,10],"thai":[8,8]},"page":"A iv 454","sc_seg":"an9.48:1.2","n":4}
+ ]
 }

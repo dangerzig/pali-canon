@@ -1,54 +1,116 @@
 {
-  "id": "sn46_70",
-  "schema_version": 1,
-  "nikaya": "SN",
-  "witnesses": [
-    "GRETIL/PTS",
-    "SC",
-    "VRI",
-    "BJT",
-    "Thai"
-  ],
-  "word_counts": {
-    "gretil": 5,
-    "sc": 5,
-    "vri": 5,
-    "bjt": 580,
-    "thai": 1
+ "id": "sn46_70",
+ "schema_version": 2,
+ "collection": "sn",
+ "base": "pts",
+ "apparatus_status": "final",
+ "excluded_from_stats": null,
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be"
+ },
+ "witness_names": {
+  "pts": "PTS edition (Ee), GRETIL digitization",
+  "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+  "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST"
+ },
+ "word_counts": {
+  "pts": 9,
+  "sc": 5,
+  "vri": 5
+ },
+ "suspect_witnesses": {},
+ "categories": [
+  "orthographic",
+  "word_division",
+  "morphological",
+  "lexical",
+  "omission",
+  "addition",
+  "peyyala"
+ ],
+ "apparatus_count": 2,
+ "stats": {
+  "base_tokens": 9,
+  "units": 6,
+  "varying_units": 3,
+  "entries": 2,
+  "heading_entries": 0,
+  "heading_entries_by": {},
+  "heading_readings_flagged": 0,
+  "entries_by_category": {
+   "orthographic": 0,
+   "word_division": 0,
+   "morphological": 0,
+   "lexical": 1,
+   "omission": 0,
+   "addition": 0,
+   "peyyala": 1
   },
-  "apparatus_count": 1,
-  "apparatus": [
-    {
-      "position": 2,
-      "type": "pts_addition",
-      "selected": "dukkhasaññā",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "dukkhasaññā",
-        "sc": null,
-        "vri": null,
-        "bjt": "anicce",
-        "thai": null
-      },
-      "rejected": [
-        "anicce"
-      ],
-      "notes": "Present in PTS but missing in SC/VRI"
-    }
-  ],
-  "provenance": {
-    "generated_at": "2026-06-29T14:02:39.852925+00:00",
-    "builder": "build_critical_edition.py",
-    "collation_source": "data/collation/sn/sn46_70_collation.json",
-    "dpd_validation_source": "data/dpd/dpd_headwords.json",
-    "collation_stats": {
-      "total_positions": 5,
-      "orthographic": 0,
-      "errors": 0,
-      "variants": 0,
-      "uncertain": 1,
-      "match": 0,
-      "other": 4
-    }
+  "readings_by_witness": {
+   "sc": {
+    "peyyala": 1,
+    "lexical": 1
+   },
+   "vri": {
+    "peyyala": 1,
+    "lexical": 1
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 2
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {},
+   "vri": {}
+  },
+  "weak_pairings": {
+   "sc": 1,
+   "vri": 1
+  },
+  "base_gap_entries": 0,
+  "boundary_slips_suppressed": 0,
+  "editorial_note_readings": 0,
+  "staggered_units_merged": 0,
+  "duplicate_readings_merged": 0,
+  "peyyala_contiguous_readings": 0,
+  "truncations_without_marker_reclassified": 0,
+  "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
+  "split_word_units_merged": 0,
+  "line_units_merged": 1,
+  "boundary_slip_readings_flagged": 0,
+  "boundary_slip_witnesses_in_merged_readings": 0
+ },
+ "alignment_quality": {
+  "sc": {
+   "identical_rate": 0.3333,
+   "low_similarity_pairs": 2,
+   "unanchored_base_tokens": 0
+  },
+  "vri": {
+   "identical_rate": 0.3333,
+   "low_similarity_pairs": 2,
+   "unanchored_base_tokens": 0
   }
+ },
+ "provenance": {
+  "generated_at": "2026-11-21T04:26:58.036508+00:00",
+  "builder": "build_critical_edition.py",
+  "collation_source": "data/collation/sn/sn46_70_collation.json",
+  "collation_algorithm_version": "2.9.6",
+  "dpd_source": "DPD v0.4.20261026 (dpd.db sha256 dbb082026f4c121c3b2682d7cf2b8e4e282333fac8e64e2b6e66fbaa888a7631)"
+ },
+ "apparatus": [
+{"pts":[3,5],"base":"Anicca VI","category":"peyyala","categories":["peyyala"],"readings":[{"text":"Anicca VI","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"","wits":["sc","vri"],"category":"peyyala","features":["omission","expansion"]}],"loc":{"sc":[3,3],"vri":[3,3]},"page":"S v 132","sc_seg":"sn46.70:1.1","n":1},
+{"pts":[5,9],"base":"Aniccasaññā bhikkhave Dukkha VI","category":"lexical","categories":["lexical"],"readings":[{"text":"Aniccasaññā bhikkhave Dukkha VI","wits":["pts"],"base":true,"singular":true,"dpd":["form","form","form","form"]},{"text":"…pe… catutthaṃ","wits":["sc","vri"],"category":"lexical","features":["lexical","peyyala"],"sim":0.208,"weak_pairing":true,"dpd":["form","form"]}],"loc":{"sc":[3,5],"vri":[3,5]},"page":"S v 132","sc_seg":"sn46.70:1.1","n":2}
+ ]
 }

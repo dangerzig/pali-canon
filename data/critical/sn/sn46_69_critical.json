@@ -1,55 +1,138 @@
 {
-  "id": "sn46_69",
-  "schema_version": 1,
-  "nikaya": "SN",
-  "witnesses": [
-    "GRETIL/PTS",
-    "SC",
-    "VRI",
-    "BJT",
-    "Thai"
-  ],
-  "word_counts": {
-    "gretil": 3,
-    "sc": 5,
-    "vri": 5,
-    "bjt": 513,
-    "thai": 1
+ "id": "sn46_69",
+ "schema_version": 2,
+ "collection": "sn",
+ "base": "pts",
+ "apparatus_status": "final",
+ "excluded_from_stats": null,
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "thai": "Se"
+ },
+ "witness_names": {
+  "pts": "PTS edition (Ee), GRETIL digitization",
+  "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+  "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST",
+  "thai": "Syāmaraṭṭhassa Tepiṭakaṃ (Se), BUDSIR digitization"
+ },
+ "word_counts": {
+  "pts": 7,
+  "sc": 5,
+  "vri": 5,
+  "thai": 8
+ },
+ "suspect_witnesses": {},
+ "categories": [
+  "orthographic",
+  "word_division",
+  "morphological",
+  "lexical",
+  "omission",
+  "addition",
+  "peyyala"
+ ],
+ "apparatus_count": 6,
+ "stats": {
+  "base_tokens": 7,
+  "units": 8,
+  "varying_units": 6,
+  "entries": 6,
+  "heading_entries": 3,
+  "heading_entries_by": {
+   "markup": 3
   },
-  "apparatus_count": 1,
-  "apparatus": [
-    {
-      "position": 1,
-      "type": "variant",
-      "selected": "aniccasaññā",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "aniccasaññā",
-        "sc": "paṭikūlasaññā",
-        "vri": "paṭikūlasaññā",
-        "bjt": "aniccasuttaṃ",
-        "thai": null
-      },
-      "rejected": [
-        "aniccasuttaṃ",
-        "paṭikūlasaññā"
-      ],
-      "notes": "Textual variant: PTS \"aniccasaññā\" vs SC/VRI \"paṭikūlasaññā\", BJT has \"aniccasuttaṃ\""
-    }
-  ],
-  "provenance": {
-    "generated_at": "2026-06-29T14:02:39.852925+00:00",
-    "builder": "build_critical_edition.py",
-    "collation_source": "data/collation/sn/sn46_69_collation.json",
-    "dpd_validation_source": "data/dpd/dpd_headwords.json",
-    "collation_stats": {
-      "total_positions": 3,
-      "orthographic": 0,
-      "errors": 0,
-      "variants": 1,
-      "uncertain": 0,
-      "match": 0,
-      "other": 2
-    }
+  "heading_readings_flagged": 0,
+  "entries_by_category": {
+   "orthographic": 1,
+   "word_division": 0,
+   "morphological": 0,
+   "lexical": 0,
+   "omission": 0,
+   "addition": 0,
+   "peyyala": 2
+  },
+  "readings_by_witness": {
+   "sc": {
+    "orthographic": 1,
+    "peyyala": 1,
+    "agrees_with_base": 1
+   },
+   "vri": {
+    "orthographic": 1,
+    "peyyala": 1,
+    "agrees_with_base": 1
+   },
+   "thai": {
+    "orthographic": 1,
+    "peyyala": 2
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 2
+   },
+   "thai": {
+    "peyyala": 1
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {},
+   "vri": {},
+   "thai": {}
+  },
+  "weak_pairings": {},
+  "base_gap_entries": 0,
+  "boundary_slips_suppressed": 0,
+  "editorial_note_readings": 0,
+  "staggered_units_merged": 0,
+  "duplicate_readings_merged": 1,
+  "peyyala_contiguous_readings": 1,
+  "truncations_without_marker_reclassified": 0,
+  "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
+  "split_word_units_merged": 0,
+  "line_units_merged": 0,
+  "boundary_slip_readings_flagged": 0,
+  "boundary_slip_witnesses_in_merged_readings": 0
+ },
+ "alignment_quality": {
+  "sc": {
+   "identical_rate": 0.4286,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
+  },
+  "vri": {
+   "identical_rate": 0.4286,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "identical_rate": 0.4286,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
   }
+ },
+ "provenance": {
+  "generated_at": "2026-11-21T04:26:58.036508+00:00",
+  "builder": "build_critical_edition.py",
+  "collation_source": "data/collation/sn/sn46_69_collation.json",
+  "collation_algorithm_version": "2.9.6",
+  "dpd_source": "DPD v0.4.20261026 (dpd.db sha256 dbb082026f4c121c3b2682d7cf2b8e4e282333fac8e64e2b6e66fbaa888a7631)"
+ },
+ "apparatus": [
+{"pts":[1,2],"base":"paṭikkūlasaññā","category":"orthographic","categories":["orthographic"],"readings":[{"text":"paṭikkūlasaññā","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"paṭikūlasaññā","wits":["sc","vri","thai"],"category":"orthographic","features":["gemination"],"dpd":["form"]}],"loc":{"sc":[1,2],"vri":[1,2],"thai":[1,2]},"page":"S v 132","sc_seg":"sn46.69:1.1","n":1},
+{"pts":[3,4],"base":"Anabhirati","category":"peyyala","categories":["peyyala"],"readings":[{"text":"Anabhirati","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri","thai"],"category":"peyyala","features":["omission","expansion"]}],"loc":{"sc":[3,3],"vri":[3,3],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.69:1.1","n":2},
+{"pts":[4,5],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts","sc","vri"],"base":true,"dpd":["form"]},{"text":"","wits":["thai"],"category":"peyyala","singular":true}],"loc":{"sc":[3,4],"vri":[3,4],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.69:1.1","n":3},
+{"pts":[5,6],"base":"Sabbaloke","category":"peyyala","categories":["peyyala"],"readings":[{"text":"Sabbaloke","wits":["pts","thai"],"base":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"peyyala","features":["omission","expansion"]}],"loc":{"sc":[4,4],"vri":[4,4],"thai":[3,4]},"page":"S v 132","sc_seg":"sn46.69:1.2","heading":true,"heading_by":"markup","n":4},
+{"pts":[6,6],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri"],"base":true},{"text":"anabhiratasaññā bhikkhave aniccasaññā","wits":["thai"],"category":"peyyala","singular":true,"dpd":["form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[4,4],"vri":[4,4],"thai":[4,7]},"page":"S v 132","sc_seg":"sn46.69:1.2","heading":true,"heading_by":"markup","n":5},
+{"pts":[6,7],"base":"VI","category":"lexical","categories":["lexical"],"readings":[{"text":"VI","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"tatiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.143,"weak_pairing":true,"dpd":["form"],"heading":true},{"text":"bhikkhave","wits":["thai"],"category":"lexical","sim":0.125,"weak_pairing":true,"singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[4,5],"vri":[4,5],"thai":[7,8]},"page":"S v 132","sc_seg":"sn46.69:1.2","heading":true,"heading_by":"markup","n":6}
+ ]
 }

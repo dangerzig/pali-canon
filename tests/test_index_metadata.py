@@ -1,5 +1,5 @@
 """Tests for SearchIndex staleness detection, atomic build, metadata, and
-narrowed error handling (CODE_REVIEW finding 3). Uses tiny synthetic fixtures."""
+narrowed error handling (found in code review). Uses tiny synthetic fixtures."""
 
 import json
 import sqlite3

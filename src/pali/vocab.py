@@ -6,6 +6,7 @@ from typing import Optional, Any
 from pathlib import Path
 from collections import Counter
 import json
+import re
 
 from .text import parse_sutta_id, iter_file_segments
 from .store import Store
@@ -28,6 +29,38 @@ except ImportError:
     HAS_SCIPY = False
 
 
+def is_editorial(token) -> bool:
+    """True for a token that marks an editorial abbreviation (pe = peyyāla)
+    rather than a word of the text (lemmatizer v2 sets "editorial")."""
+    if isinstance(token, dict):
+        return bool(token.get("editorial"))
+    return bool(getattr(token, "editorial", None))
+
+
+# Editorial elision marks in raw text: "…pe…", "pe…", "…pe" (peyyāla).
+_EDITORIAL_TEXT = re.compile(r'…?\s*(?<![^\W\d_])pe(?![^\W\d_])\s*…?', re.IGNORECASE)
+
+
+def strip_editorial_text(text: str) -> str:
+    """Remove peyyāla elision marks (…pe…) from raw Pāli text, leaving one
+    ellipsis so the elision stays visible."""
+    return _EDITORIAL_TEXT.sub(' … ', text).replace('  ', ' ')
+
+
+def token_text(token: dict, use_lemmas: bool) -> str:
+    """One token as text: its lemma (or component lemmas, or the word when
+    unresolved) if use_lemmas, else its surface word."""
+    word = token.get("word", "")
+    if not use_lemmas:
+        return word
+    if token.get("lemma"):
+        return token["lemma"]
+    if token.get("components"):
+        lemmas = [c.get("lemma", "") for c in token["components"]]
+        return " ".join(l for l in lemmas if l) or word
+    return word
+
+
 @dataclass
 class VocabularyStats:
     """Vocabulary statistics for a sutta or collection."""
@@ -44,12 +77,16 @@ class VocabularyStats:
 class Vocabulary:
     """Vocabulary analysis for the Pāli Canon."""
 
-    def __init__(self, data_dir: Path):
+    def __init__(self, data_dir: Path, include_editorial: bool = False):
         """Initialize vocabulary analyzer.
 
         Args:
             data_dir: Path to data directory
+            include_editorial: If False (default), tokens flagged as editorial
+                abbreviations (pe, lemma peyyāla) are left out of every count,
+                matrix, and export built from tokens.
         """
+        self.include_editorial = include_editorial
         self.data_dir = data_dir
         self.lemmatized_dir = data_dir / "lemmatized"
         self._store = Store(data_dir)
@@ -140,6 +177,8 @@ class Vocabulary:
             for segment in sutta.segments:
                 if segment.tokens:
                     for token in segment.tokens:
+                        if not self.include_editorial and is_editorial(token):
+                            continue
                         token_stats["total"] += 1
                         if token.lemma:
                             token_stats["with_lemma"] += 1
@@ -173,6 +212,8 @@ class Vocabulary:
         """Count lemmas in a list of segments."""
         for segment in segments:
             for token in segment.get("tokens", []):
+                if not self.include_editorial and is_editorial(token):
+                    continue
                 token_stats["total"] += 1
                 lemma = token.get("lemma")
                 if lemma:
@@ -315,6 +356,8 @@ class Vocabulary:
         seen_terms = set()
         for segment in segments:
             for token in segment.get("tokens", []):
+                if not self.include_editorial and is_editorial(token):
+                    continue
                 if terms == "lemmas":
                     term = token.get("lemma")
                     if term:
@@ -379,7 +422,7 @@ class Vocabulary:
     # Tipitaka R package export methods
     # -------------------------------------------------------------------------
 
-    def export_tipitaka_raw(self, output_path: str, use_lemmas: bool = True) -> None:
+    def export_tipitaka_raw(self, output_path: str, use_lemmas: bool = False) -> None:
         """Export data in tipitaka_raw format (text per nikaya).
 
         Creates CSV with columns: text, book, book_name
@@ -387,7 +430,10 @@ class Vocabulary:
 
         Args:
             output_path: Output CSV path
-            use_lemmas: If True, use lemmatized text
+            use_lemmas: If False (default), the raw Pāli text; if True, the
+                lemmatized text (one lemma per token; sandhi tokens give
+                their component lemmas). Editorial marks (…pe…) are left out
+                unless the Vocabulary was built with include_editorial=True.
         """
         rows = []
 
@@ -403,10 +449,10 @@ class Vocabulary:
 
         for nikaya in ALL_COLLECTIONS:
             texts = []
-            for sutta_info in self._store.list_suttas(nikaya, lemmatized=use_lemmas):
-                sutta = self._store.get_sutta(sutta_info.id, lemmatized=use_lemmas, include_tokens=False)
-                if sutta:
-                    texts.append(sutta.text)
+            for sutta_info in self._store.list_suttas(nikaya, lemmatized=True):
+                text = self._sutta_export_text(sutta_info.id, use_lemmas)
+                if text is not None:
+                    texts.append(text)
 
             full_text = "\n\n".join(texts)
             rows.append({
@@ -556,7 +602,25 @@ class Vocabulary:
                     row.append(f"{freq:.10f}")
                 writer.writerow(row)
 
-    def export_tipitaka_suttas_raw(self, output_path: str, use_lemmas: bool = True) -> None:
+    def _sutta_export_text(self, sutta_id: str, use_lemmas: bool) -> Optional[str]:
+        """Text of one sutta for the raw exports (see export_tipitaka_raw)."""
+        if not use_lemmas:
+            sutta = self._store.get_sutta(sutta_id, lemmatized=True, include_tokens=False)
+            if not sutta:
+                return None
+            text = sutta.text
+            return text if self.include_editorial else strip_editorial_text(text)
+        sutta = self._store.get_sutta(sutta_id, lemmatized=True, include_tokens=True)
+        if not sutta:
+            return None
+        lines = []
+        for seg in sutta.segments:
+            words = [token_text(t.to_dict(), True) for t in (seg.tokens or [])
+                     if self.include_editorial or not is_editorial(t)]
+            lines.append(" ".join(w for w in words if w))
+        return "\n".join(lines)
+
+    def export_tipitaka_suttas_raw(self, output_path: str, use_lemmas: bool = False) -> None:
         """Export per-sutta raw text for tipitaka R package.
 
         Creates CSV with columns: sutta, nikaya, text
@@ -564,18 +628,19 @@ class Vocabulary:
 
         Args:
             output_path: Output CSV path
-            use_lemmas: If True, use lemmatized text source
+            use_lemmas: as for export_tipitaka_raw (False: raw text, True:
+                lemmatized text; editorial marks left out by default)
         """
         rows = []
 
         for collection in ALL_COLLECTIONS:
-            for sutta_info in self._store.list_suttas(collection, lemmatized=use_lemmas):
-                sutta = self._store.get_sutta(sutta_info.id, lemmatized=use_lemmas, include_tokens=False)
-                if sutta:
+            for sutta_info in self._store.list_suttas(collection, lemmatized=True):
+                text = self._sutta_export_text(sutta_info.id, use_lemmas)
+                if text is not None:
                     rows.append({
                         "sutta": sutta_info.id,
                         "nikaya": collection,
-                        "text": sutta.text,
+                        "text": text,
                     })
 
         with open(output_path, "w", encoding="utf-8", newline="") as f:
@@ -663,6 +728,8 @@ class Vocabulary:
                     lemma_words = []
                     for segment in segments:
                         for token in segment.get("tokens", []):
+                            if not self.include_editorial and is_editorial(token):
+                                continue
                             word = token.get("word", "")
                             lemma = token.get("lemma", "")
                             if word:
@@ -710,6 +777,8 @@ class Vocabulary:
         def count_segments(segments: list, target_counter: Counter) -> None:
             for segment in segments:
                 for token in segment.get("tokens", []):
+                    if not self.include_editorial and is_editorial(token):
+                        continue
                     if use_lemmas:
                         term = token.get("lemma")
                         if term:

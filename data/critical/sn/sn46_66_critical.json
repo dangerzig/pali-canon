@@ -1,52 +1,195 @@
 {
-  "id": "sn46_66",
-  "schema_version": 1,
-  "nikaya": "SN",
-  "witnesses": [
-    "GRETIL/PTS",
-    "SC",
-    "VRI",
-    "BJT",
-    "Thai"
-  ],
-  "word_counts": {
-    "gretil": 3,
-    "sc": 20,
-    "vri": 19,
-    "bjt": 1673,
-    "thai": 1
+ "id": "sn46_66",
+ "schema_version": 2,
+ "collection": "sn",
+ "base": "pts",
+ "apparatus_status": "final",
+ "excluded_from_stats": null,
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "bjt",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "bjt": "Ce",
+  "thai": "Se"
+ },
+ "witness_names": {
+  "pts": "PTS edition (Ee), GRETIL digitization",
+  "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+  "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST",
+  "bjt": "Buddha Jayanti Tripiṭaka (Ce)",
+  "thai": "Syāmaraṭṭhassa Tepiṭakaṃ (Se), BUDSIR digitization"
+ },
+ "word_counts": {
+  "pts": 33,
+  "sc": 19,
+  "vri": 20,
+  "bjt": 565,
+  "thai": 9
+ },
+ "suspect_witnesses": {},
+ "categories": [
+  "orthographic",
+  "word_division",
+  "morphological",
+  "lexical",
+  "omission",
+  "addition",
+  "peyyala"
+ ],
+ "apparatus_count": 25,
+ "stats": {
+  "base_tokens": 33,
+  "units": 27,
+  "varying_units": 25,
+  "entries": 25,
+  "heading_entries": 19,
+  "heading_entries_by": {
+   "markup": 19
   },
-  "apparatus_count": 1,
-  "apparatus": [
-    {
-      "position": 1,
-      "type": "pts_addition",
-      "selected": "maraṇasaññā",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "maraṇasaññā",
-        "sc": null,
-        "vri": null,
-        "bjt": "maraṇasaññā",
-        "thai": null
-      },
-      "rejected": [],
-      "notes": "Present in PTS but missing in SC/VRI"
-    }
-  ],
-  "provenance": {
-    "generated_at": "2026-06-29T14:02:39.852925+00:00",
-    "builder": "build_critical_edition.py",
-    "collation_source": "data/collation/sn/sn46_66_collation.json",
-    "dpd_validation_source": "data/dpd/dpd_headwords.json",
-    "collation_stats": {
-      "total_positions": 3,
-      "orthographic": 0,
-      "errors": 0,
-      "variants": 0,
-      "uncertain": 1,
-      "match": 0,
-      "other": 2
-    }
+  "heading_readings_flagged": 2,
+  "entries_by_category": {
+   "orthographic": 0,
+   "word_division": 0,
+   "morphological": 0,
+   "lexical": 2,
+   "omission": 2,
+   "addition": 0,
+   "peyyala": 2
+  },
+  "readings_by_witness": {
+   "sc": {
+    "orthographic": 1,
+    "agrees_with_base": 1,
+    "peyyala": 1,
+    "lexical": 1,
+    "omission": 2
+   },
+   "vri": {
+    "orthographic": 1,
+    "agrees_with_base": 1,
+    "peyyala": 1,
+    "lexical": 1,
+    "omission": 2
+   },
+   "bjt": {
+    "lexical": 2,
+    "peyyala": 1,
+    "agrees_with_base": 1
+   },
+   "thai": {
+    "orthographic": 1,
+    "agrees_with_base": 2,
+    "omission": 2
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 4
+   },
+   "sc": {
+    "lexical": 1
+   },
+   "vri": {
+    "lexical": 1
+   },
+   "bjt": {
+    "lexical": 2,
+    "peyyala": 1
+   },
+   "thai": {
+    "omission": 1
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {
+    "omitted_base_tokens": 2
+   },
+   "vri": {
+    "omitted_base_tokens": 2
+   },
+   "bjt": {},
+   "thai": {
+    "omitted_base_tokens": 13
+   }
+  },
+  "weak_pairings": {
+   "bjt": 2
+  },
+  "base_gap_entries": 0,
+  "boundary_slips_suppressed": 0,
+  "editorial_note_readings": 0,
+  "staggered_units_merged": 0,
+  "duplicate_readings_merged": 2,
+  "peyyala_contiguous_readings": 2,
+  "truncations_without_marker_reclassified": 0,
+  "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
+  "split_word_units_merged": 0,
+  "line_units_merged": 3,
+  "boundary_slip_readings_flagged": 0,
+  "boundary_slip_witnesses_in_merged_readings": 0
+ },
+ "alignment_quality": {
+  "sc": {
+   "identical_rate": 0.2424,
+   "low_similarity_pairs": 2,
+   "unanchored_base_tokens": 0
+  },
+  "vri": {
+   "identical_rate": 0.2424,
+   "low_similarity_pairs": 0,
+   "unanchored_base_tokens": 0
+  },
+  "bjt": {
+   "identical_rate": 0.1212,
+   "low_similarity_pairs": 19,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "identical_rate": 0.1818,
+   "low_similarity_pairs": 2,
+   "unanchored_base_tokens": 0
   }
+ },
+ "provenance": {
+  "generated_at": "2026-11-21T04:26:58.036508+00:00",
+  "builder": "build_critical_edition.py",
+  "collation_source": "data/collation/sn/sn46_66_collation.json",
+  "collation_algorithm_version": "2.9.6",
+  "dpd_source": "DPD v0.4.20261026 (dpd.db sha256 dbb082026f4c121c3b2682d7cf2b8e4e282333fac8e64e2b6e66fbaa888a7631)"
+ },
+ "apparatus": [
+{"pts":[0,1],"base":"Ānāpānasati","category":"lexical","categories":["lexical","orthographic"],"readings":[{"text":"Ānāpānasati","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Ānāpānassati","wits":["sc","vri","thai"],"category":"orthographic","features":["gemination"],"dpd":["form"]},{"text":"saṃvattatīti","wits":["bjt"],"category":"lexical","sim":0.364,"weak_pairing":true,"singular":true,"dpd":["form"]}],"loc":{"sc":[0,1],"vri":[0,1],"bjt":[0,1],"thai":[0,1]},"page":"S v 132","sc_seg":"sn46.66:1.1","n":1},
+{"pts":[1,1],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Anicce dukkhasuttāni anicce dukkhasuttaṃ Anicce dukkhasaññā","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[1,1],"vri":[1,1],"bjt":[1,7],"thai":[1,1]},"page":"S v 132","sc_seg":"sn46.66:1.1","n":2},
+{"pts":[3,3],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","bjt","thai"],"base":true},{"text":"…pe…","wits":["sc","vri"],"category":"peyyala","dpd":["form"]}],"loc":{"sc":[3,4],"vri":[3,4],"bjt":[9,9],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:1.1","n":3},
+{"pts":[3,15],"base":"Tatruddānaṃ Aṭṭhika Puḷavaka Vinīlakam Vicchiddakam Uddhumātena pañcamam Mettā Karuṇā Muditā Upekhā Ānāpānena","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Tatruddānaṃ Aṭṭhika Puḷavaka Vinīlakam Vicchiddakam Uddhumātena pañcamam Mettā Karuṇā Muditā Upekhā Ānāpānena","wits":["pts"],"base":true,"singular":true,"dpd":["sandhi","form","form",null,null,"form",null,"form","form","form","form","form"]},{"text":"dasamaṃ Ānāpānavaggo sattamo Aṭṭhikapuḷavakaṃ vinīlakaṃ Vicchiddakaṃ uddhumātena pañcamaṃ Mettā karuṇā muditā Upekkhā ānāpānena","wits":["sc"],"category":"lexical","features":["lexical","word_division"],"sim":0.811,"singular":true,"dpd":["form","form","form","sandhi","form","form","form","form","form","form","form","form","form"]},{"text":"dasamaṃ Ānāpānavaggo sattamo Tassuddānaṃ Aṭṭhikapuḷavakaṃ vinīlakaṃ vicchiddakaṃ uddhumātena pañcamaṃ Mettā karuṇā muditā upekkhā ānāpānena","wits":["vri"],"category":"lexical","features":["lexical","word_division"],"sim":0.783,"singular":true,"dpd":["form","form","form","form","sandhi","form","form","form","form","form","form","form","form","form"]},{"text":"bahulīkatā mahapphalā hoti mahānisaṃsā Kathaṃ bhāvitā ca bhikkhave anicce dukkhasaññā kathaṃ bahulīkatā mahapphalā hoti mahānisaṃsā idha bhikkhave bhikkhu anicce dukkhasaññāsahagataṃ satisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ dhammavicayasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ viriyasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ pītisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ passaddhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ samādhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicca dukkhasaññāsahagataṃ upekhāsambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Evaṃ bhāvitā kho bhikkhave anicce dukkhasaññā evaṃ bahulīkatā mahapphalā hoti mahānisaṃsāti Anicce dukkhasaññāya bhikkhave bhāvitāya bahulīkatāya dvinnaṃ phalānaṃ aññataraṃ phalaṃ pāṭikaṅkhaṃ diṭṭheva dhamme aññā sati vā upādisese anāgāmitā Kathaṃ bhāvitāya ca kho bhikkhave anicce dukkhasaññāya kathaṃ bahulīkatāya dvinnaṃ phalānaṃ aññataraṃ phalaṃ pāṭikaṅkhaṃ diṭṭheva dhamme aññā sati vā upādisese anāgāmitā Idha bhikkhave bhikkhu anicce dukkhasaññāsahagataṃ satisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ dhammavicayasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ viriyasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ pītisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ passaddhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ samādhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ upekkhāsambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Evaṃ bhāvitāya kho bhikkhave anicce dukkhasaññāya evaṃ bahulīkatāya dvinnaṃ phalānaṃ aññataraṃ phalaṃ pāṭikaṅkhaṃ","wits":["bjt"],"category":"lexical","features":["lexical","word_division"],"sim":0.044,"weak_pairing":true,"singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[4,17],"vri":[4,18],"bjt":[9,204],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:1.2","n":4},
+{"pts":[15,16],"base":"te","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"te","wits":["pts","sc","vri"],"base":true,"dpd":["form"]},{"text":"diṭṭheva","wits":["bjt"],"category":"lexical","sim":0.286,"weak_pairing":true,"singular":true,"dpd":["form"],"heading":true},{"text":"","wits":["thai"],"category":"omission","singular":true,"heading":true}],"loc":{"sc":[17,18],"vri":[18,19],"bjt":[204,205],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":5},
+{"pts":[16,16],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"dhamme","wits":["bjt"],"category":"addition","singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[18,18],"vri":[19,19],"bjt":[205,206],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":6},
+{"pts":[16,18],"base":"dasā ti","category":"lexical","categories":["lexical","omission","word_division"],"readings":[{"text":"dasā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"dasāti","wits":["sc","vri"],"category":"word_division","dpd":["form"],"heading":true},{"text":"aññā sati","wits":["bjt"],"category":"lexical","sim":0.714,"singular":true,"dpd":["form","form"],"heading":true},{"text":"","wits":["thai"],"category":"omission","singular":true,"heading":true}],"loc":{"sc":[18,19],"vri":[19,20],"bjt":[206,208],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":7},
+{"pts":[18,22],"base":"Bojjhaṅgasaṃyuttassa Ānāpānavaggo sattamo NIRODHAVAGGO","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Bojjhaṅgasaṃyuttassa Ānāpānavaggo sattamo NIRODHAVAGGO","wits":["pts"],"base":true,"singular":true,"dpd":["form","form","form","form"]},{"text":"","wits":["sc","vri","thai"],"category":"omission","features":["omission","expansion"],"heading":true,"expansion_wits":["sc","vri"]},{"text":"vā upādisese anāgāmitāti Anicce dukkhasaññā bhikkhave bhāvitā bahulīkatā mahato atthāya saṃvattati Kathaṃ bhāvitā bhikkhave anicce dukkhasaññā kathaṃ bahulīkatā mahato atthāya saṃvattati idha bhikkhave bhikkhu anicce dukkhasaññāsahagataṃ satisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ dhammavicayasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ viriyasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ pītisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ passaddhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ samādhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ upekhāsambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Evaṃ bhāvitā kho bhikkhave anicce dukkhasaññā evaṃ bahulīkatā mahato atthāya saṃvattatīti Anicce dukkhasaññā bhikkhave bhāvitā bahulīkatā mahato yogakkhemāya saṃvattati Kathaṃ bhāvitā ca bhikkhave anicce dukkhasaññā","wits":["bjt"],"category":"lexical","features":["lexical","word_division"],"sim":0.042,"weak_pairing":true,"singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[208,313],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":8},
+{"pts":[22,23],"base":"AṬṬHAMO","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"AṬṬHAMO","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri","thai"],"category":"omission","features":["omission","expansion"],"heading":true,"expansion_wits":["sc","vri"]},{"text":"kathaṃ","wits":["bjt"],"category":"lexical","sim":0.667,"singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[313,314],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":9},
+{"pts":[23,23],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"bahulīkatā mahato yogakkhemāya saṃvattati","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[314,318],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":10},
+{"pts":[23,24],"base":"Asubha","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Asubha","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri","thai"],"category":"omission","heading":true},{"text":"idha","wits":["bjt"],"category":"lexical","sim":0.333,"weak_pairing":true,"singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[318,319],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":11},
+{"pts":[24,24],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"bhikkhave bhikkhu anicce dukkhasaññāsahagataṃ satisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ dhammavicayasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ viriyasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ pītisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ passaddhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ samādhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ upekhāsambojjhaṅgaṃ bhāveti vivekanissitaṃ Virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Evaṃ","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[319,378],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":12},
+{"pts":[24,25],"base":"VI","category":"omission","categories":["omission"],"readings":[{"text":"VI","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri","thai"],"category":"omission"},{"text":"bhāvitā","wits":["bjt"],"category":"lexical","sim":0.286,"weak_pairing":true,"singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[378,379],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:2.4","n":13},
+{"pts":[25,25],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"kho bhikkhave anicce dukkhasaññā evaṃ bahulīkatā mahato yogakkhemāya saṃvattatīti Anicce","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[379,389],"thai":[3,3]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":14},
+{"pts":[25,26],"base":"Asubhasaññā","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Asubhasaññā","wits":["pts","thai"],"base":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"omission","heading":true},{"text":"dukkhasaññā","wits":["bjt"],"category":"lexical","sim":0.7,"singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[389,390],"thai":[3,4]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":15},
+{"pts":[26,26],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"bhikkhave bhāvitā bahulīkatā mahato saṃvegāya saṃvattati Kathaṃ bhāvitā ca","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[390,399],"thai":[4,4]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":16},
+{"pts":[26,27],"base":"bhikkhave","category":"omission","categories":["omission"],"readings":[{"text":"bhikkhave","wits":["pts","bjt","thai"],"base":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"omission"}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[399,400],"thai":[4,5]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":17},
+{"pts":[27,27],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"anicce dukkhasaññā kathaṃ bahulīkatā","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[400,404],"thai":[5,5]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":18},
+{"pts":[27,30],"base":"Maraṇa VI Maraṇasaññā","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Maraṇa VI Maraṇasaññā","wits":["pts"],"base":true,"singular":true,"dpd":["form","form","form"]},{"text":"","wits":["sc","vri"],"category":"omission","heading":true},{"text":"mahato saṃvegāya saṃvattati idha bhikkhave bhikkhu anicce dukkhasaññāsahagataṃ satisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ dhammavicayasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ viriyasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ pītisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ passaddhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ samādhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ upekhāsambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Evaṃ bhāvitā kho bhikkhave anicce dukkhasaññā evaṃ bahulīkatā mahato saṃvegāya saṃvattatīti Anicce dukkhasaññā bhikkhave bhāvitā bahulīkatā mahato phāsuvihārāya saṃvattati Kathaṃ bhāvitā ca","wits":["bjt"],"category":"lexical","features":["lexical","word_division"],"sim":0.019,"weak_pairing":true,"singular":true,"dpd":["form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"heading":true},{"text":"bhāvitā maraṇasaññā","wits":["thai"],"category":"lexical","features":["lexical","word_division"],"sim":0.611,"singular":true,"dpd":["form","form"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[404,488],"thai":[5,7]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":19},
+{"pts":[30,31],"base":"bhikkhave","category":"omission","categories":["omission"],"readings":[{"text":"bhikkhave","wits":["pts","bjt","thai"],"base":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"omission"}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[488,489],"thai":[7,8]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":20},
+{"pts":[31,31],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"anicce dukkhasaññā kathaṃ","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[489,492],"thai":[8,8]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":21},
+{"pts":[31,32],"base":"Patikkūla","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Patikkūla","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"","wits":["sc","vri","thai"],"category":"omission","heading":true},{"text":"bahulīkatā","wits":["bjt"],"category":"lexical","sim":0.4,"weak_pairing":true,"singular":true,"dpd":["form"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[492,493],"thai":[8,8]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":22},
+{"pts":[32,32],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"mahato phāsuvihārāya saṃvattati idha bhikkhave bhikkhu anicce dukkhasaññāsahagataṃ satisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ dhammavicayasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ viriyasambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ pītisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ passaddhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ samādhisambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Anicce dukkhasaññāsahagataṃ upekhāsambojjhaṅgaṃ bhāveti vivekanissitaṃ virāganissitaṃ nirodhanissitaṃ vossaggapariṇāmiṃ Evaṃ","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"form","form","form","form","form","form","form",null,"sandhi","form","form","form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[493,556],"thai":[8,8]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":23},
+{"pts":[32,33],"base":"VI","category":"omission","categories":["omission"],"readings":[{"text":"VI","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"","wits":["sc","vri"],"category":"omission"},{"text":"bhāvitā","wits":["bjt","thai"],"category":"lexical","sim":0.286,"weak_pairing":true,"dpd":["form"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[556,557],"thai":[8,9]},"page":"S v 132","sc_seg":"sn46.66:2.4","n":24},
+{"pts":[33,33],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"kho bhikkhave anicce dukkhasaññā evaṃ bahulīkatā mahato phāsuvihārāya","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[19,19],"vri":[20,20],"bjt":[557,565],"thai":[9,9]},"page":"S v 132","sc_seg":"sn46.66:2.4","heading":true,"heading_by":"markup","n":25}
+ ]
 }
