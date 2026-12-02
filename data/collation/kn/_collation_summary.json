@@ -1,300 +1,376 @@
 {
-  "nikaya": "KN",
-  "editions": {
-    "primary": "PTS (GRETIL)",
-    "witnesses": [
-      "SC (Mahāsaṅgīti)",
-      "VRI (CST)",
-      "BJT (Buddha Jayanti)",
-      "Thai (Syām Raṭṭha)"
-    ]
+ "schema": "collation-summary/2",
+ "algorithm_version": "2.9.6",
+ "collection": "kn",
+ "base": "pts",
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "bjt": "Ce",
+  "thai": "Se"
+ },
+ "dpd_source": "DPD v0.4.20261026 (dpd.db sha256 dbb082026f4c121c3b2682d7cf2b8e4e282333fac8e64e2b6e66fbaa888a7631)",
+ "texts_collated": 17,
+ "texts_skipped": {},
+ "entries_by_category": {
+  "orthographic": 22566,
+  "word_division": 37449,
+  "morphological": 5445,
+  "lexical": 39991,
+  "omission": 8677,
+  "addition": 4584,
+  "peyyala": 30408
+ },
+ "readings_by_witness": {
+  "sc": {
+   "agrees_with_base": 54623,
+   "word_division": 36320,
+   "lexical": 16449,
+   "orthographic": 13596,
+   "omission": 5703,
+   "morphological": 2870,
+   "addition": 2284,
+   "peyyala": 17265
   },
-  "dpd_words": 1297048,
-  "texts_processed": 17,
-  "texts_with_vri": 17,
-  "texts_without_vri": 0,
-  "texts_with_bjt": 17,
-  "texts_without_bjt": 0,
-  "texts_with_thai": 17,
-  "texts_without_thai": 0,
-  "texts_skipped": [],
-  "texts": [
-    {
-      "text": "kp",
-      "gretil_name": "khuddakapatha",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 1650,
-        "orthographic": 20,
-        "errors": 80,
-        "variants": 40,
-        "uncertain": 432,
-        "match": 794,
-        "other": 284
-      }
-    },
-    {
-      "text": "dhp",
-      "gretil_name": "dhammapada",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 6474,
-        "orthographic": 145,
-        "errors": 197,
-        "variants": 272,
-        "uncertain": 1228,
-        "match": 3869,
-        "other": 763
-      }
-    },
-    {
-      "text": "ud",
-      "gretil_name": "udana",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 19840,
-        "orthographic": 951,
-        "errors": 580,
-        "variants": 781,
-        "uncertain": 3498,
-        "match": 10792,
-        "other": 3238
-      }
-    },
-    {
-      "text": "iti",
-      "gretil_name": "itivuttaka",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 12576,
-        "orthographic": 1144,
-        "errors": 69,
-        "variants": 466,
-        "uncertain": 1825,
-        "match": 7112,
-        "other": 1960
-      }
-    },
-    {
-      "text": "snp",
-      "gretil_name": "suttanipata",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 24872,
-        "orthographic": 1690,
-        "errors": 935,
-        "variants": 1180,
-        "uncertain": 3490,
-        "match": 11809,
-        "other": 5768
-      }
-    },
-    {
-      "text": "vv",
-      "gretil_name": "vimanavatthu",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 16622,
-        "orthographic": 1501,
-        "errors": 483,
-        "variants": 488,
-        "uncertain": 3101,
-        "match": 6641,
-        "other": 4408
-      }
-    },
-    {
-      "text": "pv",
-      "gretil_name": "petavatthu",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 11801,
-        "orthographic": 749,
-        "errors": 407,
-        "variants": 395,
-        "uncertain": 1602,
-        "match": 5610,
-        "other": 3038
-      }
-    },
-    {
-      "text": "thag",
-      "gretil_name": "theragatha",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 17816,
-        "orthographic": 514,
-        "errors": 504,
-        "variants": 858,
-        "uncertain": 1789,
-        "match": 10662,
-        "other": 3489
-      }
-    },
-    {
-      "text": "thig",
-      "gretil_name": "therigatha",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 7481,
-        "orthographic": 786,
-        "errors": 228,
-        "variants": 467,
-        "uncertain": 1387,
-        "match": 3431,
-        "other": 1182
-      }
-    },
-    {
-      "text": "tha-ap",
-      "gretil_name": "apadana",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 75126,
-        "orthographic": 5028,
-        "errors": 3317,
-        "variants": 3189,
-        "uncertain": 18164,
-        "match": 21161,
-        "other": 24267
-      }
-    },
-    {
-      "text": "thi-ap",
-      "gretil_name": "apadana",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 15496,
-        "orthographic": 3231,
-        "errors": 761,
-        "variants": 963,
-        "uncertain": 2966,
-        "match": 4289,
-        "other": 3286
-      }
-    },
-    {
-      "text": "bv",
-      "gretil_name": "buddhavamsa",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 12702,
-        "orthographic": 2738,
-        "errors": 247,
-        "variants": 517,
-        "uncertain": 1393,
-        "match": 4956,
-        "other": 2851
-      }
-    },
-    {
-      "text": "cp",
-      "gretil_name": "cariyapitaka",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 5558,
-        "orthographic": 181,
-        "errors": 107,
-        "variants": 227,
-        "uncertain": 823,
-        "match": 2820,
-        "other": 1400
-      }
-    },
-    {
-      "text": "ja",
-      "gretil_name": "jataka",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 670643,
-        "orthographic": 3040,
-        "errors": 1866,
-        "variants": 2401,
-        "uncertain": 562285,
-        "match": 20875,
-        "other": 80176
-      }
-    },
-    {
-      "text": "mnd",
-      "gretil_name": "mahaniddesa",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 91375,
-        "orthographic": 1714,
-        "errors": 797,
-        "variants": 1821,
-        "uncertain": 62429,
-        "match": 17163,
-        "other": 7451
-      }
-    },
-    {
-      "text": "cnd",
-      "gretil_name": "cullaniddesa",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 8486,
-        "orthographic": 90,
-        "errors": 137,
-        "variants": 209,
-        "uncertain": 2798,
-        "match": 2129,
-        "other": 3123
-      }
-    },
-    {
-      "text": "ps",
-      "gretil_name": "patisambhidamagga",
-      "has_vri": true,
-      "has_bjt": true,
-      "has_thai": true,
-      "stats": {
-        "total_positions": 78270,
-        "orthographic": 14249,
-        "errors": 1668,
-        "variants": 3410,
-        "uncertain": 9464,
-        "match": 37295,
-        "other": 12184
-      }
-    }
-  ],
-  "totals": {
-    "errors": 12383,
-    "variants": 17684,
-    "uncertain": 678674
+  "vri": {
+   "agrees_with_base": 56186,
+   "word_division": 34967,
+   "lexical": 16538,
+   "orthographic": 13350,
+   "omission": 5739,
+   "morphological": 2904,
+   "addition": 2316,
+   "peyyala": 17115
+  },
+  "bjt": {
+   "orthographic": 20757,
+   "lexical": 27647,
+   "agrees_with_base": 28039,
+   "word_division": 35415,
+   "addition": 2793,
+   "omission": 6201,
+   "morphological": 3487,
+   "peyyala": 24737
+  },
+  "thai": {
+   "lexical": 17129,
+   "agrees_with_base": 55503,
+   "addition": 1861,
+   "word_division": 36181,
+   "orthographic": 12271,
+   "omission": 5544,
+   "morphological": 2572,
+   "peyyala": 18032
   }
+ },
+ "texts": [
+  {
+   "id": "bv",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 11176,
+   "entries": 3406,
+   "identical_rate": {
+    "sc": 0.7827,
+    "vri": 0.7835,
+    "bjt": 0.7542,
+    "thai": 0.7405
+   }
+  },
+  {
+   "id": "cnd",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 7428,
+   "entries": 14305,
+   "identical_rate": {
+    "sc": 0.5447,
+    "vri": 0.5677,
+    "bjt": 0.5429,
+    "thai": 0.5491
+   }
+  },
+  {
+   "id": "cp",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 4417,
+   "entries": 1191,
+   "identical_rate": {
+    "sc": 0.7947,
+    "vri": 0.7919,
+    "bjt": 0.7467,
+    "thai": 0.7546
+   }
+  },
+  {
+   "id": "dhp",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 5606,
+   "entries": 1257,
+   "identical_rate": {
+    "sc": 0.7572,
+    "vri": 0.749,
+    "bjt": 0.7533,
+    "thai": 0.7676
+   }
+  },
+  {
+   "id": "iti",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 11332,
+   "entries": 2366,
+   "identical_rate": {
+    "sc": 0.8414,
+    "vri": 0.8434,
+    "bjt": 0.8027,
+    "thai": 0.8695
+   }
+  },
+  {
+   "id": "ja",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 89890,
+   "entries": 33259,
+   "identical_rate": {
+    "sc": 0.65,
+    "vri": 0.6492,
+    "bjt": 0.6249,
+    "thai": 0.6319
+   }
+  },
+  {
+   "id": "kp",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 1235,
+   "entries": 321,
+   "identical_rate": {
+    "sc": 0.715,
+    "vri": 0.7166,
+    "bjt": 0.7231,
+    "thai": 0.7166
+   }
+  },
+  {
+   "id": "mnd",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 85367,
+   "entries": 21615,
+   "identical_rate": {
+    "sc": 0.6951,
+    "vri": 0.7281,
+    "bjt": 0.6762,
+    "thai": 0.7355
+   }
+  },
+  {
+   "id": "ps",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 71735,
+   "entries": 21215,
+   "identical_rate": {
+    "sc": 0.8199,
+    "vri": 0.8241,
+    "bjt": 0.7305,
+    "thai": 0.8245
+   }
+  },
+  {
+   "id": "pv",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 9910,
+   "entries": 2804,
+   "identical_rate": {
+    "sc": 0.7514,
+    "vri": 0.7533,
+    "bjt": 0.7309,
+    "thai": 0.7157
+   }
+  },
+  {
+   "id": "snp",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 21901,
+   "entries": 6941,
+   "identical_rate": {
+    "sc": 0.7091,
+    "vri": 0.7073,
+    "bjt": 0.6489,
+    "thai": 0.7066
+   }
+  },
+  {
+   "id": "tha-ap",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 65876,
+   "entries": 27860,
+   "identical_rate": {
+    "sc": 0.6653,
+    "vri": 0.6642,
+    "bjt": 0.6275,
+    "thai": 0.6864
+   }
+  },
+  {
+   "id": "thag",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 16129,
+   "entries": 4767,
+   "identical_rate": {
+    "sc": 0.7489,
+    "vri": 0.7475,
+    "bjt": 0.7235,
+    "thai": 0.7683
+   }
+  },
+  {
+   "id": "thi-ap",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 13724,
+   "entries": 5631,
+   "identical_rate": {
+    "sc": 0.6755,
+    "vri": 0.6722,
+    "bjt": 0.581,
+    "thai": 0.6766
+   }
+  },
+  {
+   "id": "thig",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 6532,
+   "entries": 2098,
+   "identical_rate": {
+    "sc": 0.726,
+    "vri": 0.7281,
+    "bjt": 0.6764,
+    "thai": 0.7869
+   }
+  },
+  {
+   "id": "ud",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 18704,
+   "entries": 5028,
+   "identical_rate": {
+    "sc": 0.7334,
+    "vri": 0.7342,
+    "bjt": 0.7015,
+    "thai": 0.7322
+   }
+  },
+  {
+   "id": "vv",
+   "witnesses": [
+    "pts",
+    "sc",
+    "vri",
+    "bjt",
+    "thai"
+   ],
+   "base_tokens": 13963,
+   "entries": 4349,
+   "identical_rate": {
+    "sc": 0.6857,
+    "vri": 0.688,
+    "bjt": 0.7173,
+    "thai": 0.6494
+   }
+  }
+ ],
+ "skipped": {}
 }

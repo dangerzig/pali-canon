@@ -430,6 +430,8 @@ class Canon:
         self,
         sutta_ids: Union[str, list[str]],
         title: Optional[str] = None,
+        include_variants: bool = True,
+        include_refs: bool = True,
     ) -> str:
         """Generate LaTeX for one or more suttas.
 
@@ -451,13 +453,15 @@ class Canon:
             latex = canon.to_latex("dn1")
             latex = canon.to_latex(["dn1", "dn2"], title="Selected Suttas")
         """
-        return self._get_exporter().to_latex(sutta_ids, title)
+        return self._get_exporter().to_latex(sutta_ids, title, include_variants, include_refs)
 
     def export_latex(
         self,
         sutta_ids: Union[str, list[str]],
         output_path: str,
         title: Optional[str] = None,
+        include_variants: bool = True,
+        include_refs: bool = True,
     ) -> None:
         """Export sutta(s) to LaTeX file.
 
@@ -465,12 +469,15 @@ class Canon:
             sutta_ids: Single sutta ID or list of IDs
             output_path: Output file path (.tex)
             title: Custom document title
+            include_variants: Include the critical apparatus as footnotes
+            include_refs: Include Ee (PTS) page references in the margin
 
         Example:
             canon.export_latex("dn1", "dn1.tex")
             canon.export_latex(["dn1", "dn2"], "dn_selection.tex")
         """
-        self._get_exporter().export_latex(sutta_ids, output_path, title)
+        self._get_exporter().export_latex(sutta_ids, output_path, title,
+                                          include_variants, include_refs)
 
     def export_pdf(
         self,
@@ -502,7 +509,7 @@ class Canon:
     # Tipitaka R package export methods
     # -------------------------------------------------------------------------
 
-    def export_tipitaka_raw(self, output_path: str, use_lemmas: bool = True) -> None:
+    def export_tipitaka_raw(self, output_path: str, use_lemmas: bool = False) -> None:
         """Export data in tipitaka_raw format for R package.
 
         Creates CSV with columns: book, book_name, text
@@ -510,14 +517,16 @@ class Canon:
 
         Args:
             output_path: Output CSV path
-            use_lemmas: If True, use lemmatized text source
+            use_lemmas: If False (default), raw Pāli text with editorial
+                …pe… marks removed; if True, lemmatized text (one lemma per
+                token)
 
         Example:
             canon.export_tipitaka_raw("data-raw/tipitaka_raw.csv")
         """
         self._get_vocab().export_tipitaka_raw(output_path, use_lemmas)
 
-    def export_tipitaka_suttas_raw(self, output_path: str, use_lemmas: bool = True) -> None:
+    def export_tipitaka_suttas_raw(self, output_path: str, use_lemmas: bool = False) -> None:
         """Export per-sutta raw text for R package.
 
         Creates CSV with columns: sutta, nikaya, text
@@ -525,7 +534,7 @@ class Canon:
 
         Args:
             output_path: Output CSV path
-            use_lemmas: If True, use lemmatized text source
+            use_lemmas: as for export_tipitaka_raw
 
         Example:
             canon.export_tipitaka_suttas_raw("data-raw/tipitaka_suttas_raw.csv")
@@ -576,6 +585,27 @@ class Canon:
             canon.export_tipitaka_wide("data-raw/tipitaka_wide.csv")
         """
         self._get_vocab().export_tipitaka_wide(output_path, use_lemmas, by_sutta, min_freq)
+
+    def export_apparatus(self, output_path: str, collections=None) -> int:
+        """Export the five-witness critical apparatus (schema v2) as a long CSV.
+
+        One row per distinct reading of every apparatus entry: collection,
+        text_id, entry, PTS token span and page, SC segment, base (Ee) reading,
+        reading, witness sigla (Ee M Be Ce Se), descriptive category
+        (orthographic, word_division, morphological, lexical, omission,
+        addition, peyyala), features, singular flag, DPD attestation. Tidy
+        format for R. Returns the number of rows.
+
+        Example:
+            canon.export_apparatus("../tipitaka.critical/data-raw/apparatus.csv")
+        """
+        from .apparatus import export_apparatus_csv
+        return export_apparatus_csv(self._store.data_dir, output_path, collections)
+
+    def export_apparatus_stats(self, output_path: str, collections=None) -> int:
+        """Export apparatus counts by collection x witness x category as CSV."""
+        from .apparatus import export_apparatus_stats_csv
+        return export_apparatus_stats_csv(self._store.data_dir, output_path, collections)
 
     def export_tipitaka_texts(self, output_path: str) -> None:
         """Export both surface and lemmatized text per text unit.

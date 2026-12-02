@@ -2,16 +2,23 @@
 """
 Parse VRI AN (Aṅguttara Nikāya) files into individual sutta JSON files.
 
-VRI AN structure (available data):
-- Nipāta 1 (Ekakanipāta): s0401m.mul.txt
-- Nipāta 2 (Dukanipāta): s0402m1-3.mul.txt
-- Nipāta 3 (Tikanipāta): s0403m1-3.mul.txt
-- Nipāta 4 (Catukkanipāta): s0404m1-4.mul.txt
+VRI AN structure: one CST book per nipāta (the title line of each file
+names it, e.g. 'Tikanipātapāḷi' in s0402m2):
+- s0401m = Ekakanipāta (1)
+- s0402m1, m2, m3 = Duka-, Tika-, Catukkanipāta (2, 3, 4)
+- s0403m1, m2, m3 = Pañcaka-, Chakka-, Sattakanipāta (5, 6, 7)
+- s0404m1, m2, m3, m4 = Aṭṭhaka-, Navaka-, Dasaka-, Ekādasakanipāta (8-11)
 
-Note: Nipātas 5-11 are not available in the VRI raw data.
+Until 2026-11 the parser treated s0402m1-3 as one nipāta (2), s0403m1-3 as
+nipāta 3 and s0404m1-4 as nipāta 4, so e.g. an4_1.json held AN 8.1 (the
+Mettā sutta) and nipātas 5-11 were reported missing. Each file's title is
+now checked against the nipāta it is assigned to.
 
-Suttas are numbered: AN {nipāta}.{sutta_number}
-e.g., AN 1.1, AN 2.1, AN 3.1, etc.
+Suttas are numbered AN {nipāta}.{n} where n counts the suttas of the VRI
+book in order. This is VRI's own numbering; it often differs from the PTS
+numbering (VRI writes out peyyāla), so the collator should map VRI to PTS
+units through the concordance (src/build_concordance.py, data/concordance/
+an.json), not through these file names.
 """
 
 import re
@@ -53,10 +60,25 @@ NIPATA_MAP = {
 # Volume files configuration: (files, nipāta_number)
 VOLUMES = [
     (["s0401m.mul.txt"], 1),
-    (["s0402m1.mul.txt", "s0402m2.mul.txt", "s0402m3.mul.txt"], 2),
-    (["s0403m1.mul.txt", "s0403m2.mul.txt", "s0403m3.mul.txt"], 3),
-    (["s0404m1.mul.txt", "s0404m2.mul.txt", "s0404m3.mul.txt", "s0404m4.mul.txt"], 4),
+    (["s0402m1.mul.txt"], 2),
+    (["s0402m2.mul.txt"], 3),
+    (["s0402m3.mul.txt"], 4),
+    (["s0403m1.mul.txt"], 5),
+    (["s0403m2.mul.txt"], 6),
+    (["s0403m3.mul.txt"], 7),
+    (["s0404m1.mul.txt"], 8),
+    (["s0404m2.mul.txt"], 9),
+    (["s0404m3.mul.txt"], 10),
+    (["s0404m4.mul.txt"], 11),
 ]
+
+
+def check_nipata_title(filepath: Path, nipata: int) -> None:
+    """Raise if the CST book's title line names a different nipāta."""
+    head = filepath.read_text(encoding='utf-8-sig')[:400].lower()
+    names = [name for name, n in NIPATA_MAP.items() if n == nipata]
+    if not any(name in head for name in names):
+        raise ValueError(f"{filepath.name}: title does not name nipāta {nipata} ({names})")
 
 
 def clean_text(text: str) -> str:
@@ -138,6 +160,10 @@ def main():
     print("=" * 60)
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    # per-sutta files are generated: remove those of a previous run so that
+    # no stale file (e.g. an old an4_*.json holding AN 8) survives
+    for old in OUTPUT_DIR.glob('an*_*.json'):
+        old.unlink()
 
     all_suttas = []
     nipata_counts = {}
@@ -150,6 +176,8 @@ def main():
             print(f"\n  Warning: No files found for nipāta {nipata}")
             continue
 
+        for f in existing:
+            check_nipata_title(f, nipata)
         print(f"\nProcessing nipāta {nipata} ({len(existing)} files)...")
         suttas = parse_volume_files(existing, nipata)
 
@@ -169,7 +197,7 @@ def main():
 
     # Save summary
     summary = {
-        'source': 'VRI CST AN Edition (partial)',
+        'source': 'VRI CST AN Edition',
         'suttas': len(all_suttas),
         'nipatas': len(nipata_counts),
         'nipatas_available': list(nipata_counts.keys()),

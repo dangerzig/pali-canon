@@ -1,35 +1,50 @@
 #!/usr/bin/env python3
 """
-Collate variants across editions for any nikaya or pitaka.
+Collate the five witnesses of any nikāya or piṭaka.
 
 Usage:
-    python collate_nikaya.py dn           # Collate DN (Dīgha Nikāya)
-    python collate_nikaya.py mn           # Collate MN (Majjhima Nikāya)
-    python collate_nikaya.py sn           # Collate SN (Saṃyutta Nikāya)
-    python collate_nikaya.py an           # Collate AN (Aṅguttara Nikāya)
-    python collate_nikaya.py kn           # Collate KN (Khuddaka Nikāya)
-    python collate_nikaya.py vinaya       # Collate Vinaya Piṭaka
-    python collate_nikaya.py abhidhamma   # Collate Abhidhamma Piṭaka
+    python collate_nikaya.py dn [mn sn an kn vinaya abhidhamma | all]
+        [--force] [--only ID ...] [--workers N] [--out DIR]
 
-Classification rules:
-- Orthographic only (ṁ/ṃ, ṅ/ṃ): Normalize silently
-- SC=VRI≠PTS + PTS not in DPD: Error - correct and note
-- SC=VRI≠PTS + all valid words: Variant - record in apparatus
-- All three differ: Uncertain - flag for review
-- Two-way mode (no VRI): SC≠PTS classification based on DPD validation
+Witnesses (internal key, siglum): PTS/GRETIL (pts, Ee; the base text),
+Mahāsaṅgīti via SuttaCentral (sc, M), VRI CST (vri, Be), Buddha Jayanti (bjt, Ce),
+Thai Syāmaraṭṭha (thai, Se).
+
+This module loads and cleans each witness's text for a text unit (sutta or
+book) and hands the token streams to ``collation_core``, which aligns them,
+builds variation units, and classifies every reading descriptively
+(orthographic, word_division, morphological, lexical, omission, addition,
+peyyala; DPD attestation as a separate annotation). See
+docs/collation_method.md. Earlier releases (difflib pivot alignment, an
+"error"/"normalization" category, a 1,000-entry cap per list) are superseded.
+
+Environment: PALI_DATA_DIR overrides the input data directory (e.g. a mirror
+with regenerated Thai files); output defaults to <data>/collation.
+Long runs are checkpointed: one output file per text, existing outputs with
+the current algorithm version are skipped unless --force.
 """
 
+import argparse
+import unicodedata
+import functools
+import json
+import os
 import re
 import sys
-import json
-import sqlite3
+import time
 import warnings
 from pathlib import Path
-from collections import Counter
-from difflib import SequenceMatcher
 
-DATA_DIR = Path(__file__).parent.parent / "data"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import collation_core as core  # noqa: E402
+
+REPO_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = Path(os.environ.get("PALI_DATA_DIR", REPO_DIR / "data"))
 DPD_DIR = DATA_DIR / "dpd"
+DPD_DB = DPD_DIR / "dpd.db"
+
+# Map loader keys to collation_core witness keys.
+LOADER_TO_WITNESS = {"gretil": "pts", "sc": "sc", "vri": "vri", "bjt": "bjt", "thai": "thai"}
 
 # Nikaya configurations: (nikaya_code, num_suttas_or_structure)
 # For DN/MN: num_suttas is an integer
@@ -57,11 +72,15 @@ KN_TEXTS = [
     ('pv', 'petavatthu', 's0507m.mul', 'petavatthu', 'pv'),
     ('thag', 'theragatha', 's0508m.mul', 'theragatha', 'thag'),
     ('thig', 'therigatha', 's0509m.mul', 'therigatha', 'thig'),
-    ('tha-ap', 'apadana', 's0510m1.mul', 'apadana1', 'tha-ap'),  # Thera-apadāna (part 1)
-    ('thi-ap', 'apadana', 's0510m2.mul', 'apadana2', 'thi-ap'),  # Therī-apadāna (part 2), same GRETIL file
+    # VRI and BJT split the Apadāna into volumes that do not follow the
+    # Thera/Therī division (VRI s0510m2 and BJT apadana2 carry the last
+    # Thera-apadāna vaggas too), so both books are loaded and split at the
+    # Therī-apadāna heading (split_apadana).
+    ('tha-ap', 'apadana', ['s0510m1.mul', 's0510m2.mul'], 'apadana', 'tha-ap'),  # Thera-apadāna
+    ('thi-ap', 'apadana', ['s0510m1.mul', 's0510m2.mul'], 'apadana', 'thi-ap'),  # Therī-apadāna
     ('bv', 'buddhavamsa', 's0511m.mul', 'buddhavamsa', 'bv'),
     ('cp', 'cariyapitaka', 's0512m.mul', 'cariyapitaka', 'cp'),
-    ('ja', 'jataka', 's0513m.mul', 'jataka', 'ja'),  # Jātaka vol 1 (GRETIL has jataka1-6, BJT has jataka1-6)
+    ('ja', 'jataka', ['s0513m.mul', 's0514m.mul'], 'jataka', 'ja'),  # VRI Jātaka has two books  # Jātaka vol 1 (GRETIL has jataka1-6, BJT has jataka1-6)
     ('mnd', 'mahaniddesa', 's0515m.mul', 'mahaniddesa', 'mnd'),
     ('cnd', 'cullaniddesa', 's0516m.mul', 'cullaniddesa', 'cnd'),
     ('ps', 'patisambhidamagga', 's0517m.mul', 'patisambhidamagga', 'ps'),  # GRETIL/BJT have 1-2
@@ -101,138 +120,557 @@ ABHIDHAMMA_TEXTS = [
     # Yamaka: combined (split points differ across witnesses — GRETIL/BJT at 7/8, SC at 5/6, VRI 3 vols)
     ('yamaka', 'yamaka', ['abh03m4.mul', 'abh03m5.mul', 'abh03m6.mul'], 'yamaka', ['yamaka1', 'yamaka2'], 'yamaka'),
     # Patthana: combined (GRETIL has 4 files: patthana1-3 + patthana_duka)
-    ('patthana', 'patthana', ['abh03m7.mul', 'abh03m8.mul', 'abh03m10.mul', 'abh03m11.mul'], 'patthana', ['patthana1', 'patthana2'], 'patthana'),
+    ('patthana', 'patthana', ['abh03m7.mul', 'abh03m8.mul', 'abh03m9.mul', 'abh03m10.mul', 'abh03m11.mul'], 'patthana', ['patthana1', 'patthana2'], 'patthana'),
 ]
-
-# Import canonical tokenization pattern from shared module
-try:
-    from pali.text import PALI_WORD_PATTERN
-except ImportError:
-    PALI_WORD_PATTERN = re.compile(r'[a-zāīūṭḍṇṅñṃḷ]+', re.IGNORECASE)
 
 # Cache for SC JSON files (avoids re-reading per sutta)
 _sc_file_cache = {}
 
 
-# DPD path and word set for validation. We FAIL CLOSED: if no DPD validation
-# source can be loaded, raise rather than silently treating every PTS reading as
-# valid (which would let bad readings pass as variants and make the error/variant
-# distinction depend on whatever untracked data a clone happens to have).
-DPD_DB = DPD_DIR / "dpd.db"
-_dpd_words = None
-_dpd_source = None  # which source the validation set came from (for provenance)
+# ==================== DPD (neutral attestation annotation) ====================
+
+_dpd = None
 
 
-def load_dpd_words() -> set:
-    """Load the set of DPD-known word forms for validation.
-
-    Tries, in order: data/dpd/dpd_headwords.json, data/lemma_lookup.json, then
-    the DPD SQLite database (data/dpd/dpd.db). Raises FileNotFoundError if none
-    is available (fail closed) so collation never runs without real validation.
-    """
-    global _dpd_words, _dpd_source
-    if _dpd_words is not None:
-        return _dpd_words
-
-    dpd_file = DPD_DIR / "dpd_headwords.json"
-    lookup_file = DATA_DIR / "lemma_lookup.json"
-    if dpd_file.exists():
-        data = json.loads(dpd_file.read_text())
-        _dpd_words = set(data.get('headwords', []))
-        _dpd_source = str(dpd_file)
-    elif lookup_file.exists():
-        data = json.loads(lookup_file.read_text())
-        _dpd_words = set(data.keys())
-        _dpd_source = str(lookup_file)
-    elif DPD_DB.exists():
-        conn = sqlite3.connect(DPD_DB)
-        try:
-            _dpd_words = {row[0] for row in conn.execute("SELECT lookup_key FROM lookup")}
-        finally:
-            conn.close()
-        _dpd_source = str(DPD_DB)
-    else:
-        raise FileNotFoundError(
-            "No DPD validation source found. Expected one of: "
-            f"{dpd_file}, {lookup_file}, or {DPD_DB}. Collation cannot validate "
-            "words without it (refusing to fail open and pass bad readings as "
-            "valid variants)."
-        )
-
-    if not _dpd_words:
-        raise ValueError(f"DPD validation source {_dpd_source} loaded but empty.")
-    return _dpd_words
+def get_dpd() -> "core.DpdAnnotator":
+    """DPD v0.4 lookup (data/dpd/dpd.db). Fails closed: raises if the DB is absent,
+    so no apparatus is ever written with a missing attestation annotation."""
+    global _dpd
+    if _dpd is None:
+        _dpd = core.DpdAnnotator(DPD_DB)
+        core.HEADWORDS = dpd_headwords
+        core.SPLITS = dpd_splits
+    return _dpd
 
 
+_hw_conn = None
+
+
+@functools.lru_cache(maxsize=1 << 18)
+def dpd_splits(key: str) -> tuple:
+    """DPD's sandhi analyses of a form (lookup.deconstructor), as tuples of
+    parts: 'mayampi' -> (('mayaṃ', 'api'),)."""
+    global _hw_conn
+    if _hw_conn is None:
+        import sqlite3
+        _hw_conn = sqlite3.connect(f"file:{DPD_DB}?mode=ro", uri=True, check_same_thread=False)
+    row = _hw_conn.execute("SELECT deconstructor FROM lookup WHERE lookup_key = ?", (key,)).fetchone()
+    if not row or not row[0] or row[0] == "[]":
+        return ()
+    try:
+        items = json.loads(row[0])
+    except ValueError:
+        return ()
+    return tuple(tuple(x.strip() for x in it.split("+")) for it in items if isinstance(it, str))
+
+
+@functools.lru_cache(maxsize=1 << 18)
+def dpd_headwords(key: str):
+    """DPD headword ids of an inflected form (lookup.headwords), or None."""
+    global _hw_conn
+    if _hw_conn is None:
+        import sqlite3
+        _hw_conn = sqlite3.connect(f"file:{DPD_DB}?mode=ro", uri=True, check_same_thread=False)
+    row = _hw_conn.execute("SELECT headwords FROM lookup WHERE lookup_key = ?", (key,)).fetchone()
+    if not row or not row[0] or row[0] == "[]":
+        return None
+    try:
+        ids = json.loads(row[0])
+    except ValueError:
+        return None
+    return frozenset(ids) or None
+
+
+@functools.lru_cache(maxsize=1)
 def get_dpd_validation_source() -> str:
-    """Path of the DPD source used for validation (loads it if needed)."""
-    load_dpd_words()
-    return _dpd_source
+    """The DPD database used for attestation and morphology, by release
+    version and SHA-256 (not a machine-local path)."""
+    import hashlib
+    import sqlite3
+    version = None
+    try:
+        conn = sqlite3.connect(f"file:{DPD_DB}?mode=ro", uri=True)
+        row = conn.execute("SELECT value FROM db_info WHERE key IN "
+                           "('dpd_release_version','release_version') LIMIT 1").fetchone()
+        version = row[0] if row else None
+        conn.close()
+    except Exception:
+        pass
+    h = hashlib.sha256()
+    with open(DPD_DB, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return f"DPD {version or 'unknown version'} (dpd.db sha256 {h.hexdigest()})"
 
 
 def is_valid_word(word: str) -> bool:
-    """Check if a word exists in DPD. Fails closed (see load_dpd_words)."""
-    dpd = load_dpd_words()
-    word = word.lower().replace('ṁ', 'ṃ').replace('ŋ', 'ṃ')
-    return word in dpd
+    """True if the word is a DPD form (any attestation)."""
+    return get_dpd()(core.encoding_key(word)) is not None
 
 
-def normalize_for_comparison(word: str) -> str:
-    """Normalize word for orthographic comparison."""
-    if not word:
-        return ''
-    word = word.lower()
-    word = word.replace('ṁ', 'ṃ').replace('ŋ', 'ṃ')
-    word = word.replace('saṅgh', 'saṃgh')
-    word = word.replace('saṅk', 'saṃk')
-    return word
+# ==================== Witness cleaning ====================
+
+_UC = "A-ZĀĪŪṬḌṆṄÑṂṀḶ"
+# A running-head word: all capitals (with hyphens, braces, apostrophes), or a roman numeral.
+_HEAD_WORD = rf"(?:[{_UC}{{}}][{_UC}{{}}\-'’.]+[.,]?|[IVXL]+\.|&)"
+# [page NNN], then the printed page number, the running head, and a bracketed
+# section reference such as "[I. 1. 2-2. 2." or "[D. i. 4".
+_PAGE_RE = re.compile(
+    rf"\[page\s+(\d+)\]\s*(?:\d+\s+)?(?:{_HEAD_WORD}\s+)*"
+    rf"(?:\[(?:[IVXLivxl]+|[A-Z][a-z]{{0,3}}\.?)[\divxlIVXL.,\s\-]*(?=\s))?")
+# DN/MN style running-head lines, e.g. "D. i. 1. 7] OF PRAISE AND BLAME. 3" (recto)
+# and "30 {BRAHMAJĀLA} SUTTA. [D. i. 2. 34" (verso).
+_RECTO_RE = re.compile(rf"^\s*[DMSA]\.\s*[ivx]+\.\s*[\d.\s]*\]\s*[^\n]*?(\d+)\s*$", re.MULTILINE)
+_VERSO_RE = re.compile(rf"^\s*(\d+)\s+[^\n]*\[[DMSA]\.\s*[ivx]+\.[\d.\s]*$", re.MULTILINE)
+_STRADDLE_RE = re.compile(r"\[\.\.\. content straddling page break[^\]]*\]")
 
 
-def normalize_text(text: str) -> str:
-    """Normalize Pāli text for comparison."""
-    text = text.lower()
-    text = text.replace('ṁ', 'ṃ').replace('ŋ', 'ṃ')
-    text = text.replace('saṅgh', 'saṃgh')
-    text = text.replace('-', '')
-    text = text.replace('"', '"').replace('"', '"')
-    text = text.replace(''', "'").replace(''', "'")
-    text = text.replace('*', '')
+# PTS editorial abbreviations: "(as in last corresponding answer, ...)", "(as above ...)",
+# "Text as in xxxiii. xvi ante", and spaced dots ". . ." standing for omitted repetition.
+_PTS_ABBREV_RE = re.compile(
+    r"\((?:as|Text as in|etc|repeat|read as|and so on)\b[^)]{0,300}\)"
+    r"|\[?\bText as in\b[^\n]{0,60}?\bante\b(?:[,\s]*\d*\])?\.?"
+    r"|(?:\.\s){2,}\.")
+
+# PTS editorial apparatus that is not text (removed; see clean_gretil_text):
+# GRETIL verse/text references (Sn_IV,1.1(=766):, ApTha_1,1.1, Vv_IV,7[=45].15-18,
+# Dhp_3, Bv_I.5, Ja_IV:1), cross-reference notes in parentheses ((Cfr. Dhp. vv.328-30),
+# (= vv. 6-7 above), (cf. ...)), numbered list markers ((i), (ii)), and section
+# numerals ((I--IV), I., IV.).
+_PTS_REF_RE = re.compile(
+    r"(?<![\w])[A-ZĀĪŪ][A-Za-zāīūṭḍṇṅñṃḷ]{0,9}_[^\s/|]*(?:\s\.\d[\d.,]*)?"
+    r"|\((?:Cfr|cf|Cf|=|see|See|vide|Comp|The|This|N\.\s?B|Note|Read)\b[^)]{0,300}\)"
+    r"|\((?:[ivxlc]+|\d+|[a-z]|[IVXLC]+(?:\s*-+\s*[IVXLC]+)?)(?:\s*,\s*(?:[a-z]|\d+|[ivxlc]+))*\)"
+    r"|(?<![\w'’-])(?=[IVXLCDM])M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})\s?\.?-*(?![\w'’])"
+    r"|(?<![\w'’-])(?=[ivxlc]{2})c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?:\.|(?=\s*[)\]]))(?![\w'’-])")
+# Paṭṭhāna count tables: "H 3 K 3 Āh 3 Avg 3", "Na-Ās 9", "No-Nat 1": the cells
+# abbreviate the computed combinations (marked as abbreviation).
+_PTS_TABLE_RE = re.compile(
+    r"(?:(?<![\w'’-])(?:N[ao]-)?[A-ZĀĪŪ][a-zāīūṭḍṇṅñṃḷ]{0,3}\s+\d+\b[\s,]*)+")
+_L_PTS = "A-Za-zāīūṭḍṇṅñṃḷĀĪŪṬḌṆṄÑṂḶ"
+# Real Pāli words of one or two letters (never treated as abbreviations).
+SHORT_WORDS = frozenset("ca na vā pi hi te me so no ti ce sā yo tu ve mā ko va vo ye yā tā "
+                        "ma ha ta tvaṃ taṃ yaṃ kaṃ maṃ naṃ aho he re bho nu su ve".split())
+# PTS word abbreviations: "c. u." (cittassa upakkileso), "ā. u. dh.", "Y. kāma.",
+# "āp. saṃc. sukkav. pañc.": a one- or two-letter non-word, or a word ending in a
+# consonant other than ṃ (Pāli words end in a vowel or ṃ), followed by a full stop.
+_PTS_WORD_ABBREV_RE = re.compile(
+    rf"(?<![{_L_PTS}'’-])([{_L_PTS}]{{1,2}}|[{_L_PTS}]{{1,8}}[kgcjṭḍtdpbṅñṇyrlḷvsh])\.(?=[\s,;:)\-]|$)")
+# Truncated words ending in a hyphen before a space ("a- a- maggam",
+# "nivāpabhojanā- pe --"): abbreviations of the rest of the word or phrase.
+_PTS_TRUNC_RE = re.compile(rf"(?<![{_L_PTS}])([{_L_PTS}]+)-(?=\s)")
+
+
+# Remaining stubs: a token of at most three letters ending in a consonant other
+# than m/n/ṃ (Pāli words end in a vowel or a nasal) that is NOT followed by a
+# vowel-initial word (then it would be an elision written without apostrophe,
+# e.g. "tv eva", "Kathañ c Ānanda", which are kept).
+_PTS_STUB_RE = re.compile(
+    rf"(?<![{_L_PTS}'’-])[{_L_PTS}]{{0,2}}[kgcjṭḍtdpbṅñṇyrlḷvshKGCJTDPBYRLVSH]"
+    rf"(?![{_L_PTS}'’-])(?=\s+[^\saāiīuūeoAĀIĪUŪEO'’\x00]|\s*$)")
+
+
+# English editorial prose inside the PTS text (e.g. Paṭṭhāna: "The cases where
+# samanantarapaccayo obtains are the same as in 4."): a clause with three or more
+# English function words is removed. No Pāli clause contains three of these.
+_EN_WORDS = frozenset("the of and is are in as to with for this that where which same rest "
+                      "calls be by at from on see cases above below remark obtains there "
+                      "here these those it its an or not text sutta under following".split())
+_CLAUSE_RE = re.compile(r"[^.;:?!()\[\]\n]+")
+
+
+def _strip_english(text: str) -> str:
+    def repl(m):
+        words = re.findall(rf"[{_L_PTS}]+", m.group(0))   # whole words (diacritics included)
+        en = sum(1 for w in words if w.lower() in _EN_WORDS)
+        if en >= 3 and en >= 0.25 * len(words) and len(words) <= 80:
+            return " "
+        return m.group(0)
+    return _CLAUSE_RE.sub(repl, text)
+
+
+def _abbrev_word(m):
+    w = m.group(1)
+    if w.lower() in SHORT_WORDS:
+        return m.group(0)
+    return " …pe… "
+
+
+def _trunc(m):
+    w = m.group(1)
+    return " …pe… " if len(w) <= 2 else f"{w} …pe… "
+
+
+def _sentinel(label) -> str:
+    return f" \x00PB{label}\x00 "
+
+
+def _strip_repeated_heads(text: str) -> str:
+    """Remove a running head that is not in capitals (e.g. 'Dhammapada') when the
+    same 1-3 words follow at least a fifth (and >= 3) of the page markers."""
+    pbs = list(core.PAGE_SENTINEL_RE.finditer(text))
+    if len(pbs) < 3:
+        return text
+    from collections import Counter
+    cands = Counter()
+    for m in pbs:
+        words = text[m.end():m.end() + 80].split()[:3]
+        for k in (3, 2, 1):
+            if len(words) >= k and words[0][:1].isupper():
+                cands[" ".join(words[:k])] += 1
+    heads = [h for h, c in cands.items() if c >= max(3, len(pbs) // 5)]
+    if not heads:
+        return text
+    heads.sort(key=len, reverse=True)
+    pat = re.compile(r"(\x00PB[^\x00]*\x00\s*)(?:" + "|".join(re.escape(h) for h in heads) + r")(?=\s)")
+    return pat.sub(r"\1", text)
+
+
+# The PTS Yamaka and Paṭṭhāna abbreviate almost every repeated word ("Y. kāma.
+# anuseti, t. vici.", "itthind …", "aññātāvind"): in these books a word followed by
+# a full stop and a lower-case word, and any word ending in a consonant other than
+# m/n/ṃ that is not an elision before a vowel, is an abbreviation.
+DENSE_ABBREVIATION_BOOKS = ("yamaka", "patthana")
+_DENSE_STOP_RE = re.compile(rf"(?<![{_L_PTS}'’-])([a-zāīūṭḍṇṅñṃḷ]{{1,5}}|[A-ZĀĪŪ])\.(?=\s+[a-zāīūṭḍṇṅñṃḷ…]|\s*…)")
+_DENSE_FULL_WORDS = frozenset("hoti atthi natthi ca pi ti vā na no so sā taṃ yaṃ te ye me tattha ettha "
+                              "eva iti kho pana idha puna ekaṃ dve tīṇi nava cha satta pañca dasa".split())
+_DENSE_STUB_RE = re.compile(
+    rf"(?<![{_L_PTS}'’-])[{_L_PTS}]*[kgcjṭḍtdpbṅñṇyrlḷvsh](?![{_L_PTS}'’-])\.?"
+    rf"(?=\s+[^\saāiīuūeoAĀIĪUŪEO'’\x00]|\s*$|\s*…)")
+
+
+def dense_abbreviations(text: str) -> str:
+    text = _DENSE_STOP_RE.sub(lambda m: m.group(0) if m.group(1) in _DENSE_FULL_WORDS else " …pe… ", text)
+    return _DENSE_STUB_RE.sub(" …pe… ", text)
+
+
+# English words of the PTS editors' notes (never Pāli words as written here)
+_EN_NOTE_WORD = (r"(?:above|instead|repeat|repeated|repeating|repetitions?|substitute|substituting|"
+                 r"same|see|comp|continue|continued|preceding|foregoing|following|follows?|similar|"
+                 r"identical|answer|opposite|omitting|mutatis|mutandis|viz|etc|except|exception|"
+                 r"questions?|categories|catagories|varying|paragraph|paragarph|the|of|and|as|read|"
+                 r"reading|with|is|here|cases?|line|vol|chap|ch|pp|exactly|exacky|now|times|over|"
+                 r"verses?|down|from|to|for|in|this|that|only|twice|thrice|full|text|given)")
+_EN_NOTE_RE = re.compile(r"(?<![^\W\d_'’])" + _EN_NOTE_WORD + r"(?![^\W\d_'’])", re.IGNORECASE)
+_PTS_GROUP_RE = re.compile(r"\([^()\n]{1,400}\)|\[[^\[\]\n]{1,400}\]")
+# instructions whose opening bracket is lost: "repeat from Vol. I p.167 1.31 to p.173 1.6;
+# for bhikkhave substitute rājakumāra)" (MN 85)
+_PTS_REPEAT_RE = re.compile(r"\brepeat\s+from\b[^)\]\n]{0,240}[)\]]", re.IGNORECASE)
+_PTS_SUBST_RE = re.compile(r"(?:\bfor\s+)?\S+\s+substitut\w*\s+\S+?(?=[\s)\].;,]|$)", re.IGNORECASE)
+
+
+def strip_pts_instructions(text: str):
+    """Remove the PTS editors' English notes from the text: a parenthesized or
+    bracketed group containing an English word ('(= ch. 2-5. Instead of
+    tajjaniyakammaṃ read niyassakammaṃ)', '(as above)', '[Similar Suttas
+    follow of]', '(Answer as opposite, substituting akusala-.)'), a
+    'repeat from … p. … to p. …' instruction, and 'X substitute Y'. Each stands
+    for text the edition abbreviates, so it becomes the peyyāla marker. The
+    Pāli words inside such a note (the words to substitute) are part of the
+    instruction, not of the text."""
+    def group(m):
+        return " …pe… " if _EN_NOTE_RE.search(m.group(0)) else m.group(0)
+    text = _PTS_GROUP_RE.sub(group, text)
+    text = _PTS_REPEAT_RE.sub(" …pe… ", text)
+    text = _PTS_SUBST_RE.sub(" …pe… ", text)
     return text
 
 
-def tokenize(text: str) -> list:
-    """Tokenize Pāli text into words."""
-    normalized = normalize_text(text)
-    return PALI_WORD_PATTERN.findall(normalized)
+# PTS volume of each GRETIL file of the Vinaya, Abhidhamma, and Khuddaka texts
+# (page sentinels carry it: 'Vin iii 23', 'Ja ii 293'); the DN-AN units take
+# theirs from the concordance. Tikapaṭṭhāna and Apadāna are paginated
+# continuously across their parts.
+PTS_VOLUME = {
+    "suttavibhanga1": "Vin iii", "suttavibhanga2": "Vin iv", "mahavagga": "Vin i",
+    "cullavagga": "Vin ii", "parivara": "Vin v",
+    "dhammasangani": "Dhs", "vibhanga": "Vibh", "dhatukatha": "Dhātuk", "puggalapannatti": "Pp",
+    "kathavatthu": "Kv", "yamaka1": "Yam i", "yamaka2": "Yam ii", "patthana1": "Tikap",
+    "patthana2": "Tikap", "patthana3": "Tikap", "patthana_duka": "Dukap",
+    "khuddakapatha": "Khp", "dhammapada": "Dhp", "udana": "Ud", "itivuttaka": "It",
+    "suttanipata": "Sn", "vimanavatthu": "Vv", "petavatthu": "Pv", "theragatha": "Th",
+    "therigatha": "Thī", "apadana": "Ap", "buddhavamsa": "Bv", "cariyapitaka": "Cp",
+    "jataka1": "Ja i", "jataka2": "Ja ii", "jataka3": "Ja iii", "jataka4": "Ja iv",
+    "jataka5": "Ja v", "jataka6": "Ja vi", "mahaniddesa": "Nidd I", "cullaniddesa": "Nidd II",
+    "patisambhidamagga1": "Paṭis i", "patisambhidamagga2": "Paṭis ii",
+}
+
+
+# Texts whose GRETIL edition lacks page markers (the Jātaka verses) or lacks
+# them where the text starts: entries without a page take the PTS page of their
+# SuttaCentral segment (data/sc-markup/pts_refs.json); (book, cite volume?)
+SC_PAGE_FALLBACK = {"ja": ("Ja", True), "tha-ap": ("Ap", False), "thi-ap": ("Ap", False)}
+_PTS_REFS = None
+
+
+def fill_pages_from_sc(apparatus: list, segments: list, text_id: str) -> int:
+    """Give entries without a page the PTS page in force at their SC segment
+    (the last 'pts-vp-pli' reference at or before it); marks page_source."""
+    global _PTS_REFS
+    if _PTS_REFS is None:
+        f = DATA_DIR / "sc-markup" / "pts_refs.json"
+        _PTS_REFS = json.loads(f.read_text())["refs"] if f.exists() else {}
+    book, with_vol = SC_PAGE_FALLBACK[text_id]
+    # before the first reference: the first page referenced in the text
+    cur = next((_PTS_REFS[seg.get("id", "")] for seg in segments if seg.get("id", "") in _PTS_REFS), None)
+    at = {}
+    for seg in segments:
+        sid = seg.get("id", "")
+        if sid in _PTS_REFS:
+            cur = _PTS_REFS[sid]
+        if cur:
+            at[sid] = cur
+    n = 0
+    for e in apparatus:
+        if e.get("sc_seg") not in at:
+            continue
+        vol, page = at[e["sc_seg"]]
+        ref = (vol if with_vol else 0, page)
+        # the SC reference wins when the GRETIL page sequence has stopped or
+        # lags behind (the GRETIL Jātaka verses carry no breaks after Ja iv 440)
+        if e.get("page") is None or _page_tuple(e["page"], with_vol) < ref:
+            e["page"] = f"{book} {roman(vol)} {page}" if with_vol else f"{book} {page}"
+            e["page_source"] = "sc_reference"
+            n += 1
+    return n
+
+
+_ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7}
+
+
+def _page_tuple(label: str, with_vol: bool):
+    """('Ja iv 440', True) -> (4, 440); ('Ap 515', False) -> (0, 515)."""
+    parts = label.split()
+    try:
+        page = int(parts[-1])
+    except (ValueError, IndexError):
+        return (0, 0)
+    vol = _ROMAN.get(parts[-2].lower(), 0) if with_vol and len(parts) >= 3 else 0
+    return (vol, page)
+
+
+def label_pages(text: str, gretil_stem: str) -> str:
+    """Prefix the page sentinels of one GRETIL file with its PTS volume."""
+    vol = PTS_VOLUME.get(gretil_stem)
+    if not vol:
+        return text
+    return core.PAGE_SENTINEL_RE.sub(lambda m: _sentinel(f"{vol} {m.group(1)}")
+                                     if not m.group(1).startswith(vol) else m.group(0), text)
+
+
+# the hyphen may stand apart from the first half ('nīvaraṇasam - [page 252]
+# payuttā'), but not be part of a dash ('--')
+_PB_HYPHEN_RE = re.compile(r"([^\W\d_]+)[ \t]?(?<!-)-(?!-)[ \t]*((?:\s*\x00PB[^\x00]*\x00\s*)+)([^\W\d_])")
+
+
+def _pb_sentence_break(first: str, second: str) -> bool:
+    """A capitalised second half after a page break begins a new sentence when
+    both halves are words the DPD knows and the joined form is not (SN 36.8
+    'hoti- [page] Kathaṃ'); 'saha- Jāto' (sahajāto) and 'Nīvaraṇasampa- Yutte'
+    are one word. Without the DPD the halves are joined."""
+    if not second[:1].isupper():
+        return False
+    try:
+        known = lambda w: bool(dpd_headwords(w)) or bool(dpd_splits(w))
+        a, b = first.lower(), second.lower().rstrip("'’-")
+        return known(a) and known(b) and not known(a + b)
+    except Exception:
+        return False
+
+
+def join_page_break_hyphens(text: str) -> str:
+    """A word divided by a page break ('pathamā- [page 104] bhisambuddho') is
+    one word: the halves are joined (with the hyphen, which the tokenizer
+    joins, so a compound divided at its member boundary stays one token) and
+    the page sentinel moves after it, so the word keeps the page it starts
+    on and no half is taken for a truncated (abbreviated) word."""
+    out, pos = [], 0
+    for m in _PB_HYPHEN_RE.finditer(text):
+        # find the end of the second half
+        j = m.end(3)
+        while j < len(text) and (text[j].isalpha() or text[j] in "'’-" or unicodedata.combining(text[j])):
+            j += 1
+        if _pb_sentence_break(m.group(1), text[m.start(3):j]):
+            continue
+        out.append(text[pos:m.start()])
+        out.append(m.group(1) + "-" + text[m.start(3):j] + " " + m.group(2).strip() + " ")
+        pos = j
+    out.append(text[pos:])
+    return "".join(out)
 
 
 def clean_gretil_text(text: str) -> str:
-    """Remove GRETIL-specific markers."""
-    text = re.sub(r'\d+\.\d+\.', '', text)
-    text = re.sub(r'^\s*\d+\.\s*$', '', text, flags=re.MULTILINE)
-    text = re.sub(r'\[[DM]\.\s*[ivx]+\.\s*\d+\.\s*\d+', '', text)
-    text = re.sub(r'\[page\s+\d+\]', '', text)
-    text = text.replace('*', '')
-    text = re.sub(r'([a-zāīūṭḍṇṅñṃḷ])-([a-zāīūṭḍṇṅñṃḷ])', r'\1\2', text, flags=re.IGNORECASE)
+    """Clean a GRETIL (PTS) text.
+
+    PTS page breaks become page sentinels (metadata for the following token,
+    never tokens; see collation_core.tokenize_witness); running heads, printed
+    page numbers, bracketed section references, the GRETIL header, and section
+    numbers are removed. Hyphens inside words are kept (the tokenizer joins
+    them); the apostrophe of elision is kept (recorded as word division).
+    """
+    m = re.search(r"gretil\.htm\S*", text[:6000])
+    if m:
+        rest = text[m.end():]
+        pb = rest.find("[page")
+        text = rest[pb:] if 0 <= pb < 400 else rest
+    text = _STRADDLE_RE.sub(" ", text)
+    text = _PAGE_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
+    text = _RECTO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
+    text = _VERSO_RE.sub(lambda m: _sentinel(int(m.group(1))), text)
+    text = _strip_repeated_heads(text)
+    text = join_page_break_hyphens(text)
+    text = strip_pts_instructions(text)
+    # the PTS Apadāna colophon abbreviation 'a-ti' (imā gāthāyo abhāsitthāti)
+    text = re.sub(r"(?<![^\W\d_-])a-ti(?![^\W\d_-])", " …pe… ", text)
+    # the PTS marker fused to the quotative: 'loko tipe' = 'loko ti pe'
+    text = re.sub(r"(?<![^\W\d_])([^\W\d_]*?)tipe(?![^\W\d_])", r"\1ti …pe… ", text)
+    # PTS editorial abbreviations stand for repeated text: mark them as peyyāla
+    text = _PTS_ABBREV_RE.sub(" …pe… ", text)
+    text = _PTS_REF_RE.sub(" ", text)
+    text = _strip_english(text)
+    # English editorial words left standing alone: 'X reading Y' / 'read Y' are
+    # substitution instructions for an abbreviated repeat (peyyāla); the others
+    # ('the', 'of', 'also', 'see', ...) are remnants of notes. None is a Pāli word.
+    text = re.sub(r"(?<![^\W\d_])(?:[Rr]eading|[Rr]ead)(?![^\W\d_])", " …pe… ", text)
+    text = re.sub(r"(?<![^\W\d_'’-])(?:[Tt]he|of|[Aa]lso|see|for|and|omits?|adds?)(?![^\W\d_'’-])", " ", text)
+    # note words left after the notes themselves were cut (strip_pts_instructions):
+    # instructions stand for abbreviated text, the rest are dropped
+    text = re.sub(r"(?<![^\W\d_'’-])(?:[Aa]bove|[Ii]nstead|[Oo]mitting|[Aa]nswer|[Oo]pposite|[Cc]ontinue|"
+                  r"[Ff]ollows?|[Ss]imilar(?:ly)?|[Pp]receding|[Ff]oregoing|[Ss]ubstituting|[Rr]epeated|"
+                  r"[Ss]ame)(?![^\W\d_'’-])", " …pe… ", text)
+    text = re.sub(r"(?<![^\W\d_'’-])(?:as|to|in|with|chap|ch|line|verses|categories|paragraph)(?![^\W\d_'’.-])", " ", text)
+    text = _PTS_TABLE_RE.sub(" …pe… ", text)
+    text = _PTS_WORD_ABBREV_RE.sub(_abbrev_word, text)
+    text = _PTS_TRUNC_RE.sub(_trunc, text)
+    text = _PTS_STUB_RE.sub(" …pe… ", text)
+    text = re.sub(r"(?<![\w'’-])pa(?![\w'’-])", " …pe… ", text)   # bare 'pa' = peyyāla
+    text = re.sub(r"\d+\.\d+\.", " ", text)
+    text = re.sub(r"^\s*\d+\.\s*$", " ", text, flags=re.MULTILINE)
+    text = re.sub(r"\[[DMSA]\.\s*[ivx]+\.\s*\d+(?:\.\s*\d+)?", " ", text)
+    text = text.replace("*", "")
     return text
+
+
+def roman(n) -> str:
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return ""
+    vals = [(10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")]
+    out = ""
+    for v, s in vals:
+        while n >= v:
+            out += s
+            n -= v
+    return out
+
+
+# A line that is only a title: one to three words, the last ending in a title
+# word (Pañcamasikkhāpadaṃ, Kaṇṭakīsuttaṃ, Pacchājātapaccayādi, Upāsakavaggo,
+# Dhammakathā, ... niṭṭhitaṃ). Titles are not collated (M's own titles are
+# excluded the same way), so a witness's title is never paired with text.
+_TITLE_SUFFIX = (r"(?:sikkhāpadaṃ|vaggo|vaggā|suttaṃ|suttāni|suttanto|kathā|kaṇḍaṃ|vāro|vārā|"
+                 r"niṭṭhitaṃ|niṭṭhito|niṭṭhitā|samattaṃ|samatto|samattā|paccayādi|ādi|uddeso|"
+                 r"niddeso|bhāṇavāro|peyyālo|nipāto|saṃyuttaṃ|paṇṇāsako|jātakaṃ|apadānaṃ|"
+                 r"dukaṃ|tikaṃ|catukkaṃ|ṭhapanā)")
+_TITLE_LINE_RE = re.compile(r"(?m)^[ \t]*[\d.()\s-]*((?:[^\s\d]+[ \t]+){0,2}[^\s\d]*" + _TITLE_SUFFIX +
+                            r")[ \t]*[.,;:)\]-]*[ \t]*$")
+
+
+def strip_title_lines(text: str) -> str:
+    """Remove title-only lines (see _TITLE_LINE_RE)."""
+    return _TITLE_LINE_RE.sub(" ", text)
 
 
 def clean_vri_text(text: str) -> str:
     """Remove VRI-specific markers."""
+    text = strip_title_lines(text)
     text = re.sub(r'^\d+\s+\.', '', text, flags=re.MULTILINE)
     text = re.sub(r'^.*suttaṃ\s*$', '', text, flags=re.MULTILINE | re.IGNORECASE)
+    # editorial question labels of the Yamaka and similar: (Ka) (Kha) (Ga) (Gha) (Ṅa)
+    text = re.sub(r'\((?:Ka|Kha|Ga|Gha|Ṅa|Ca|Cha)\)', ' ', text)
     return text
 
 
-def clean_bjt_text(text: str) -> str:
-    """Remove BJT-specific markers (section/sutta numbers)."""
+def clean_bjt_text(text: str, kathavatthu: bool = False) -> str:
+    """Remove BJT-specific markers (section/sutta numbers). The speaker and
+    section labels of the Kathāvatthu are removed only for the Kathāvatthu
+    (kathavatthu=True): elsewhere 'Sa' is the pronoun and 'Anuyogo' a noun."""
+    text = strip_title_lines(text)
+    # Sinhala page labels typed into the text: "Piṭuva: 22", "Piṭu aṃka:112"
+    text = _BJT_PAGE_LABEL_RE.sub(" ", text)
+    # speaker labels in parentheses: "(Devatā:)", "(Bhagavā:)"
+    text = re.sub(r"\(\s*[^\s()]{2,20}\s*:\s*\)", " ", text)
+    # transcribers' notes in English ("[Page 24 of BJT is Missing]", "[Two and
+    # half pages missing 2.]", "[Para missing 3.]", "[a. PTS Page 258]") and the
+    # filler typed over missing pages ("kakakaka…", "aaaaaa")
+    text = re.sub(r'\[[^\]\n]*\b(?:[Mm]issing|[Pp]ages?|[Pp]ara|[Ss]ection|[Vv]erse|[Ww]rong|PTS|PTA|BJT|jtb)\b[^\]\n]*\]',
+                  ' ', text)
+    text = re.sub(r'(?<![^\W\d_])(?:ka){3,}(?![^\W\d_])|(?<![^\W\d_])a{4,}(?![^\W\d_])', ' ', text)
     text = re.sub(r'^\s*\d+\.\s*$', '', text, flags=re.MULTILINE)
     text = re.sub(r'^\d+\.[ ]+\d+\.[ ]+\d+(?:\.[ ]+\d+)?\.?\s*$', '', text, flags=re.MULTILINE)
+    if kathavatthu:
+        text = _clean_kathavatthu_labels(text)
+    # stray single Latin letters (Kv "ārakā'ti a attheva"): no Pāli word is one letter
+    text = re.sub(r"(?<![\w'’-])[A-Za-z](?![\w'’-])", " ", text)
+    # "-pe-" glued to the next word ("-pevedanāya", "-pe-aññatra", "pajānanā-pe-amoho")
+    text = re.sub(r'-\s*pe\s*-?(?=[^\W\d_])', ' …pe… ', text)
     return text
+
+
+def _clean_kathavatthu_labels(text: str) -> str:
+    """The Ce Kathāvatthu's speaker and section labels and source citations."""
+    # section labels after the speaker: "Pa. Anuyogo:", "Sa. Paṭikammaṃ:"
+    text = re.sub(r"(?m)^\s*(?:\d+\.\s*)?(?:Sa|Pa)\.?\s*[A-ZĀĪŪṬḌṆÑṄ][^\s:]{1,20}:", " ", text)
+    # speaker labels: "Sa." (sakavādī), "Pa." (paravādī)
+    text = re.sub(r'(?m)^\s*(?:Sa|Pa)\.\s+', ' ', text)
+    # source citations: "[A.] Suttanipāta - nāḷakasutta", "[B]"
+    text = re.sub(r'(?m)^\s*\[[A-F]\.?\]\s*[^\n]*\s-\s[^\n]*$', ' ', text)
+    text = re.sub(r'\[[A-F]\.?\]', ' ', text)
+    _L = r'(?:Sa|Pa|Paṭi|Paṭiññā|Ṭiññā|Paṭu|Pu|Sapu|Anu|Anuyogo|Pā|Ni|Niga|Ṭha|Vi)'
+    _B, _E = r'(?<![\w\'’-])', r'(?![\w\'’-])'
+    # 2.9.6: labels in either case, chained with a stop, colon, comma,
+    # apostrophe or a space, also mid-line after a sentence: 'Sa anu:',
+    # 'Anu, pā:', 'Pa.Paṭi\'', 'Anu: pā:', '… passati sa. Anu:'. A chain is a
+    # label when it ends in a colon, or when it has two or more labels.
+    _SEP = r"(?:[.:,'’]\s*|\s+)"
+    _L2 = r"(?:" + _L + r"|[AĀBC])"     # single-letter labels only inside a chain ('anu. Ā:')
+    # the abbreviation glued to a label: '-pesa.Anu:'
+    text = re.sub(r"(?i)-pe(?=" + _L + r"[.:])", '-pe- ', text)
+    text = re.sub(r"(?i)" + _B + _L + r"(?:" + _SEP + _L2 + r")*\s*:+(?=\s|$|[^\w\s])", ' ', text)
+    text = re.sub(r"(?i)" + _B + _L + r"(?:" + _SEP + _L2 + r")+[.:,'’]*" + _E, ' ', text)
+    # citation tails: '- pu.', 'a.Ni.', and a numbered heading's '- pa. A.'
+    text = re.sub(r"(?i)\s-\s*pu\.(?=\s|$)|" + _B + r"a\.\s*ni\." + _E, ' ', text)
+    text = re.sub(r"(?im)\s-\s*pa\.?(?:\s+[aāb]\.?)?[ \t]*$", ' ', text)
+    # labels that are never words on their own ('… anāsavanti Paṭi na hevaṃ …')
+    text = re.sub(r"(?i)" + _B + r"(?:Paṭi|Pā|Ṭha|Pu|Sapu|Paṭu|Ṭiññā|Niga)[.:,'’-]*" + _E, ' ', text)
+    # single-letter labels ("Anu. Ā:", "Sa. A:", "Paṭi. Ā.") only with their stop or colon
+    text = re.sub(r'(?<![\w\'’-])[AĀBC][.:](?=\s)', ' ', text)
+    # labels standing alone, also chained: 'Sa.Paṭiññā:', 'Pa.Anu:', 'Anu.Ṭha:'
+    text = re.sub(r'(?<![\w\'’-])' + _L + r'(?:[.:]+' + _L + r')*[.:]*(?![\w\'’-])(?=\s)', ' ', text)
+    text = re.sub(r'(?m)(?:^|(?<=\s))(?:Pu|Anu|Paṭiññā|Paṭikkhepo|Ṭhapanā|Pāpanā|Ropanā|Upanayana|'
+                  r'Niggaho|Nigamana|[A-ZĀ][a-zāīūṭḍṇṅñṃḷ]*paṭikammaṃ)(?:-\d+)?\s*[:.](?=\s)', ' ', text)
+    return text
+
+
+_BJT_PAGE_LABEL_RE = re.compile(r"(?<![^\W\d_])Piṭu(?:va|\s*aṃka)?\s*:?\s*\d*(?![^\W\d_])")
+_THAI_TATA_RE = re.compile(r"(?<![^\W\d_])([^\W\d_]{2,})tata(?![^\W\d_])")
+
+
+def _fix_thai_tata(m) -> str:
+    """Se's transcoding renders word-final -tuṃ as -tata (gantata, dātata,
+    tikkhattata): restored to -tuṃ unless the DPD knows the -tata form
+    (vitata, ātata, santata)."""
+    w = m.group(0)
+    if DPD_DB.exists() and dpd_headwords(w.lower()):
+        return w
+    return m.group(1) + "tuṃ"
 
 
 def clean_thai_text(text: str) -> str:
     """Remove Thai Royal Edition-specific markers."""
+    # transcoding: -tata for -tuṃ; a stray 'h' after the full stop ('.h', '.pe.h')
+    text = _THAI_TATA_RE.sub(_fix_thai_tata, text)
+    text = re.sub(r"(?<=\.)h(?![^\W\d_])", " ", text)
     # Strip bracketed page numbers [N]
     text = re.sub(r'\[\d+\]', '', text)
     # Strip editorial variant annotations (#sī., #ma., #yu., #a., etc.)
@@ -242,880 +680,32 @@ def clean_thai_text(text: str) -> str:
     return text
 
 
-# ==================== BJT Alignment Mapping ====================
-
-_bjt_mappings = {}  # cache: nikaya → {gretil_id: {bjt_files: [...]}}
-
-
-def load_bjt_mapping(nikaya: str) -> dict:
-    """Load GRETIL→BJT sutta mapping for SN or AN.
-
-    Returns dict: gretil_sutta_id → {'bjt_files': [...], 'confidence': float}
-    """
-    if nikaya not in _bjt_mappings:
-        mapping_file = DATA_DIR / f"alignment/{nikaya}_bjt_mapping.json"
-        if mapping_file.exists():
-            data = json.loads(mapping_file.read_text())
-            _bjt_mappings[nikaya] = data.get('mappings', {})
-        else:
-            _bjt_mappings[nikaya] = {}
-    return _bjt_mappings[nikaya]
+def is_sc_heading(seg_id: str) -> bool:
+    """SuttaCentral editorial headings: ids ':0.x' (text titles) and ids whose
+    last component is 0 (section headings such as dn1:1.0 '1. Paribbājakakathā').
+    They are SC's own titles, not text of the Mahāsaṅgīti, and are not collated."""
+    if ':0.' in seg_id:
+        return True
+    tail = seg_id.split(':', 1)[1] if ':' in seg_id else ''
+    return tail == '0' or tail.endswith('.0')
 
 
-def load_bjt_via_mapping(nikaya: str, sutta_id: str) -> dict | None:
-    """Load BJT text for a GRETIL sutta using the alignment mapping.
-
-    Returns {'text': cleaned_text, 'raw_text': raw_text} or None.
-    """
-    mapping = load_bjt_mapping(nikaya)
-    entry = mapping.get(sutta_id)
-    if not entry:
-        return None
-
-    bjt_dir = DATA_DIR / f"bjt-parsed/{nikaya}"
-    bjt_texts = []
-    for bf in entry.get('bjt_files', []):
-        bjt_file = bjt_dir / f"{bf}.json"
-        if bjt_file.exists():
-            bjt = json.loads(bjt_file.read_text())
-            bjt_texts.append(bjt.get('text', ''))
-
-    if bjt_texts:
-        combined = ' '.join(bjt_texts)
-        return {
-            'text': clean_bjt_text(combined),
-            'raw_text': combined,
-        }
-    return None
+def sc_pali(seg: dict) -> str:
+    """A segment's Pāli without the HTML markup some SC texts carry (<b>Kiṃ sīlan</b>ti)."""
+    return re.sub(r"<[^>]{1,40}>", "", seg.get('pali', '') or '')
 
 
 def clean_sc_segments(segments: list) -> str:
-    """Extract and clean SC text from segments."""
+    """Extract and clean SC text from segments (headings excluded)."""
     text_parts = []
     for seg in segments:
         seg_id = seg.get('id', '')
-        if ':0.' in seg_id:
+        if is_sc_heading(seg_id):
             continue
-        pali = seg.get('pali', '')
+        pali = sc_pali(seg)
         if pali:
             text_parts.append(pali)
     return ' '.join(text_parts)
-
-
-def align_word_sequences(words1: list, words2: list) -> list:
-    """Align two word sequences using SequenceMatcher."""
-    matcher = SequenceMatcher(None, words1, words2)
-    alignments = []
-
-    for op, i1, i2, j1, j2 in matcher.get_opcodes():
-        if op == 'equal':
-            for k in range(i2 - i1):
-                alignments.append({
-                    'type': 'match',
-                    'word1': words1[i1 + k],
-                    'word2': words2[j1 + k],
-                    'idx1': i1 + k,
-                    'idx2': j1 + k
-                })
-        elif op == 'replace':
-            max_len = max(i2 - i1, j2 - j1)
-            for k in range(max_len):
-                w1 = words1[i1 + k] if i1 + k < i2 else None
-                w2 = words2[j1 + k] if j1 + k < j2 else None
-                alignments.append({
-                    'type': 'variant',
-                    'word1': w1,
-                    'word2': w2,
-                    'idx1': i1 + k if w1 else None,
-                    'idx2': j1 + k if w2 else None
-                })
-        elif op == 'insert':
-            for k in range(j2 - j1):
-                alignments.append({
-                    'type': 'insert',
-                    'word1': None,
-                    'word2': words2[j1 + k],
-                    'idx1': None,
-                    'idx2': j1 + k
-                })
-        elif op == 'delete':
-            for k in range(i2 - i1):
-                alignments.append({
-                    'type': 'delete',
-                    'word1': words1[i1 + k],
-                    'word2': None,
-                    'idx1': i1 + k,
-                    'idx2': None
-                })
-
-    return alignments
-
-
-def align_witnesses(gretil_words: list, sc_words: list, vri_words: list,
-                    bjt_words: list = None, thai_words: list = None) -> list:
-    """Perform multi-way alignment across up to 5 witnesses (GRETIL/SC/VRI/BJT/Thai)."""
-    gretil_sc = align_word_sequences(gretil_words, sc_words)
-    gretil_vri = align_word_sequences(gretil_words, vri_words)
-
-    combined = {}
-
-    def _ensure_entry(idx, word):
-        if idx not in combined:
-            combined[idx] = {
-                'gretil': word,
-                'gretil_idx': idx,
-                'sc': None, 'sc_idx': None,
-                'vri': None, 'vri_idx': None,
-                'bjt': None, 'bjt_idx': None,
-                'thai': None, 'thai_idx': None,
-                'sc_match': None, 'vri_match': None, 'bjt_match': None,
-                'thai_match': None
-            }
-
-    for align in gretil_sc:
-        idx = align.get('idx1')
-        if idx is not None:
-            _ensure_entry(idx, align['word1'])
-            combined[idx]['sc'] = align['word2']
-            combined[idx]['sc_idx'] = align.get('idx2')
-            combined[idx]['sc_match'] = align['type']
-
-    for align in gretil_vri:
-        idx = align.get('idx1')
-        if idx is not None:
-            _ensure_entry(idx, align['word1'])
-            combined[idx]['vri'] = align['word2']
-            combined[idx]['vri_idx'] = align.get('idx2')
-            combined[idx]['vri_match'] = align['type']
-
-    if bjt_words is not None:
-        gretil_bjt = align_word_sequences(gretil_words, bjt_words)
-        for align in gretil_bjt:
-            idx = align.get('idx1')
-            if idx is not None:
-                _ensure_entry(idx, align['word1'])
-                combined[idx]['bjt'] = align['word2']
-                combined[idx]['bjt_idx'] = align.get('idx2')
-                combined[idx]['bjt_match'] = align['type']
-
-    if thai_words is not None:
-        gretil_thai = align_word_sequences(gretil_words, thai_words)
-        for align in gretil_thai:
-            idx = align.get('idx1')
-            if idx is not None:
-                _ensure_entry(idx, align['word1'])
-                combined[idx]['thai'] = align['word2']
-                combined[idx]['thai_idx'] = align.get('idx2')
-                combined[idx]['thai_match'] = align['type']
-
-    return [combined[i] for i in sorted(combined.keys())]
-
-
-def words_are_related(word1: str, word2: str) -> bool:
-    """Check if two words are plausibly related."""
-    if not word1 or not word2:
-        return False
-
-    w1 = word1.lower()
-    w2 = word2.lower()
-
-    if len(w1) <= 2 or len(w2) <= 2:
-        return w1 == w2
-
-    len_ratio = max(len(w1), len(w2)) / min(len(w1), len(w2))
-    if len_ratio > 3:
-        return False
-
-    common_prefix = 0
-    for i in range(min(len(w1), len(w2))):
-        if w1[i] == w2[i]:
-            common_prefix += 1
-        else:
-            break
-    prefix_ratio = common_prefix / min(len(w1), len(w2))
-
-    if prefix_ratio >= 0.5:
-        return True
-
-    if w1 in w2 or w2 in w1:
-        return True
-
-    similarity = SequenceMatcher(None, w1, w2).ratio()
-    return similarity >= 0.5
-
-
-def classify_variant(gretil: str, sc: str, vri: str, bjt: str = None,
-                     thai: str = None) -> dict:
-    """Classify a variant reading across up to 5 witnesses."""
-    g = gretil.lower() if gretil else None
-    s = sc.lower() if sc else None
-    v = vri.lower() if vri else None
-    b = bjt.lower() if bjt else None
-    t = thai.lower() if thai else None
-
-    if g and s and v:
-        if not words_are_related(g, s) and not words_are_related(g, v):
-            return {
-                'type': 'alignment_artifact',
-                'confidence': 0.1,
-                'preferred': None,
-                'notes': 'Words appear unrelated - likely alignment issue'
-            }
-
-    if g and len(g) <= 2 and g not in {'ti', 'ca', 'vā', 'no', 'na', 'so', 'te', 'me', 'ye', 'pi'}:
-        return {
-            'type': 'fragment',
-            'confidence': 0.1,
-            'preferred': None,
-            'notes': f'Short fragment: {g}'
-        }
-
-    if not g and s and v:
-        return {
-            'type': 'pts_omission',
-            'confidence': 0.8 if s == v else 0.5,
-            'preferred': s if s == v else None,
-            'notes': 'Present in SC/VRI but missing in PTS'
-        }
-
-    if g and not s and not v:
-        return {
-            'type': 'pts_addition',
-            'confidence': 0.7,
-            'preferred': g,
-            'notes': 'Present in PTS but missing in SC/VRI'
-        }
-
-    if not g:
-        return {'type': 'missing', 'confidence': 0, 'preferred': None, 'notes': 'Missing from PTS'}
-
-    g_norm = normalize_for_comparison(g)
-    s_norm = normalize_for_comparison(s) if s else None
-    v_norm = normalize_for_comparison(v) if v else None
-    b_norm = normalize_for_comparison(b) if b else None
-    t_norm = normalize_for_comparison(t) if t else None
-
-    # Check if all available witnesses agree after normalization
-    all_agree = (g_norm == s_norm == v_norm)
-    if all_agree and b_norm is not None and b_norm != g_norm:
-        all_agree = False
-    if all_agree and t_norm is not None and t_norm != g_norm:
-        all_agree = False
-    if all_agree:
-        return {
-            'type': 'orthographic',
-            'confidence': 1.0,
-            'preferred': g,
-            'notes': 'All editions agree (orthographic normalization)'
-        }
-
-    # SC=VRI agree but differ from PTS
-    if s_norm and v_norm and s_norm == v_norm and g_norm != s_norm:
-        pts_valid = is_valid_word(g)
-        sc_valid = is_valid_word(s)
-
-        # Check if BJT/Thai side with majority (SC/VRI) or minority (PTS)
-        bjt_with_majority = b_norm is not None and b_norm == s_norm
-        bjt_with_pts = b_norm is not None and b_norm == g_norm
-        thai_with_majority = t_norm is not None and t_norm == s_norm
-        thai_with_pts = t_norm is not None and t_norm == g_norm
-
-        # Count witnesses in majority coalition
-        majority_count = 2  # SC + VRI
-        if bjt_with_majority:
-            majority_count += 1
-        if thai_with_majority:
-            majority_count += 1
-
-        if not pts_valid and sc_valid:
-            if majority_count >= 4:
-                conf = 0.98
-            elif majority_count == 3:
-                conf = 0.95
-            elif bjt_with_pts or thai_with_pts:
-                conf = 0.85
-            else:
-                conf = 0.9
-            # Build majority label
-            majority_parts = ['SC', 'VRI']
-            if bjt_with_majority:
-                majority_parts.append('BJT')
-            if thai_with_majority:
-                majority_parts.append('Thai')
-            others = '/'.join(majority_parts)
-            # Build minority notes
-            extra_notes = []
-            if bjt_with_pts:
-                extra_notes.append('BJT agrees with PTS')
-            elif b and not bjt_with_majority:
-                extra_notes.append(f'BJT has "{b}"')
-            if thai_with_pts:
-                extra_notes.append('Thai agrees with PTS')
-            elif t and not thai_with_majority:
-                extra_notes.append(f'Thai has "{t}"')
-            note_suffix = ', ' + ', '.join(extra_notes) if extra_notes else ''
-            return {
-                'type': 'error',
-                'confidence': conf,
-                'preferred': s,
-                'notes': f'PTS "{g}" not in DPD, {others} "{s}" is valid{note_suffix}'
-            }
-        elif pts_valid and sc_valid:
-            if majority_count >= 4:
-                conf = 0.9
-            elif majority_count == 3:
-                conf = 0.8
-            elif bjt_with_pts or thai_with_pts:
-                conf = 0.6
-            else:
-                conf = 0.7
-            majority_parts = ['SC', 'VRI']
-            if bjt_with_majority:
-                majority_parts.append('BJT')
-            if thai_with_majority:
-                majority_parts.append('Thai')
-            others = '/'.join(majority_parts)
-            extra_notes = []
-            if bjt_with_pts:
-                extra_notes.append('BJT agrees with PTS')
-            elif b and not bjt_with_majority:
-                extra_notes.append(f'BJT has "{b}"')
-            if thai_with_pts:
-                extra_notes.append('Thai agrees with PTS')
-            elif t and not thai_with_majority:
-                extra_notes.append(f'Thai has "{t}"')
-            note_suffix = ', ' + ', '.join(extra_notes) if extra_notes else ''
-            return {
-                'type': 'variant',
-                'confidence': conf,
-                'preferred': g,
-                'notes': f'Textual variant: PTS "{g}" vs {others} "{s}"{note_suffix}'
-            }
-        else:
-            return {
-                'type': 'uncertain',
-                'confidence': 0.4,
-                'preferred': s,
-                'notes': f'Neither reading validated: PTS "{g}" vs SC/VRI "{s}"'
-            }
-
-    # All three (G/S/V) disagree -- check if BJT/Thai create a majority
-    if g_norm != s_norm and g_norm != v_norm and s_norm != v_norm:
-        g_valid = is_valid_word(g)
-        s_valid = is_valid_word(s) if s else False
-        v_valid = is_valid_word(v) if v else False
-
-        # Collect all witness norms for coalition detection
-        witness_norms = {'PTS': g_norm}
-        if s_norm:
-            witness_norms['SC'] = s_norm
-        if v_norm:
-            witness_norms['VRI'] = v_norm
-        if b_norm:
-            witness_norms['BJT'] = b_norm
-        if t_norm:
-            witness_norms['Thai'] = t_norm
-
-        # Find largest coalition
-        norm_counts = Counter(witness_norms.values())
-        most_common_norm, most_common_count = norm_counts.most_common(1)[0]
-
-        if most_common_count >= 3:
-            # 3+ witnesses agree — strong majority
-            coalition = [k for k, vn in witness_norms.items() if vn == most_common_norm]
-            # Find the actual reading text for the majority norm
-            norm_to_reading = {'PTS': g, 'SC': s, 'VRI': v, 'BJT': b, 'Thai': t}
-            preferred_reading = next((norm_to_reading[k] for k in coalition if norm_to_reading.get(k)), g)
-            others = [f'{k} "{witness_norms[k]}"' for k in witness_norms if witness_norms[k] != most_common_norm]
-            return {
-                'type': 'uncertain',
-                'confidence': 0.7,
-                'preferred': preferred_reading,
-                'notes': f'{"/".join(coalition)} "{preferred_reading}" vs {", ".join(others)}'
-            }
-        elif most_common_count == 2:
-            # 2 witnesses agree
-            coalition = [k for k, vn in witness_norms.items() if vn == most_common_norm]
-            norm_to_reading = {'PTS': g, 'SC': s, 'VRI': v, 'BJT': b, 'Thai': t}
-            preferred_reading = next((norm_to_reading[k] for k in coalition if norm_to_reading.get(k)), g)
-            conf = 0.6 if (preferred_reading and is_valid_word(preferred_reading)) else 0.4
-            others = [f'{k} "{witness_norms[k]}"' for k in witness_norms if witness_norms[k] != most_common_norm]
-            return {
-                'type': 'uncertain',
-                'confidence': conf,
-                'preferred': preferred_reading,
-                'notes': f'{"/".join(coalition)} "{preferred_reading}" vs {", ".join(others)}'
-            }
-
-        valid_count = sum([g_valid, s_valid, v_valid])
-
-        if valid_count == 1:
-            if g_valid:
-                preferred = g
-            elif s_valid:
-                preferred = s
-            else:
-                preferred = v
-            return {
-                'type': 'uncertain',
-                'confidence': 0.5,
-                'preferred': preferred,
-                'notes': 'Multi-way disagreement, one valid reading'
-            }
-        else:
-            extra = []
-            if b:
-                extra.append(f'BJT "{b}"')
-            if t:
-                extra.append(f'Thai "{t}"')
-            extra_note = ', ' + ', '.join(extra) if extra else ''
-            return {
-                'type': 'uncertain',
-                'confidence': 0.3,
-                'preferred': g,
-                'notes': f'Multi-way disagreement: PTS "{g}", SC "{s}", VRI "{v}"{extra_note}'
-            }
-
-    if g_norm == s_norm and g_norm != v_norm:
-        bjt_confirms = b_norm is not None and b_norm == g_norm
-        thai_confirms = t_norm is not None and t_norm == g_norm
-        confirm_count = 2 + int(bjt_confirms) + int(thai_confirms)
-        conf = min(0.9, 0.5 + confirm_count * 0.1)
-        majority_parts = ['PTS', 'SC']
-        if bjt_confirms:
-            majority_parts.append('BJT')
-        if thai_confirms:
-            majority_parts.append('Thai')
-        majority = '/'.join(majority_parts)
-        return {
-            'type': 'vri_variant',
-            'confidence': conf,
-            'preferred': g,
-            'notes': f'VRI differs: "{v}" vs {majority} "{g}"'
-        }
-
-    if g_norm == v_norm and g_norm != s_norm:
-        bjt_confirms = b_norm is not None and b_norm == g_norm
-        thai_confirms = t_norm is not None and t_norm == g_norm
-        confirm_count = 2 + int(bjt_confirms) + int(thai_confirms)
-        conf = min(0.9, 0.5 + confirm_count * 0.1)
-        majority_parts = ['PTS', 'VRI']
-        if bjt_confirms:
-            majority_parts.append('BJT')
-        if thai_confirms:
-            majority_parts.append('Thai')
-        majority = '/'.join(majority_parts)
-        return {
-            'type': 'sc_variant',
-            'confidence': conf,
-            'preferred': g,
-            'notes': f'SC differs: "{s}" vs {majority} "{g}"'
-        }
-
-    return {
-        'type': 'unknown',
-        'confidence': 0.2,
-        'preferred': g,
-        'notes': 'Unable to classify'
-    }
-
-
-def get_an_sutta_ids() -> list:
-    """Get all AN sutta IDs from the GRETIL parsed data.
-
-    Uses GRETIL as the primary source since VRI only covers nipātas 1-4.
-    """
-    gretil_dir = DATA_DIR / "gretil-parsed/an"
-    summary_file = gretil_dir / "_summary.json"
-
-    if not summary_file.exists():
-        return []
-
-    summary = json.loads(summary_file.read_text())
-    nipata_counts = summary.get('nipata_counts', {})
-
-    sutta_ids = []
-    for nipata, count in sorted(nipata_counts.items(), key=lambda x: int(x[0])):
-        for sutta in range(1, count + 1):
-            sutta_ids.append(f"an{nipata}.{sutta}")
-
-    return sutta_ids
-
-
-def load_sutta_data_an(sutta_id: str) -> dict:
-    """Load AN sutta data from all available sources.
-
-    Args:
-        sutta_id: Full sutta ID like "an1.1", "an4.23"
-
-    Note: VRI only has nipātas 1-4. For nipātas 5-11, only GRETIL and SC
-    are available. BJT has per-sutta files but may have more entries than GRETIL
-    due to expanded peyyāla.
-    """
-    data = {}
-
-    # Parse sutta ID
-    match = re.match(r'an(\d+)\.(\d+)', sutta_id)
-    if not match:
-        return data
-
-    nipata = int(match.group(1))
-    sutta_num = int(match.group(2))
-
-    gretil_dir = DATA_DIR / "gretil-parsed/an"
-    vri_dir = DATA_DIR / "vri-parsed/an"
-    sc_dir = DATA_DIR / "canonical/an"
-    bjt_dir = DATA_DIR / "bjt-parsed/an"
-    thai_dir = DATA_DIR / "thai-parsed/an"
-
-    # GRETIL - file named like an1_1.json
-    gretil_file = gretil_dir / f"an{nipata}_{sutta_num}.json"
-    if gretil_file.exists():
-        gretil = json.loads(gretil_file.read_text())
-        raw_text = gretil.get('text', '')
-        data['gretil'] = {
-            'text': clean_gretil_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # VRI - file named like an1_1.json (only nipātas 1-4)
-    if nipata <= 4:
-        vri_file = vri_dir / f"an{nipata}_{sutta_num}.json"
-        if vri_file.exists():
-            vri = json.loads(vri_file.read_text())
-            raw_text = vri.get('text', '')
-            data['vri'] = {
-                'text': clean_vri_text(raw_text),
-                'raw_text': raw_text,
-            }
-
-    # BJT - use alignment mapping (BJT has more files due to peyyāla expansion)
-    bjt_data = load_bjt_via_mapping('an', sutta_id)
-    if bjt_data:
-        data['bjt'] = bjt_data
-
-    # Thai - file named like an1_1.json
-    thai_file = thai_dir / f"an{nipata}_{sutta_num}.json"
-    if thai_file.exists():
-        thai = json.loads(thai_file.read_text())
-        raw_text = thai.get('text', '')
-        data['thai'] = {
-            'text': clean_thai_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # SC - file named like an{nipata}.json, suttas nested within
-    # SC AN uses range IDs like "an1.1-10" while GRETIL uses individual IDs
-    sc_file = sc_dir / f"an{nipata}.json"
-    if sc_file.exists():
-        sc_key = str(sc_file)
-        if sc_key not in _sc_file_cache:
-            _sc_file_cache[sc_key] = json.loads(sc_file.read_text())
-        sc_data = _sc_file_cache[sc_key]
-        # Find the sutta - could be exact match or within a range
-        for sutta in sc_data.get('suttas', []):
-            sc_id = sutta.get('id', '')
-            # Check for exact match first
-            if sc_id == sutta_id:
-                segments = sutta.get('segments', [])
-                data['sc'] = {
-                    'segments': segments,
-                    'text': clean_sc_segments(segments)
-                }
-                break
-            # Check if sutta_id falls within a range (e.g., "an1.1-10")
-            range_match = re.match(rf'an{nipata}\.(\d+)-(\d+)', sc_id)
-            if range_match:
-                range_start = int(range_match.group(1))
-                range_end = int(range_match.group(2))
-                if range_start <= sutta_num <= range_end:
-                    # This sutta is part of a range - extract relevant segments
-                    segments = sutta.get('segments', [])
-                    # Filter segments for this specific sutta
-                    sutta_segments = []
-                    for seg in segments:
-                        seg_id = seg.get('id', '')
-                        # Check if segment belongs to this sutta
-                        # Segment IDs look like "an1.1:1.1" or "an1.5:0.1"
-                        seg_match = re.match(rf'an{nipata}\.(\d+):', seg_id)
-                        if seg_match:
-                            seg_sutta = int(seg_match.group(1))
-                            if seg_sutta == sutta_num:
-                                sutta_segments.append(seg)
-                    if sutta_segments:
-                        data['sc'] = {
-                            'segments': sutta_segments,
-                            'text': clean_sc_segments(sutta_segments)
-                        }
-                    break
-
-    return data
-
-
-def align_sutta_an(sutta_id: str) -> dict:
-    """Align a single AN sutta across available editions.
-
-    Args:
-        sutta_id: Full sutta ID like "an1.1"
-
-    For nipātas 1-4: four-way alignment (GRETIL, SC, VRI, BJT)
-    For nipātas 5-11: two-way alignment (GRETIL, SC only) + optional BJT
-    """
-    data = load_sutta_data_an(sutta_id)
-
-    # Parse nipāta to check VRI availability
-    match = re.match(r'an(\d+)\.', sutta_id)
-    nipata = int(match.group(1)) if match else 0
-
-    # Determine required sources
-    if nipata <= 4:
-        # Full four-way collation
-        missing = [k for k in ['gretil', 'sc', 'vri'] if k not in data]
-    else:
-        # Two-way only (no VRI for nipātas 5-11)
-        missing = [k for k in ['gretil', 'sc'] if k not in data]
-
-    if missing:
-        return {'error': f'Missing sources: {missing}'}
-
-    gretil_words = tokenize(data['gretil']['text'])
-    sc_words = tokenize(data['sc']['text'])
-    bjt_words = tokenize(data['bjt']['text']) if 'bjt' in data else None
-    thai_words = tokenize(data['thai']['text']) if 'thai' in data else None
-
-    if nipata <= 4 and 'vri' in data:
-        vri_words = tokenize(data['vri']['text'])
-        alignment = align_witnesses(gretil_words, sc_words, vri_words,
-                                    bjt_words=bjt_words, thai_words=thai_words)
-    else:
-        # Two-way alignment only
-        alignment = align_word_sequences(gretil_words, sc_words)
-        # Convert to multi-way format for consistent processing
-        alignment = [
-            {
-                'gretil': a.get('word1'),
-                'gretil_idx': a.get('idx1'),
-                'sc': a.get('word2'),
-                'sc_idx': a.get('idx2'),
-                'vri': None,
-                'vri_idx': None,
-                'sc_match': a.get('type'),
-                'vri_match': None,
-                'bjt': None,
-                'bjt_idx': None,
-                'bjt_match': None,
-                'thai': None,
-                'thai_idx': None,
-                'thai_match': None
-            }
-            for a in alignment
-        ]
-        # If BJT available but no VRI, add BJT via pairwise alignment
-        if bjt_words:
-            gretil_bjt = align_word_sequences(gretil_words, bjt_words)
-            bjt_map = {a['idx1']: a for a in gretil_bjt if a.get('idx1') is not None}
-            for pos in alignment:
-                gi = pos.get('gretil_idx')
-                if gi is not None and gi in bjt_map:
-                    bm = bjt_map[gi]
-                    pos['bjt'] = bm.get('word2')
-                    pos['bjt_idx'] = bm.get('idx2')
-                    pos['bjt_match'] = bm.get('type')
-        # If Thai available but no VRI, add Thai via pairwise alignment
-        if thai_words:
-            gretil_thai = align_word_sequences(gretil_words, thai_words)
-            thai_map = {a['idx1']: a for a in gretil_thai if a.get('idx1') is not None}
-            for pos in alignment:
-                gi = pos.get('gretil_idx')
-                if gi is not None and gi in thai_map:
-                    tm = thai_map[gi]
-                    pos['thai'] = tm.get('word2')
-                    pos['thai_idx'] = tm.get('idx2')
-                    pos['thai_match'] = tm.get('type')
-
-    return {
-        'sutta': sutta_id,
-        'word_counts': {
-            'gretil': len(gretil_words),
-            'sc': len(sc_words),
-            'vri': len(tokenize(data['vri']['text'])) if 'vri' in data else 0,
-            'bjt': len(bjt_words) if bjt_words else 0,
-            'thai': len(thai_words) if thai_words else 0
-        },
-        'alignment': alignment,
-        'has_vri': 'vri' in data,
-        'has_bjt': 'bjt' in data,
-        'has_thai': 'thai' in data
-    }
-
-
-def collate_sutta_an(sutta_id: str, max_variants: int = 1000) -> dict:
-    """Collate a single AN sutta and classify all variants."""
-    alignment_data = align_sutta_an(sutta_id)
-    if 'error' in alignment_data:
-        return {'error': alignment_data['error']}
-
-    alignment = alignment_data.get('alignment', [])
-    has_vri = alignment_data.get('has_vri', False)
-    has_bjt = alignment_data.get('has_bjt', False)
-    has_thai = alignment_data.get('has_thai', False)
-
-    collation = {
-        'sutta': sutta_id,
-        'nikaya': 'AN',
-        'word_counts': alignment_data.get('word_counts'),
-        'has_vri': has_vri,
-        'has_bjt': has_bjt,
-        'has_thai': has_thai,
-        'stats': {
-            'total_positions': len(alignment),
-            'orthographic': 0,
-            'errors': 0,
-            'variants': 0,
-            'uncertain': 0,
-            'match': 0,
-            'other': 0
-        },
-        'errors': [],
-        'variants': [],
-        'uncertain': []
-    }
-
-    return _process_collation(collation, alignment, max_variants)
-
-
-def main_an(output_dir: Path):
-    """Main function for collating AN (Aṅguttara Nikāya)."""
-    sutta_ids = get_an_sutta_ids()
-    total_suttas = len(sutta_ids)
-
-    print("=" * 70)
-    print(f"Collating Variants: AN ({total_suttas} suttas)")
-    print("=" * 70)
-    print()
-
-    dpd = load_dpd_words()
-    print(f"DPD words loaded: {len(dpd):,}")
-    print("Note: VRI available for nipātas 1-4 only; nipātas 5-11 use GRETIL+SC")
-    print()
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    results = []
-    skipped = []
-    processed = 0
-    with_vri = 0
-    without_vri = 0
-    with_bjt = 0
-    without_bjt = 0
-    with_thai = 0
-    without_thai = 0
-
-    for sutta_id in sutta_ids:
-        processed += 1
-        if processed % 50 == 0 or processed <= 10:
-            print(f"Collating {sutta_id} ({processed}/{total_suttas})...", end=" ")
-
-        collation = collate_sutta_an(sutta_id)
-
-        if 'error' in collation:
-            if processed % 50 == 0 or processed <= 10:
-                print(f"SKIPPED: {collation['error']}")
-            skipped.append(sutta_id)
-            continue
-
-        if collation.get('has_vri'):
-            with_vri += 1
-        else:
-            without_vri += 1
-        if collation.get('has_bjt'):
-            with_bjt += 1
-        else:
-            without_bjt += 1
-        if collation.get('has_thai'):
-            with_thai += 1
-        else:
-            without_thai += 1
-
-        stats = collation['stats']
-        total = stats['total_positions']
-        match_pct = stats['match'] / total * 100 if total > 0 else 0
-
-        if processed % 50 == 0 or processed <= 10:
-            markers = ""
-            if collation.get('has_vri'):
-                markers += " [+VRI]"
-            if collation.get('has_bjt'):
-                markers += " [+BJT]"
-            if collation.get('has_thai'):
-                markers += " [+Thai]"
-            print(f"Match: {match_pct:.1f}%, Errors: {stats['errors']}, Variants: {stats['variants']}{markers}")
-
-        # Save collation - convert an1.1 to an1_1 for filename
-        safe_id = sutta_id.replace('.', '_')
-        output_file = output_dir / f"{safe_id}_collation.json"
-        with open(output_file, 'w', encoding='utf-8') as f:
-            json.dump(collation, f, indent=2, ensure_ascii=False)
-
-        results.append({
-            'sutta': sutta_id,
-            'has_vri': collation.get('has_vri', False),
-            'has_bjt': collation.get('has_bjt', False),
-            'has_thai': collation.get('has_thai', False),
-            'stats': stats
-        })
-
-    # Summary
-    print()
-    print("-" * 70)
-    print("Summary:")
-
-    total_errors = sum(r['stats']['errors'] for r in results)
-    total_variants = sum(r['stats']['variants'] for r in results)
-    total_uncertain = sum(r['stats']['uncertain'] for r in results)
-
-    print(f"  Suttas processed: {len(results)}/{total_suttas}")
-    print(f"    With VRI (nipātas 1-4): {with_vri}")
-    print(f"    Without VRI (nipātas 5-11): {without_vri}")
-    print(f"    With BJT: {with_bjt}")
-    print(f"    Without BJT: {without_bjt}")
-    print(f"    With Thai: {with_thai}")
-    print(f"    Without Thai: {without_thai}")
-    if skipped:
-        print(f"  Skipped (missing data): {len(skipped)} suttas")
-    print(f"  Total errors found: {total_errors}")
-    print(f"  Total variants recorded: {total_variants}")
-    print(f"  Total uncertain: {total_uncertain}")
-
-    # Save summary
-    summary_file = output_dir / "_collation_summary.json"
-    with open(summary_file, 'w', encoding='utf-8') as f:
-        json.dump({
-            'nikaya': 'AN',
-            'editions': {
-                'primary': 'PTS (GRETIL)',
-                'witnesses': ['SC (Mahāsaṅgīti)', 'VRI (CST, nipātas 1-4 only)',
-                              'BJT (Buddha Jayanti)', 'Thai (Syām Raṭṭha)']
-            },
-            'dpd_words': len(dpd),
-            'suttas_processed': len(results),
-            'suttas_with_vri': with_vri,
-            'suttas_without_vri': without_vri,
-            'suttas_with_bjt': with_bjt,
-            'suttas_without_bjt': without_bjt,
-            'suttas_with_thai': with_thai,
-            'suttas_without_thai': without_thai,
-            'suttas_skipped': len(skipped),
-            'skipped_ids': skipped[:100],
-            'suttas': results,
-            'totals': {
-                'errors': total_errors,
-                'variants': total_variants,
-                'uncertain': total_uncertain
-            }
-        }, f, indent=2, ensure_ascii=False)
-
-    print(f"\nOutput: {output_dir}")
 
 
 def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
@@ -1148,7 +738,7 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
                     continue
                 gretil = json.loads(gf.read_text())
                 raw_text = gretil.get('text', '')
-                combined_text.append(clean_gretil_text(raw_text))
+                combined_text.append(label_pages(clean_gretil_text(raw_text), gf.stem))
             if combined_text:
                 full_text = ' '.join(combined_text)
 
@@ -1156,7 +746,7 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
                 # GRETIL apadana.json contains both sections; split at "THERĪAPADĀNA ATHA"
                 # (hyphen removed by clean_gretil_text)
                 if gretil_name == 'apadana':
-                    theri_marker = re.search(r'THERĪAPADĀNA\s+ATHA', full_text, re.IGNORECASE)
+                    theri_marker = re.search(r'THERĪ-?APADĀNA\s+ATHA', full_text, re.IGNORECASE)
                     if theri_marker:
                         if sc_abbrev == 'tha-ap':
                             # Thera-Apadāna: use text before Therī section
@@ -1176,12 +766,16 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
                     'files': [f.name for f in gretil_files]
                 }
 
-    # VRI
+    # VRI (a code or a list of codes, concatenated in order)
     if vri_code:
-        vri_file = vri_dir / f"{vri_code}.json"
-        if vri_file.exists():
-            vri = json.loads(vri_file.read_text())
-            raw_text = vri.get('text', '')
+        codes = [vri_code] if isinstance(vri_code, str) else list(vri_code)
+        texts = []
+        for code in codes:
+            vri_file = vri_dir / f"{code}.json"
+            if vri_file.exists():
+                texts.append(json.loads(vri_file.read_text()).get('text', ''))
+        if texts:
+            raw_text = ' '.join(texts)
             data['vri'] = {
                 'text': clean_vri_text(raw_text),
                 'raw_text': raw_text,
@@ -1244,238 +838,117 @@ def load_text_data_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
                 'raw_text': raw_text,
             }
 
+    if sc_abbrev in ('tha-ap', 'thi-ap'):
+        for w in ('vri', 'bjt'):
+            if w in data:
+                data[w]['text'] = split_apadana(data[w]['text'], sc_abbrev)
+                data[w].pop('raw_text', None)
     return data
 
 
-def collate_text_kn(sc_abbrev: str, gretil_name: str, vri_code: str,
-                    bjt_name: str = None, thai_name: str = None,
-                    max_variants: int = 1000) -> dict:
-    """Collate a single KN text across editions."""
-    data = load_text_data_kn(sc_abbrev, gretil_name, vri_code, bjt_name=bjt_name,
-                             thai_name=thai_name)
+_THERI_APADANA_RE = re.compile(r'Ther[īi]\s*apad[āa]na\s*pāḷi', re.IGNORECASE)
 
-    # Determine required sources
-    has_vri = vri_code is not None and 'vri' in data
-    has_gretil = gretil_name is not None and 'gretil' in data
-    has_bjt = bjt_name is not None and 'bjt' in data
-    has_thai = thai_name is not None and 'thai' in data
 
-    if not has_gretil:
-        return {'error': 'Missing GRETIL source'}
-    if 'sc' not in data:
-        return {'error': 'Missing SC source'}
+def split_apadana(text: str, part: str) -> str:
+    """Thera-apadāna (part 'tha-ap') or Therī-apadāna ('thi-ap') from a text
+    holding the whole Apadāna, split at the Therī-apadāna heading (VRI
+    'Therīapadānapāḷi', BJT 'Therī apadāna pāḷi'). The text is returned whole,
+    with a warning, if the heading is missing."""
+    m = _THERI_APADANA_RE.search(text)
+    if not m:
+        warnings.warn(f"Therī-apadāna heading not found; {part} uses the whole Apadāna", UserWarning)
+        return text
+    return text[:m.start()].strip() if part == 'tha-ap' else text[m.start():].strip()
 
-    gretil_words = tokenize(data['gretil']['text'])
-    sc_words = tokenize(data['sc']['text'])
-    bjt_words = tokenize(data['bjt']['text']) if has_bjt else None
-    thai_words = tokenize(data['thai']['text']) if has_thai else None
 
-    if has_vri:
-        vri_words = tokenize(data['vri']['text'])
-        alignment = align_witnesses(gretil_words, sc_words, vri_words,
-                                    bjt_words=bjt_words, thai_words=thai_words)
+def _load_sc_canonical(collection: str, sc_name) -> dict | None:
+    """SC (Mahāsaṅgīti) text from data/canonical/<coll>/ with its segments, for
+    texts the loaders otherwise read from sc-parsed (Vinaya, Abhidhamma). The
+    segments give SuttaCentral locators and let headings be excluded.
+    sc_name: a file stem, a list of stems, or a stem prefix (yamaka -> yamaka1, yamaka2)."""
+    base = DATA_DIR / "canonical" / collection
+    names = [sc_name] if isinstance(sc_name, str) else list(sc_name or [])
+    files = []
+    for nm in names:
+        f = base / f"{nm}.json"
+        if f.exists():
+            files.append(f)
+        else:
+            files.extend(sorted(x for x in base.glob(f"{nm}*.json") if not x.name.startswith("_")))
+    segs = []
+    for f in files:
+        segs.extend(json.loads(f.read_text()).get("segments", []))
+    if not segs:
+        return None
+    return {"segments": segs, "text": clean_sc_segments(segs)}
+
+
+def order_sc_by_reference(segments: list, ref_text: str, k: int = 6) -> tuple:
+    """Put SuttaCentral text units (segment-id prefixes such as vb10, kv1.10,
+    pli-tv-bu-vb-pc12) into the order of a reference witness.
+
+    The SC Vinaya and Abhidhamma book files list their text units in lexical id
+    order (vb10..vb18, vb1..vb9; kv1.10 before kv1.1; Suttavibhaṅga rule classes
+    alphabetically), not in book order. Each unit is located in the reference
+    text (VRI, which transmits the same recension) by the first of its word
+    k-grams that occurs exactly once there; units are sorted by that position,
+    and units not found keep their relative order at the end. Segment order
+    within a unit is unchanged. Returns (segments, report)."""
+    from collections import Counter, OrderedDict
+    groups = OrderedDict()
+    for seg in segments:
+        groups.setdefault(seg.get("id", "").split(":")[0], []).append(seg)
+    ref = core.tokenize_witness(ref_text, "vri").keys
+    grams = Counter(tuple(ref[i:i + k]) for i in range(len(ref) - k + 1))
+    first = {}
+    for i in range(len(ref) - k + 1):
+        g = tuple(ref[i:i + k])
+        if grams[g] == 1:
+            first[g] = i
+    placed, unplaced = [], []
+    for n, (prefix, segs) in enumerate(groups.items()):
+        keys = core.tokenize_witness(clean_sc_segments(segs), "sc").keys
+        pos = None
+        for i in range(0, max(0, len(keys) - k + 1)):
+            g = tuple(keys[i:i + k])
+            if g in first:
+                pos = first[g] - i
+                break
+        (placed if pos is not None else unplaced).append((pos if pos is not None else 0, n, prefix, segs))
+    placed.sort(key=lambda x: (x[0], x[1]))
+    order = placed + unplaced
+    out = [seg for _, _, _, segs in order for seg in segs]
+    moved = sum(1 for a, b in zip([p for _, _, p, _ in order], groups.keys()) if a != b)
+    return out, {"units": len(groups), "reordered_positions": moved,
+                 "not_found_in_reference": [p for _, _, p, _ in unplaced]}
+
+
+def _natural_key(prefix: str):
+    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", prefix)]
+
+
+def _reorder_sc(data: dict) -> dict:
+    """Book order for the SC units of a Vinaya or Abhidhamma book: natural id order
+    (vb1 .. vb18; kv1.1 .. kv1.10), which is SuttaCentral's numbering of the book;
+    for the Suttavibhaṅga, whose ids name rule classes (pj, ss, ay, np, pc, pd, sk,
+    as), the order of the VRI text (order_sc_by_reference)."""
+    sc = data.get("sc")
+    if not (sc and sc.get("segments")):
+        return data
+    segs = sc["segments"]
+    if any("-vb-" in seg.get("id", "") for seg in segs) and data.get("vri", {}).get("text"):
+        segs, rep = order_sc_by_reference(segs, data["vri"]["text"])
+        rep["method"] = "content (VRI)"
     else:
-        # Two-way alignment only
-        alignment = align_word_sequences(gretil_words, sc_words)
-        alignment = [
-            {
-                'gretil': a.get('word1'),
-                'gretil_idx': a.get('idx1'),
-                'sc': a.get('word2'),
-                'sc_idx': a.get('idx2'),
-                'vri': None,
-                'vri_idx': None,
-                'sc_match': a.get('type'),
-                'vri_match': None,
-                'bjt': None,
-                'bjt_idx': None,
-                'bjt_match': None,
-                'thai': None,
-                'thai_idx': None,
-                'thai_match': None
-            }
-            for a in alignment
-        ]
-        # If BJT available but no VRI, add BJT via pairwise alignment
-        if bjt_words:
-            gretil_bjt = align_word_sequences(gretil_words, bjt_words)
-            bjt_map = {a['idx1']: a for a in gretil_bjt if a.get('idx1') is not None}
-            for pos in alignment:
-                gi = pos.get('gretil_idx')
-                if gi is not None and gi in bjt_map:
-                    bm = bjt_map[gi]
-                    pos['bjt'] = bm.get('word2')
-                    pos['bjt_idx'] = bm.get('idx2')
-                    pos['bjt_match'] = bm.get('type')
-        # If Thai available but no VRI, add Thai via pairwise alignment
-        if thai_words:
-            gretil_thai = align_word_sequences(gretil_words, thai_words)
-            thai_map = {a['idx1']: a for a in gretil_thai if a.get('idx1') is not None}
-            for pos in alignment:
-                gi = pos.get('gretil_idx')
-                if gi is not None and gi in thai_map:
-                    tm = thai_map[gi]
-                    pos['thai'] = tm.get('word2')
-                    pos['thai_idx'] = tm.get('idx2')
-                    pos['thai_match'] = tm.get('type')
-
-    collation = {
-        'text': sc_abbrev,
-        'nikaya': 'KN',
-        'word_counts': {
-            'gretil': len(gretil_words),
-            'sc': len(sc_words),
-            'vri': len(tokenize(data['vri']['text'])) if has_vri else 0,
-            'bjt': len(bjt_words) if bjt_words else 0,
-            'thai': len(thai_words) if thai_words else 0
-        },
-        'has_vri': has_vri,
-        'has_bjt': has_bjt,
-        'has_thai': has_thai,
-        'stats': {
-            'total_positions': len(alignment),
-            'orthographic': 0,
-            'errors': 0,
-            'variants': 0,
-            'uncertain': 0,
-            'match': 0,
-            'other': 0
-        },
-        'errors': [],
-        'variants': [],
-        'uncertain': []
-    }
-
-    return _process_collation(collation, alignment, max_variants)
-
-
-def main_kn(output_dir: Path):
-    """Main function for collating KN (Khuddaka Nikāya)."""
-    # Filter to texts with at least GRETIL source
-    available_texts = [(sc, gr, vri, bjt, thai) for sc, gr, vri, bjt, thai in KN_TEXTS if gr is not None]
-    total_texts = len(available_texts)
-
-    print("=" * 70)
-    print(f"Collating Variants: KN ({total_texts} texts)")
-    print("=" * 70)
-    print()
-
-    dpd = load_dpd_words()
-    print(f"DPD words loaded: {len(dpd):,}")
-    print()
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    results = []
-    skipped = []
-    with_vri = 0
-    without_vri = 0
-    with_bjt = 0
-    without_bjt = 0
-    with_thai = 0
-    without_thai = 0
-
-    for sc_abbrev, gretil_name, vri_code, bjt_name, thai_name in available_texts:
-        print(f"Collating {sc_abbrev.upper()} ({gretil_name})...", end=" ")
-
-        collation = collate_text_kn(sc_abbrev, gretil_name, vri_code,
-                                    bjt_name=bjt_name, thai_name=thai_name)
-
-        if 'error' in collation:
-            print(f"SKIPPED: {collation['error']}")
-            skipped.append(sc_abbrev)
-            continue
-
-        if collation.get('has_vri'):
-            with_vri += 1
-        else:
-            without_vri += 1
-        if collation.get('has_bjt'):
-            with_bjt += 1
-        else:
-            without_bjt += 1
-        if collation.get('has_thai'):
-            with_thai += 1
-        else:
-            without_thai += 1
-
-        stats = collation['stats']
-        total = stats['total_positions']
-        match_pct = stats['match'] / total * 100 if total > 0 else 0
-
-        markers = ""
-        if collation.get('has_vri'):
-            markers += " [+VRI]"
-        if collation.get('has_bjt'):
-            markers += " [+BJT]"
-        if collation.get('has_thai'):
-            markers += " [+Thai]"
-        print(f"Match: {match_pct:.1f}%, Errors: {stats['errors']}, Variants: {stats['variants']}{markers}")
-
-        # Save collation
-        output_file = output_dir / f"{sc_abbrev}_collation.json"
-        with open(output_file, 'w', encoding='utf-8') as f:
-            json.dump(collation, f, indent=2, ensure_ascii=False)
-
-        results.append({
-            'text': sc_abbrev,
-            'gretil_name': gretil_name,
-            'has_vri': collation.get('has_vri', False),
-            'has_bjt': collation.get('has_bjt', False),
-            'has_thai': collation.get('has_thai', False),
-            'stats': stats
-        })
-
-    # Summary
-    print()
-    print("-" * 70)
-    print("Summary:")
-
-    total_errors = sum(r['stats']['errors'] for r in results)
-    total_variants = sum(r['stats']['variants'] for r in results)
-    total_uncertain = sum(r['stats']['uncertain'] for r in results)
-
-    print(f"  Texts processed: {len(results)}/{total_texts}")
-    print(f"    With VRI: {with_vri}")
-    print(f"    Without VRI: {without_vri}")
-    print(f"    With BJT: {with_bjt}")
-    print(f"    Without BJT: {without_bjt}")
-    print(f"    With Thai: {with_thai}")
-    print(f"    Without Thai: {without_thai}")
-    if skipped:
-        print(f"  Skipped (missing data): {skipped}")
-    print(f"  Total errors found: {total_errors}")
-    print(f"  Total variants recorded: {total_variants}")
-    print(f"  Total uncertain: {total_uncertain}")
-
-    # Save summary
-    summary_file = output_dir / "_collation_summary.json"
-    with open(summary_file, 'w', encoding='utf-8') as f:
-        json.dump({
-            'nikaya': 'KN',
-            'editions': {
-                'primary': 'PTS (GRETIL)',
-                'witnesses': ['SC (Mahāsaṅgīti)', 'VRI (CST)',
-                              'BJT (Buddha Jayanti)', 'Thai (Syām Raṭṭha)']
-            },
-            'dpd_words': len(dpd),
-            'texts_processed': len(results),
-            'texts_with_vri': with_vri,
-            'texts_without_vri': without_vri,
-            'texts_with_bjt': with_bjt,
-            'texts_without_bjt': without_bjt,
-            'texts_with_thai': with_thai,
-            'texts_without_thai': without_thai,
-            'texts_skipped': skipped,
-            'texts': results,
-            'totals': {
-                'errors': total_errors,
-                'variants': total_variants,
-                'uncertain': total_uncertain
-            }
-        }, f, indent=2, ensure_ascii=False)
-
-    print(f"\nOutput: {output_dir}")
+        from collections import OrderedDict
+        groups = OrderedDict()
+        for seg in segs:
+            groups.setdefault(seg.get("id", "").split(":")[0], []).append(seg)
+        keys = sorted(groups, key=_natural_key)
+        segs = [x for k in keys for x in groups[k]]
+        rep = {"method": "natural id order", "units": len(keys)}
+    data["sc"] = {"segments": segs, "text": clean_sc_segments(segs), "order_report": rep}
+    return data
 
 
 def load_text_data_vinaya(name: str, gretil_name: str, vri_codes: list,
@@ -1497,8 +970,9 @@ def load_text_data_vinaya(name: str, gretil_name: str, vri_codes: list,
             gretil = json.loads(gretil_file.read_text())
             raw_text = gretil.get('text', '')
             data['gretil'] = {
-                'text': clean_gretil_text(raw_text),
+                'text': label_pages(clean_gretil_text(raw_text), gretil_name),
                 'raw_text': raw_text,
+                'volume': gretil.get('volume'),
             }
 
     # VRI (may be multiple files to concatenate)
@@ -1516,8 +990,11 @@ def load_text_data_vinaya(name: str, gretil_name: str, vri_codes: list,
                 'raw_text': raw_text,
             }
 
-    # SC
-    if sc_name:
+    # SC: canonical segments if available, else the sc-parsed text
+    sc_canon = _load_sc_canonical("vinaya", sc_name) if sc_name else None
+    if sc_canon:
+        data['sc'] = sc_canon
+    elif sc_name:
         sc_file = sc_dir / f"{sc_name}.json"
         if sc_file.exists():
             sc = json.loads(sc_file.read_text())
@@ -1557,223 +1034,6 @@ def load_text_data_vinaya(name: str, gretil_name: str, vri_codes: list,
     return data
 
 
-def collate_text_vinaya(name: str, gretil_name: str, vri_codes: list,
-                        sc_name: str = None, bjt_name: str = None,
-                        thai_name: str = None,
-                        max_variants: int = 1000) -> dict:
-    """Collate a Vinaya text across all available witnesses (up to 5)."""
-    data = load_text_data_vinaya(name, gretil_name, vri_codes, sc_name,
-                                 bjt_name, thai_name)
-
-    if 'gretil' not in data:
-        return {'error': 'Missing GRETIL source'}
-
-    has_vri = bool(vri_codes) and 'vri' in data
-    has_sc = 'sc' in data
-    has_bjt = 'bjt' in data
-    has_thai = 'thai' in data
-
-    gretil_words = tokenize(data['gretil']['text'])
-    sc_words = tokenize(data['sc']['text']) if has_sc else None
-    vri_words = tokenize(data['vri']['text']) if has_vri else None
-    bjt_words = tokenize(data['bjt']['text']) if has_bjt else None
-    thai_words = tokenize(data['thai']['text']) if has_thai else None
-
-    # Use full multi-way alignment when SC is available
-    if has_sc and has_vri:
-        alignment = align_witnesses(gretil_words, sc_words, vri_words,
-                                    bjt_words=bjt_words, thai_words=thai_words)
-    elif has_vri:
-        # Fallback: GRETIL-VRI pairwise, add BJT/Thai if available
-        raw_align = align_word_sequences(gretil_words, vri_words)
-        alignment = [
-            {
-                'gretil': a.get('word1'),
-                'gretil_idx': a.get('idx1'),
-                'vri': a.get('word2'),
-                'vri_idx': a.get('idx2'),
-                'sc': None, 'sc_idx': None,
-                'bjt': None, 'bjt_idx': None,
-                'thai': None, 'thai_idx': None,
-                'vri_match': a.get('type'),
-                'sc_match': None, 'bjt_match': None, 'thai_match': None
-            }
-            for a in raw_align
-        ]
-        # Add BJT via pairwise alignment if available
-        if bjt_words:
-            bjt_align = align_word_sequences(gretil_words, bjt_words)
-            bjt_map = {}
-            for a in bjt_align:
-                idx = a.get('idx1')
-                if idx is not None:
-                    bjt_map[idx] = a
-            for pos in alignment:
-                idx = pos.get('gretil_idx')
-                if idx in bjt_map:
-                    pos['bjt'] = bjt_map[idx]['word2']
-                    pos['bjt_idx'] = bjt_map[idx].get('idx2')
-                    pos['bjt_match'] = bjt_map[idx]['type']
-        # Add Thai via pairwise alignment if available
-        if thai_words:
-            thai_align = align_word_sequences(gretil_words, thai_words)
-            thai_map = {}
-            for a in thai_align:
-                idx = a.get('idx1')
-                if idx is not None:
-                    thai_map[idx] = a
-            for pos in alignment:
-                idx = pos.get('gretil_idx')
-                if idx in thai_map:
-                    pos['thai'] = thai_map[idx]['word2']
-                    pos['thai_idx'] = thai_map[idx].get('idx2')
-                    pos['thai_match'] = thai_map[idx]['type']
-    else:
-        return {'error': 'Missing VRI source'}
-
-    collation = {
-        'text': name,
-        'pitaka': 'Vinaya',
-        'word_counts': {
-            'gretil': len(gretil_words),
-            'vri': len(vri_words) if vri_words else 0,
-            'sc': len(sc_words) if sc_words else 0,
-            'bjt': len(bjt_words) if bjt_words else 0,
-            'thai': len(thai_words) if thai_words else 0,
-        },
-        'has_vri': has_vri,
-        'has_sc': has_sc,
-        'has_bjt': has_bjt,
-        'has_thai': has_thai,
-        'stats': {
-            'total_positions': len(alignment),
-            'orthographic': 0,
-            'errors': 0,
-            'variants': 0,
-            'uncertain': 0,
-            'match': 0,
-            'other': 0
-        },
-        'errors': [],
-        'variants': [],
-        'uncertain': []
-    }
-
-    return _process_collation(collation, alignment, max_variants)
-
-
-def main_vinaya(output_dir: Path):
-    """Main function for collating Vinaya Piṭaka."""
-    available_texts = [(n, gr, vri, sc, bjt, thai)
-                       for n, gr, vri, sc, bjt, thai in VINAYA_TEXTS
-                       if gr is not None]
-    total_texts = len(available_texts)
-
-    print("=" * 70)
-    print(f"Collating Variants: Vinaya ({total_texts} texts)")
-    print("Witnesses: GRETIL (PTS), VRI (CST), SC (Mahāsaṅgīti), BJT, Thai")
-    print("=" * 70)
-    print()
-
-    dpd = load_dpd_words()
-    print(f"DPD words loaded: {len(dpd):,}")
-    print()
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    results = []
-    skipped = []
-    with_vri = 0
-    without_vri = 0
-    with_thai = 0
-    without_thai = 0
-
-    for name, gretil_name, vri_codes, sc_name, bjt_name, thai_name in available_texts:
-        print(f"Collating {name.upper()} ({gretil_name})...", end=" ")
-
-        collation = collate_text_vinaya(name, gretil_name, vri_codes,
-                                         sc_name, bjt_name, thai_name)
-
-        if 'error' in collation:
-            print(f"SKIPPED: {collation['error']}")
-            skipped.append(name)
-            continue
-
-        if collation.get('has_vri'):
-            with_vri += 1
-        else:
-            without_vri += 1
-        if collation.get('has_thai'):
-            with_thai += 1
-        else:
-            without_thai += 1
-
-        stats = collation['stats']
-        total = stats['total_positions']
-        match_pct = stats['match'] / total * 100 if total > 0 else 0
-
-        markers = ""
-        if collation.get('has_thai'):
-            markers += " [+Thai]"
-        print(f"Match: {match_pct:.1f}%, Errors: {stats['errors']}, Variants: {stats['variants']}{markers}")
-
-        # Save collation
-        output_file = output_dir / f"{name}_collation.json"
-        with open(output_file, 'w', encoding='utf-8') as f:
-            json.dump(collation, f, indent=2, ensure_ascii=False)
-
-        results.append({
-            'text': name,
-            'gretil_name': gretil_name,
-            'has_vri': collation.get('has_vri', False),
-            'has_thai': collation.get('has_thai', False),
-            'stats': stats
-        })
-
-    # Summary
-    print()
-    print("-" * 70)
-    print("Summary:")
-
-    total_errors = sum(r['stats']['errors'] for r in results)
-    total_variants = sum(r['stats']['variants'] for r in results)
-    total_uncertain = sum(r['stats']['uncertain'] for r in results)
-
-    print(f"  Texts processed: {len(results)}/{total_texts}")
-    print(f"    With VRI: {with_vri}")
-    print(f"    With Thai: {with_thai}")
-    if skipped:
-        print(f"  Skipped (missing VRI): {skipped}")
-    print(f"  Total errors found: {total_errors}")
-    print(f"  Total variants recorded: {total_variants}")
-    print(f"  Total uncertain: {total_uncertain}")
-
-    # Save summary
-    summary_file = output_dir / "_collation_summary.json"
-    with open(summary_file, 'w', encoding='utf-8') as f:
-        json.dump({
-            'pitaka': 'Vinaya',
-            'editions': {
-                'primary': 'PTS (GRETIL)',
-                'witnesses': ['VRI (CST)', 'SC (Mahāsaṅgīti)', 'BJT',
-                              'Thai (Syām Raṭṭha)'],
-            },
-            'dpd_words': len(dpd),
-            'texts_processed': len(results),
-            'texts_with_vri': with_vri,
-            'texts_with_thai': with_thai,
-            'texts_skipped': skipped,
-            'texts': results,
-            'totals': {
-                'errors': total_errors,
-                'variants': total_variants,
-                'uncertain': total_uncertain
-            }
-        }, f, indent=2, ensure_ascii=False)
-
-    print(f"\nOutput: {output_dir}")
-
-
 def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
                               sc_name: str = None, bjt_name=None,
                               thai_name=None) -> dict:
@@ -1793,8 +1053,11 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
             gretil = json.loads(gretil_file.read_text())
             raw_text = gretil.get('text', '')
             data['gretil'] = {
-                'text': clean_gretil_text(raw_text),
+                'text': label_pages(dense_abbreviations(clean_gretil_text(raw_text))
+                                    if name in DENSE_ABBREVIATION_BOOKS else clean_gretil_text(raw_text),
+                                    gretil_name),
                 'raw_text': raw_text,
+                'volume': gretil.get('volume'),
             }
         else:
             # Try glob for multi-file texts
@@ -1804,7 +1067,9 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
                 combined_text = []
                 for gf in gretil_files:
                     g = json.loads(gf.read_text())
-                    combined_text.append(clean_gretil_text(g.get('text', '')))
+                    c = clean_gretil_text(g.get('text', ''))
+                    c = dense_abbreviations(c) if name in DENSE_ABBREVIATION_BOOKS else c
+                    combined_text.append(label_pages(c, gf.stem))
                 data['gretil'] = {
                     'text': ' '.join(combined_text),
                     'files': [f.name for f in gretil_files]
@@ -1825,8 +1090,11 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
                 'raw_text': raw_text,
             }
 
-    # SC (may be single file or multi-file via glob)
-    if sc_name:
+    # SC: canonical segments if available, else sc-parsed (single file or multi-file via glob)
+    sc_canon = _load_sc_canonical("abhidhamma", sc_name) if sc_name else None
+    if sc_canon:
+        data['sc'] = sc_canon
+    elif sc_name:
         sc_names = [sc_name] if isinstance(sc_name, str) else sc_name
         sc_file = sc_dir / f"{sc_names[0]}.json"
         if len(sc_names) == 1 and sc_file.exists():
@@ -1869,7 +1137,7 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
         if bjt_texts:
             raw_text = ' '.join(bjt_texts)
             data['bjt'] = {
-                'text': clean_bjt_text(raw_text),
+                'text': clean_bjt_text(raw_text, kathavatthu=(name == 'kathavatthu')),
                 'raw_text': raw_text,
             }
 
@@ -1887,974 +1155,501 @@ def load_text_data_abhidhamma(name: str, gretil_name: str, vri_codes: list,
     return data
 
 
-def collate_text_abhidhamma(name: str, gretil_name: str, vri_codes: list,
-                            sc_name: str = None, bjt_name=None,
-                            thai_name=None,
-                            max_variants: int = 1000) -> dict:
-    """Collate an Abhidhamma text across all available witnesses (up to 5)."""
-    data = load_text_data_abhidhamma(name, gretil_name, vri_codes, sc_name,
-                                      bjt_name, thai_name)
 
-    if 'gretil' not in data:
-        return {'error': 'Missing GRETIL source'}
 
-    has_vri = bool(vri_codes) and 'vri' in data
-    has_sc = 'sc' in data
-    has_bjt = 'bjt' in data
-    has_thai = 'thai' in data
+# ==================== Collation of one text ====================
 
-    gretil_words = tokenize(data['gretil']['text'])
-    sc_words = tokenize(data['sc']['text']) if has_sc else None
-    vri_words = tokenize(data['vri']['text']) if has_vri else None
-    bjt_words = tokenize(data['bjt']['text']) if has_bjt else None
-    thai_words = tokenize(data['thai']['text']) if has_thai else None
+def realign_sc_segments(segments: list, joined_keys: list):
+    """(segment id per joined SC token, (heading mask, title gaps)) when the
+    segment-wise tokenization does not match the joined text token for token:
+    the per-segment keys are matched to the joined keys (difflib), unmatched
+    joined tokens take the segment of the token before them."""
+    import difflib
+    hs = heading_segments()
+    seg_keys, seg_ids, order = [], [], {}
+    excluded = []
+    for k, seg in enumerate(segments):
+        sid = seg.get("id", "")
+        order[sid] = k
+        if is_sc_heading(sid):
+            excluded.append(k)
+            continue
+        if not seg.get("pali"):
+            continue
+        for key in core.tokenize_witness(sc_pali(seg), "sc").keys:
+            seg_keys.append(key)
+            seg_ids.append(sid)
+    out = [None] * len(joined_keys)
+    sm = difflib.SequenceMatcher(a=seg_keys, b=joined_keys, autojunk=False)
+    for a0, b0, size in sm.get_matching_blocks():
+        for d in range(size):
+            out[b0 + d] = seg_ids[a0 + d]
+    last = seg_ids[0] if seg_ids else ""
+    for i, sid in enumerate(out):
+        if sid is None:
+            out[i] = last
+        else:
+            last = sid
+    mask = [sid in hs for sid in out]
+    gaps = set()
+    prev = -1
+    for i, sid in enumerate(out):
+        cur = order.get(sid, prev)
+        if any(prev < x < cur for x in excluded):
+            gaps.add(i)
+        prev = max(prev, cur)
+    if any(x > prev for x in excluded):
+        gaps.add(len(out))
+    gaps.add(len(out))
+    return out, (mask, gaps)
 
-    # Use full multi-way alignment when SC is available
-    if has_sc and has_vri:
-        alignment = align_witnesses(gretil_words, sc_words, vri_words,
-                                    bjt_words=bjt_words, thai_words=thai_words)
-    elif has_vri:
-        # Fallback: GRETIL-VRI pairwise, add BJT/Thai if available
-        raw_align = align_word_sequences(gretil_words, vri_words)
-        alignment = [
-            {
-                'gretil': a.get('word1'),
-                'gretil_idx': a.get('idx1'),
-                'vri': a.get('word2'),
-                'vri_idx': a.get('idx2'),
-                'sc': None, 'sc_idx': None,
-                'bjt': None, 'bjt_idx': None,
-                'thai': None, 'thai_idx': None,
-                'vri_match': a.get('type'),
-                'sc_match': None, 'bjt_match': None, 'thai_match': None
-            }
-            for a in raw_align
-        ]
-        if bjt_words:
-            bjt_align = align_word_sequences(gretil_words, bjt_words)
-            bjt_map = {}
-            for a in bjt_align:
-                idx = a.get('idx1')
-                if idx is not None:
-                    bjt_map[idx] = a
-            for pos in alignment:
-                idx = pos.get('gretil_idx')
-                if idx in bjt_map:
-                    pos['bjt'] = bjt_map[idx]['word2']
-                    pos['bjt_idx'] = bjt_map[idx].get('idx2')
-                    pos['bjt_match'] = bjt_map[idx]['type']
-        if thai_words:
-            thai_align = align_word_sequences(gretil_words, thai_words)
-            thai_map = {}
-            for a in thai_align:
-                idx = a.get('idx1')
-                if idx is not None:
-                    thai_map[idx] = a
-            for pos in alignment:
-                idx = pos.get('gretil_idx')
-                if idx in thai_map:
-                    pos['thai'] = thai_map[idx]['word2']
-                    pos['thai_idx'] = thai_map[idx].get('idx2')
-                    pos['thai_match'] = thai_map[idx]['type']
+
+def sc_token_segments(segments: list):
+    """SC segment id of every SC token (same tokenization as the joined text)."""
+    ids = []
+    for seg in segments:
+        sid = seg.get("id", "")
+        if is_sc_heading(sid) or not seg.get("pali"):
+            continue
+        ids.extend([sid] * len(core.tokenize_witness(sc_pali(seg), "sc")))
+    return ids
+
+
+_HEADING_SEGS = None
+
+
+def heading_segments() -> frozenset:
+    """SC segment ids marked as headings or uddāna in the bilara-data HTML
+    templates (data/sc-markup/heading_segments.json, written by
+    scripts/extract_sc_heading_segments.py); empty if the file is missing."""
+    global _HEADING_SEGS
+    if _HEADING_SEGS is None:
+        f = DATA_DIR / "sc-markup" / "heading_segments.json"
+        _HEADING_SEGS = frozenset(json.loads(f.read_text())["segments"]) if f.exists() else frozenset()
+    return _HEADING_SEGS
+
+
+def sc_heading_markers(segments: list):
+    """(mask, gaps) for the SC token stream of sc_token_segments: mask[i] is
+    True when token i lies in a heading or uddāna segment by the HTML markup;
+    gaps holds the token positions where an SC title segment that is not
+    collated (is_sc_heading) stood, i.e. where the other witnesses' version of
+    that title is aligned against nothing in M."""
+    hs = heading_segments()
+    mask, gaps = [], set()
+    for seg in segments:
+        sid = seg.get("id", "")
+        if is_sc_heading(sid):
+            gaps.add(len(mask))
+            continue
+        if not seg.get("pali"):
+            continue
+        mask.extend([sid in hs] * len(core.tokenize_witness(sc_pali(seg), "sc")))
+    # the end of the unit: what the other witnesses have after M's last word is
+    # the next text's title leaking in at the unit boundary (an10.215 Ce
+    # 'Saṃsappaniyapariyāyasuttaṃ')
+    gaps.add(len(mask))
+    return mask, gaps
+
+
+# ==================== Concordance units (DN, MN, SN, AN) ====================
+
+UNIT_COLLECTIONS = ("dn", "mn", "sn", "an")
+NEIGHBOUR_WORDS = 80   # long boundary differences reach about 30 words
+# Texts collated but left out of corpus statistics, with the reason.
+EXCLUDED_FROM_STATS = {
+    ("kn", "cnd"): "GRETIL PTS Cullaniddesa has Part I only (the Suttanipāta verses); "
+                   "Part II is not in the digitization",
+}
+
+
+def _witness_units():
+    """src/witness_units.py (data branch) reading from this module's DATA_DIR."""
+    import witness_units as wu
+    if wu.DATA_DIR != DATA_DIR:
+        wu.DATA_DIR = DATA_DIR
+        wu.concordance.cache_clear()
+        wu._file_text.cache_clear()
+        wu._sc_index.cache_clear()
+    return wu
+
+
+def unit_ids(collection: str) -> list:
+    """Unit ids (SuttaCentral sutta ids, PTS numbering) from data/concordance/<coll>.json."""
+    return _witness_units().unit_ids(collection)
+
+
+def load_unit(collection: str, unit_id: str) -> dict:
+    """Witness texts of one unit through the content-verified concordance."""
+    return _witness_units().load_unit(collection, unit_id)
+
+
+def _unit_page_start(collection: str, unit_id: str):
+    """('A ii ', 156): the volume from the concordance's PTS reference ('A ii
+    1–241', the range of the GRETIL volume file) and the page in force where
+    the unit begins in that file (the last page marker before the unit's
+    span), so that entries before the unit's first page break do not all cite
+    the volume's first page."""
+    wu = _witness_units()
+    rec = wu.concordance(collection)["units"].get(unit_id, {})
+    m = re.match(r"([A-Z][a-z]*)\s+([ivxl]+)\s+(\d+)", rec.get("pts") or "")
+    if not m:
+        return ("", None)
+    prefix, page = f"{m.group(1)} {m.group(2)} ", m.group(3)
+    spans = (rec.get("gretil") or {}).get("spans") or []
+    if spans:
+        # the span in the volume file the concordance names (DN 14's first span
+        # is the end of the D i file; its text starts in the D ii file)
+        vol_n = _ROMAN.get(m.group(2))
+        chosen = next((sp for sp in spans if vol_n and re.search(rf"_vol{vol_n}\.json$", sp[0])), spans[0])
+        f, s0 = chosen[0], chosen[1]
+        full = wu._file_text(f)
+        head = full[:s0]
+        best = -1
+        for rx in (_PAGE_RE, _RECTO_RE, _VERSO_RE):
+            for pm in rx.finditer(head):
+                if pm.start() > best:
+                    best, page = pm.start(), str(int(pm.group(1)))
+        # the page marker before the unit can belong to the previous volume
+        # (DN 14 opens D ii, but the file's preceding marker is D i 253): if the
+        # next marker after the unit start is lower, the unit begins on the
+        # page before that one
+        nxt = None
+        for rx in (_PAGE_RE,):
+            m2 = rx.search(full, s0)
+            if m2:
+                nxt = int(m2.group(1))
+        if nxt is not None and nxt < int(page):
+            page = str(max(1, nxt - 1))
+    return (prefix, page)
+
+
+def _neighbour_keys(collection: str, unit_id: str) -> dict:
+    """{witness: (last words of the previous unit, first words of the next unit)}."""
+    ids = unit_ids(collection)
+    try:
+        i = ids.index(unit_id)
+    except ValueError:
+        return {}
+    out = {}
+    for j, slot in ((i - 1, 0), (i + 1, 1)):
+        if not 0 <= j < len(ids):
+            continue
+        data = _marked(load_unit(collection, ids[j]))
+        for k, v in data.items():
+            if k not in LOADER_TO_WITNESS:
+                continue
+            w = LOADER_TO_WITNESS[k]
+            keys = core.tokenize_witness(v.get("text", ""), w).keys
+            pair = out.setdefault(w, [(), ()])
+            pair[slot] = tuple(keys[-NEIGHBOUR_WORDS:]) if slot == 0 else tuple(keys[:NEIGHBOUR_WORDS])
+    return {w: tuple(p) for w, p in out.items()}
+
+
+def collate_unit(collection: str, unit_id: str) -> dict:
+    """Collate one DN/MN/SN/AN unit loaded through the concordance."""
+    data = load_unit(collection, unit_id)
+    if not data:
+        return {"error": f"unit {unit_id} not in concordance"}
+    if "gretil" not in data:
+        return {"error": "PTS (GRETIL) text absent for this unit (concordance)"}
+    prefix, first_page = _unit_page_start(collection, unit_id)
+    if first_page is not None:
+        data["gretil"] = dict(data["gretil"], text=_sentinel(first_page) + data["gretil"]["text"])
+    res = collate_loaded(unit_id.replace(".", "_"), collection, data, page_prefix=prefix,
+                         neighbours=_neighbour_keys(collection, unit_id),
+                         next_title=_next_unit_title(collection, unit_id))
+    if "error" not in res:
+        res["unit"] = unit_id
+        res["concordance_scores"] = {LOADER_TO_WITNESS[k]: v.get("score") for k, v in data.items()
+                                     if k in LOADER_TO_WITNESS and v.get("score") is not None}
+    return res
+
+
+# ==================== Collation of one text ====================
+
+def _marked(data: dict) -> dict:
+    """Uniform peyyāla notation in every witness (src/peyyala.py, idempotent)."""
+    import peyyala
+    out = {}
+    for k, v in data.items():
+        if k in LOADER_TO_WITNESS and isinstance(v, dict) and v.get("text"):
+            t = peyyala.mark(v["text"], k)
+            if k in ("vri", "bjt", "thai"):
+                t = mark_nidana(t)
+            v = dict(v, text=t)
+        out[k] = v
+    return out
+
+
+# Places named in nidāna formulas. 'Sāvatthi nidānaṃ' / 'Sāvatthinidānaṃ'
+# stands for the written-out opening (Tena samayena … Sāvatthiyaṃ viharati …).
+_NIDANA_PLACES = (r"(?:sāvatthi|sāvatthī|sāvatthiyaṃ|rājagaha|rājagahe|rājagahaṃ|vesāli|vesāliyaṃ|"
+                  r"kapilavatthu|kosambi|kosambiyaṃ|bārāṇasi|bārāṇasiyaṃ|campā|campāyaṃ|ālavi|āḷavi|"
+                  r"sāketa|sākete|kammāsadhamma|nāḷandā|pāṭaliputta|kusinārā|uruvelā|gayā)")
+_NIDANA_RE = re.compile(r"(?<![^\W\d_])(" + _NIDANA_PLACES + r")[\s-]*nidānaṃ(?![^\W\d_])", re.IGNORECASE)
+
+
+def mark_nidana(text: str) -> str:
+    """The stock abbreviation of the opening, 'Sāvatthi nidānaṃ', in Be, Ce,
+    and Se: the place name stays, 'nidānaṃ' becomes the peyyāla marker."""
+    return _NIDANA_RE.sub(lambda m: m.group(1) + " …pe… ", text)
+
+
+def _next_unit_title(collection: str, unit_id: str):
+    """M's title of the next unit (its last uncollated title segment), or None."""
+    ids = unit_ids(collection)
+    try:
+        i = ids.index(unit_id)
+    except ValueError:
+        return None
+    if i + 1 >= len(ids):
+        return None
+    segs = _witness_units()._sc_index(collection).get(ids[i + 1]) or []
+    titles = [sc_pali(sg) for sg in segs if is_sc_heading(sg.get("id", "")) and sc_pali(sg)]
+    return titles[-1] if titles else None
+
+
+def collate_loaded(text_id: str, collection: str, data: dict, page_prefix: str = "",
+                   neighbours: dict = None, hub: str = None, next_title: str = None) -> dict:
+    """Collate the loaded witness texts of one unit."""
+    data = _marked(data)
+    present = {LOADER_TO_WITNESS[k]: v for k, v in data.items() if k in LOADER_TO_WITNESS}
+    if "pts" not in present:
+        return {"error": "Missing PTS (GRETIL) source"}
+    if len(present) < 2:
+        return {"error": "No witness besides PTS"}
+    toks = {w: core.tokenize_witness(v.get("text", ""), w) for w, v in present.items()}
+    toks = {w: t for w, t in toks.items() if len(t) or w == "pts"}
+    if len(toks) < 2:
+        return {"error": "No witness besides PTS has text"}
+    sc_segments = None
+    sc_realigned = False
+    sc_heading = None
+    if "sc" in present and present["sc"].get("segments") and "sc" in toks:
+        sc_segments = sc_token_segments(present["sc"]["segments"])
+        if len(sc_segments) == len(toks["sc"]):
+            sc_heading = sc_heading_markers(present["sc"]["segments"])
+        else:
+            # the segment-wise and the joined tokenization differ (a word split
+            # or joined across a segment boundary): map the segment ids onto the
+            # joined tokens instead of dropping the map (DN 7)
+            sc_segments, sc_heading = realign_sc_segments(present["sc"]["segments"], toks["sc"].keys)
+            sc_realigned = True
+    res = core.collate_tokens(toks, base="pts", dpd=get_dpd(), sc_segments=sc_segments,
+                              page_prefix=page_prefix, neighbours=neighbours, hub=hub,
+                              sc_heading=sc_heading,
+                              dense_abbreviation=text_id in DENSE_ABBREVIATION_BOOKS,
+                              next_title=(core.tokenize_witness(next_title, "sc").keys
+                                          if next_title else None))
+    if sc_segments is not None and text_id in SC_PAGE_FALLBACK:
+        fill_pages_from_sc(res["apparatus"], present["sc"]["segments"], text_id)
+    out = {
+        "schema": "collation/2",
+        "algorithm_version": core.ALGORITHM_VERSION,
+        "sc_segments_realigned": sc_realigned,
+        "id": text_id,
+        "collection": collection,
+        "base": "pts",
+        "witnesses": res["witnesses"],
+        "sigla": {w: core.SIGLA[w] for w in res["witnesses"]},
+        "word_counts": {w: len(toks[w]) for w in res["witnesses"]},
+        "pts_page_breaks": len(toks["pts"].page_breaks),
+        "alignment": res["alignment"],
+        "alignment_hub": hub,
+        "suspect_witnesses": core.suspect_witnesses(res["alignment"]),
+        "stats": res["stats"],
+        "boundary_slips": res["boundary_slips"],
+        "apparatus": res["apparatus"],
+    }
+    if (collection, text_id) in EXCLUDED_FROM_STATS:
+        out["excluded_from_stats"] = EXCLUDED_FROM_STATS[(collection, text_id)]
+    return out
+
+
+def collate_text_kn(sc_abbrev, gretil_name, vri_code, bjt_name=None, thai_name=None) -> dict:
+    if gretil_name is None:
+        return {"error": "Missing PTS (GRETIL) source"}
+    data = load_text_data_kn(sc_abbrev, gretil_name, vri_code, bjt_name=bjt_name, thai_name=thai_name)
+    return collate_loaded(sc_abbrev, "kn", data)
+
+
+def collate_text_vinaya(name, gretil_name, vri_codes, sc_name=None, bjt_name=None, thai_name=None) -> dict:
+    data = _reorder_sc(load_text_data_vinaya(name, gretil_name, vri_codes, sc_name, bjt_name, thai_name))
+    return collate_loaded(name, "vinaya", data)
+
+
+def collate_text_abhidhamma(name, gretil_name, vri_codes, sc_name=None, bjt_name=None, thai_name=None) -> dict:
+    data = _reorder_sc(load_text_data_abhidhamma(name, gretil_name, vri_codes, sc_name, bjt_name, thai_name))
+    # M is the hub: Be, Ce, Se are aligned with M (same written-out structure)
+    return collate_loaded(name, "abhidhamma", data, hub="sc")
+
+
+# ==================== Running whole collections ====================
+
+COLLECTIONS = ("dn", "mn", "sn", "an", "kn", "vinaya", "abhidhamma")
+
+
+def collection_jobs(collection: str) -> list:
+    """[(text_id, function, args)] for every unit of a collection."""
+    if collection in UNIT_COLLECTIONS:
+        return [(u.replace(".", "_"), collate_unit, (collection, u)) for u in unit_ids(collection)]
+    if collection == "kn":
+        return [(t[0], collate_text_kn, t) for t in KN_TEXTS if t[1] is not None]
+    if collection == "vinaya":
+        return [(t[0], collate_text_vinaya, t) for t in VINAYA_TEXTS]
+    if collection == "abhidhamma":
+        return [(t[0], collate_text_abhidhamma, t) for t in ABHIDHAMMA_TEXTS]
+    raise ValueError(collection)
+
+
+def dump_collation(obj: dict, path: Path) -> None:
+    """Write JSON with one apparatus entry per line; atomic (tmp + rename)."""
+    obj = dict(obj)
+    app = obj.pop("apparatus", None)
+    head = json.dumps(obj, ensure_ascii=False, indent=1)
+    if app is not None:
+        body = ",\n".join(json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in app)
+        head = head.rstrip()[:-1].rstrip() + (',\n "apparatus": [\n' + body + "\n ]\n}\n")
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(head, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _out_name(collection: str, text_id: str) -> str:
+    return f"{text_id}_collation.json"
+
+
+def _is_current(path: Path) -> bool:
+    try:
+        with open(path, encoding="utf-8") as f:
+            head = f.read(400)
+        return f'"algorithm_version": "{core.ALGORITHM_VERSION}"' in head
+    except OSError:
+        return False
+
+
+def _run_job(job):
+    text_id, fn, args, out_path = job
+    t0 = time.time()
+    try:
+        res = fn(*args)
+    except Exception as e:  # keep going; record the failure
+        return text_id, {"error": f"exception: {e!r}"}, time.time() - t0
+    if "error" not in res:
+        dump_collation(res, out_path)
+        res = {"stats": res["stats"], "witnesses": res["witnesses"],
+               "alignment": {w: {"identical_rate": d["identical_rate"]} for w, d in res["alignment"].items()}}
+    return text_id, res, time.time() - t0
+
+
+def run_collection(collection: str, out_dir: Path = None, force: bool = False,
+                   only=None, workers: int = 1) -> dict:
+    """Collate every unit of a collection (checkpointed) and write the summary."""
+    out_dir = Path(out_dir or DATA_DIR / "collation") / collection
+    out_dir.mkdir(parents=True, exist_ok=True)
+    get_dpd()  # load before forking
+    jobs, skipped_current = [], []
+    for text_id, fn, args in collection_jobs(collection):
+        if only and text_id not in only:
+            continue
+        out_path = out_dir / _out_name(collection, text_id)
+        if not force and _is_current(out_path):
+            skipped_current.append(text_id)
+            continue
+        jobs.append((text_id, fn, args, out_path))
+    print(f"{collection}: {len(jobs)} to collate, {len(skipped_current)} already current", flush=True)
+    errors = {}
+    paths = {j[0]: j[3] for j in jobs}
+    if workers > 1 and len(jobs) > 1:
+        import multiprocessing as mp
+        ctx = mp.get_context("fork")
+        with ctx.Pool(workers) as pool:
+            for text_id, res, dt in pool.imap_unordered(_run_job, jobs, chunksize=1):
+                _report(collection, text_id, res, dt, errors)
     else:
-        return {'error': 'Missing VRI source'}
-
-    collation = {
-        'text': name,
-        'pitaka': 'Abhidhamma',
-        'word_counts': {
-            'gretil': len(gretil_words),
-            'vri': len(vri_words) if vri_words else 0,
-            'sc': len(sc_words) if sc_words else 0,
-            'bjt': len(bjt_words) if bjt_words else 0,
-            'thai': len(thai_words) if thai_words else 0,
-        },
-        'has_vri': has_vri,
-        'has_sc': has_sc,
-        'has_bjt': has_bjt,
-        'has_thai': has_thai,
-        'stats': {
-            'total_positions': len(alignment),
-            'orthographic': 0,
-            'errors': 0,
-            'variants': 0,
-            'uncertain': 0,
-            'match': 0,
-            'other': 0
-        },
-        'errors': [],
-        'variants': [],
-        'uncertain': []
-    }
-
-    return _process_collation(collation, alignment, max_variants)
+        for job in jobs:
+            text_id, res, dt = _run_job(job)
+            _report(collection, text_id, res, dt, errors)
+    # a text that failed in this run must not keep an older output file: it
+    # would hide the failure (the summary lists only texts without a file)
+    for text_id in errors:
+        p = paths.get(text_id)
+        if p is not None and p.exists():
+            p.unlink()
+            errors[text_id] = f"{errors[text_id]} (stale output from an earlier run removed)"
+    return write_collection_summary(collection, out_dir, errors)
 
 
-def main_abhidhamma(output_dir: Path):
-    """Main function for collating Abhidhamma Piṭaka."""
-    available_texts = [(n, gr, vri, sc, bjt, thai)
-                       for n, gr, vri, sc, bjt, thai in ABHIDHAMMA_TEXTS
-                       if gr is not None]
-    total_texts = len(available_texts)
+def _report(collection, text_id, res, dt, errors):
+    if "error" in res:
+        errors[text_id] = res["error"]
+        print(f"  {collection} {text_id}: SKIPPED ({res['error']})", flush=True)
+    else:
+        s = res["stats"]
+        print(f"  {collection} {text_id}: {s['entries']} entries, {s['base_tokens']} PTS tokens, "
+              f"witnesses {','.join(res['witnesses'])} ({dt:.1f}s)", flush=True)
 
-    print("=" * 70)
-    print(f"Collating Variants: Abhidhamma ({total_texts} texts)")
-    print("Witnesses: GRETIL (PTS), VRI (CST), SC (Mahāsaṅgīti), BJT, Thai")
-    print("=" * 70)
-    print()
 
-    dpd = load_dpd_words()
-    print(f"DPD words loaded: {len(dpd):,}")
-    print()
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    results = []
-    skipped = []
-    with_vri = 0
-    with_thai = 0
-
-    for name, gretil_name, vri_codes, sc_name, bjt_name, thai_name in available_texts:
-        print(f"Collating {name.upper()} ({gretil_name})...", end=" ")
-
-        collation = collate_text_abhidhamma(name, gretil_name, vri_codes,
-                                             sc_name, bjt_name, thai_name)
-
-        if 'error' in collation:
-            print(f"SKIPPED: {collation['error']}")
-            skipped.append(name)
+def write_collection_summary(collection: str, out_dir: Path, errors: dict = None) -> dict:
+    """Aggregate the per-text collation files of a collection."""
+    from collections import Counter
+    texts, by_cat, by_w, skipped = [], Counter(), {}, dict(errors or {})
+    prev = out_dir / "_collation_summary.json"
+    if prev.exists():
+        try:
+            old = json.loads(prev.read_text())
+            for k, v in old.get("skipped", {}).items():
+                skipped.setdefault(k, v)
+        except (ValueError, OSError):
+            pass
+    for f in sorted(out_dir.glob("*_collation.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        if d.get("schema") != "collation/2":
             continue
-
-        if collation.get('has_vri'):
-            with_vri += 1
-        if collation.get('has_thai'):
-            with_thai += 1
-
-        stats = collation['stats']
-        total = stats['total_positions']
-        match_pct = stats['match'] / total * 100 if total > 0 else 0
-
-        markers = ""
-        if collation.get('has_thai'):
-            markers += " [+Thai]"
-        print(f"Match: {match_pct:.1f}%, Errors: {stats['errors']}, Variants: {stats['variants']}{markers}")
-
-        output_file = output_dir / f"{name}_collation.json"
-        with open(output_file, 'w', encoding='utf-8') as f:
-            json.dump(collation, f, indent=2, ensure_ascii=False)
-
-        results.append({
-            'text': name,
-            'gretil_name': gretil_name,
-            'has_vri': collation.get('has_vri', False),
-            'has_thai': collation.get('has_thai', False),
-            'stats': stats
-        })
-
-    # Summary
-    print()
-    print("-" * 70)
-    print("Summary:")
-
-    total_errors = sum(r['stats']['errors'] for r in results)
-    total_variants = sum(r['stats']['variants'] for r in results)
-    total_uncertain = sum(r['stats']['uncertain'] for r in results)
-
-    print(f"  Texts processed: {len(results)}/{total_texts}")
-    print(f"    With VRI: {with_vri}")
-    print(f"    With Thai: {with_thai}")
-    if skipped:
-        print(f"  Skipped (missing VRI): {skipped}")
-    print(f"  Total errors found: {total_errors}")
-    print(f"  Total variants recorded: {total_variants}")
-    print(f"  Total uncertain: {total_uncertain}")
-
-    summary_file = output_dir / "_collation_summary.json"
-    with open(summary_file, 'w', encoding='utf-8') as f:
-        json.dump({
-            'pitaka': 'Abhidhamma',
-            'editions': {
-                'primary': 'PTS (GRETIL)',
-                'witnesses': ['VRI (CST)', 'SC (Mahāsaṅgīti)', 'BJT',
-                              'Thai (Syām Raṭṭha)'],
-            },
-            'dpd_words': len(dpd),
-            'texts_processed': len(results),
-            'texts_with_vri': with_vri,
-            'texts_with_thai': with_thai,
-            'texts_skipped': skipped,
-            'texts': results,
-            'totals': {
-                'errors': total_errors,
-                'variants': total_variants,
-                'uncertain': total_uncertain
-            }
-        }, f, indent=2, ensure_ascii=False)
-
-    print(f"\nOutput: {output_dir}")
-
-
-def get_sn_sutta_ids() -> list:
-    """Get all SN sutta IDs from the VRI parsed data."""
-    vri_dir = DATA_DIR / "vri-parsed/sn"
-    summary_file = vri_dir / "_summary.json"
-
-    if not summary_file.exists():
-        return []
-
-    summary = json.loads(summary_file.read_text())
-    samyutta_counts = summary.get('samyutta_counts', {})
-
-    sutta_ids = []
-    for samyutta, count in sorted(samyutta_counts.items(), key=lambda x: int(x[0])):
-        for sutta in range(1, count + 1):
-            sutta_ids.append(f"sn{samyutta}.{sutta}")
-
-    return sutta_ids
-
-
-def load_sutta_data_sn(sutta_id: str) -> dict:
-    """Load SN sutta data from all available sources.
-
-    Args:
-        sutta_id: Full sutta ID like "sn1.1", "sn12.23"
-    """
-    data = {}
-
-    # Parse sutta ID
-    match = re.match(r'sn(\d+)\.(\d+)', sutta_id)
-    if not match:
-        return data
-
-    samyutta = int(match.group(1))
-    sutta_num = int(match.group(2))
-
-    gretil_dir = DATA_DIR / "gretil-parsed/sn"
-    vri_dir = DATA_DIR / "vri-parsed/sn"
-    sc_dir = DATA_DIR / "canonical/sn"
-    bjt_dir = DATA_DIR / "bjt-parsed/sn"
-    thai_dir = DATA_DIR / "thai-parsed/sn"
-
-    # GRETIL - file named like sn1_1.json
-    gretil_file = gretil_dir / f"sn{samyutta}_{sutta_num}.json"
-    if gretil_file.exists():
-        gretil = json.loads(gretil_file.read_text())
-        raw_text = gretil.get('text', '')
-        data['gretil'] = {
-            'text': clean_gretil_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # VRI - file named like sn1_1.json
-    vri_file = vri_dir / f"sn{samyutta}_{sutta_num}.json"
-    if vri_file.exists():
-        vri = json.loads(vri_file.read_text())
-        raw_text = vri.get('text', '')
-        data['vri'] = {
-            'text': clean_vri_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # BJT - use alignment mapping (BJT file numbering differs from GRETIL)
-    bjt_data = load_bjt_via_mapping('sn', sutta_id)
-    if bjt_data:
-        data['bjt'] = bjt_data
-
-    # Thai - file named like sn1_1.json
-    thai_file = thai_dir / f"sn{samyutta}_{sutta_num}.json"
-    if thai_file.exists():
-        thai = json.loads(thai_file.read_text())
-        raw_text = thai.get('text', '')
-        data['thai'] = {
-            'text': clean_thai_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # SC - file named like sn{samyutta}.json, suttas nested within
-    sc_file = sc_dir / f"sn{samyutta}.json"
-    if sc_file.exists():
-        sc_key = str(sc_file)
-        if sc_key not in _sc_file_cache:
-            _sc_file_cache[sc_key] = json.loads(sc_file.read_text())
-        sc_data = _sc_file_cache[sc_key]
-        # Find the specific sutta by ID
-        for sutta in sc_data.get('suttas', []):
-            if sutta.get('id') == sutta_id:
-                segments = sutta.get('segments', [])
-                data['sc'] = {
-                    'segments': segments,
-                    'text': clean_sc_segments(segments)
-                }
-                break
-
-    return data
-
-
-def load_sutta_data(nikaya: str, sutta_num: int) -> dict:
-    """Load sutta data from all available sources."""
-    data = {}
-
-    gretil_dir = DATA_DIR / f"gretil-parsed/{nikaya}"
-    vri_dir = DATA_DIR / f"vri-parsed/{nikaya}"
-    sc_dir = DATA_DIR / f"canonical/{nikaya}"
-    bjt_dir = DATA_DIR / f"bjt-parsed/{nikaya}"
-    thai_dir = DATA_DIR / f"thai-parsed/{nikaya}"
-
-    # GRETIL
-    gretil_file = gretil_dir / f"{nikaya}{sutta_num}.json"
-    if gretil_file.exists():
-        gretil = json.loads(gretil_file.read_text())
-        raw_text = gretil.get('text', '')
-        data['gretil'] = {
-            'text': clean_gretil_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # VRI
-    vri_file = vri_dir / f"{nikaya}{sutta_num}.json"
-    if vri_file.exists():
-        vri = json.loads(vri_file.read_text())
-        raw_text = vri.get('text', '')
-        data['vri'] = {
-            'text': clean_vri_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # BJT
-    bjt_file = bjt_dir / f"{nikaya}{sutta_num}.json"
-    if bjt_file.exists():
-        bjt = json.loads(bjt_file.read_text())
-        raw_text = bjt.get('text', '')
-        data['bjt'] = {
-            'text': clean_bjt_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # Thai
-    thai_file = thai_dir / f"{nikaya}{sutta_num}.json"
-    if thai_file.exists():
-        thai = json.loads(thai_file.read_text())
-        raw_text = thai.get('text', '')
-        data['thai'] = {
-            'text': clean_thai_text(raw_text),
-            'raw_text': raw_text,
-        }
-
-    # SC
-    sc_file = sc_dir / f"{nikaya}{sutta_num}.json"
-    if sc_file.exists():
-        sc = json.loads(sc_file.read_text())
-        segments = sc.get('segments', [])
-        data['sc'] = {
-            'segments': segments,
-            'text': clean_sc_segments(segments)
-        }
-
-    return data
-
-
-def align_sutta(nikaya: str, sutta_num: int) -> dict:
-    """Align a single sutta across all available editions."""
-    data = load_sutta_data(nikaya, sutta_num)
-
-    missing = [k for k in ['gretil', 'sc', 'vri'] if k not in data]
-    if missing:
-        return {'error': f'Missing sources: {missing}'}
-
-    gretil_words = tokenize(data['gretil']['text'])
-    sc_words = tokenize(data['sc']['text'])
-    vri_words = tokenize(data['vri']['text'])
-    bjt_words = tokenize(data['bjt']['text']) if 'bjt' in data else None
-    thai_words = tokenize(data['thai']['text']) if 'thai' in data else None
-
-    alignment = align_witnesses(gretil_words, sc_words, vri_words,
-                                bjt_words=bjt_words, thai_words=thai_words)
-
-    return {
-        'sutta': sutta_num,
-        'word_counts': {
-            'gretil': len(gretil_words),
-            'sc': len(sc_words),
-            'vri': len(vri_words),
-            'bjt': len(bjt_words) if bjt_words else 0,
-            'thai': len(thai_words) if thai_words else 0
-        },
-        'alignment': alignment,
-        'has_bjt': 'bjt' in data,
-        'has_thai': 'thai' in data
+        skipped.pop(d["id"], None)
+        st = d["stats"]
+        texts.append({"id": d["id"], "witnesses": d["witnesses"], "base_tokens": st["base_tokens"],
+                      "entries": st["entries"],
+                      "identical_rate": {w: a["identical_rate"] for w, a in d["alignment"].items()}})
+        by_cat.update(st["entries_by_category"])
+        for w, c in st["readings_by_witness"].items():
+            by_w.setdefault(w, Counter()).update(c)
+    summary = {
+        "schema": "collation-summary/2",
+        "algorithm_version": core.ALGORITHM_VERSION,
+        "collection": collection,
+        "base": "pts",
+        "sigla": core.SIGLA,
+        "dpd_source": get_dpd_validation_source(),
+        "texts_collated": len(texts),
+        "texts_skipped": skipped,
+        "entries_by_category": dict(by_cat),
+        "readings_by_witness": {w: dict(c) for w, c in by_w.items()},
+        "texts": texts,
     }
-
-
-def align_sutta_sn(sutta_id: str) -> dict:
-    """Align a single SN sutta across all available editions.
-
-    Args:
-        sutta_id: Full sutta ID like "sn1.1"
-    """
-    data = load_sutta_data_sn(sutta_id)
-
-    missing = [k for k in ['gretil', 'sc', 'vri'] if k not in data]
-    if missing:
-        return {'error': f'Missing sources: {missing}'}
-
-    gretil_words = tokenize(data['gretil']['text'])
-    sc_words = tokenize(data['sc']['text'])
-    vri_words = tokenize(data['vri']['text'])
-    bjt_words = tokenize(data['bjt']['text']) if 'bjt' in data else None
-    thai_words = tokenize(data['thai']['text']) if 'thai' in data else None
-
-    alignment = align_witnesses(gretil_words, sc_words, vri_words,
-                                bjt_words=bjt_words, thai_words=thai_words)
-
-    return {
-        'sutta': sutta_id,
-        'word_counts': {
-            'gretil': len(gretil_words),
-            'sc': len(sc_words),
-            'vri': len(vri_words),
-            'bjt': len(bjt_words) if bjt_words else 0,
-            'thai': len(thai_words) if thai_words else 0
-        },
-        'alignment': alignment,
-        'has_bjt': 'bjt' in data,
-        'has_thai': 'thai' in data
-    }
-
-
-def collate_sutta(nikaya: str, sutta_num: int, max_variants: int = 1000) -> dict:
-    """Collate a single sutta and classify all variants."""
-    alignment_data = align_sutta(nikaya, sutta_num)
-    if 'error' in alignment_data:
-        return {'error': alignment_data['error']}
-
-    alignment = alignment_data.get('alignment', [])
-    has_bjt = alignment_data.get('has_bjt', False)
-    has_thai = alignment_data.get('has_thai', False)
-
-    collation = {
-        'sutta': sutta_num,
-        'nikaya': nikaya.upper(),
-        'word_counts': alignment_data.get('word_counts'),
-        'has_bjt': has_bjt,
-        'has_thai': has_thai,
-        'stats': {
-            'total_positions': len(alignment),
-            'orthographic': 0,
-            'errors': 0,
-            'variants': 0,
-            'uncertain': 0,
-            'match': 0,
-            'other': 0
-        },
-        'errors': [],
-        'variants': [],
-        'uncertain': []
-    }
-
-    return _process_collation(collation, alignment, max_variants)
-
-
-def collate_sutta_sn(sutta_id: str, max_variants: int = 1000) -> dict:
-    """Collate a single SN sutta and classify all variants."""
-    alignment_data = align_sutta_sn(sutta_id)
-    if 'error' in alignment_data:
-        return {'error': alignment_data['error']}
-
-    alignment = alignment_data.get('alignment', [])
-    has_bjt = alignment_data.get('has_bjt', False)
-    has_thai = alignment_data.get('has_thai', False)
-
-    collation = {
-        'sutta': sutta_id,
-        'nikaya': 'SN',
-        'word_counts': alignment_data.get('word_counts'),
-        'has_bjt': has_bjt,
-        'has_thai': has_thai,
-        'stats': {
-            'total_positions': len(alignment),
-            'orthographic': 0,
-            'errors': 0,
-            'variants': 0,
-            'uncertain': 0,
-            'match': 0,
-            'other': 0
-        },
-        'errors': [],
-        'variants': [],
-        'uncertain': []
-    }
-
-    return _process_collation(collation, alignment, max_variants)
-
-
-def _process_collation(collation: dict, alignment: list, max_variants: int) -> dict:
-    """Process alignment data and classify variants.
-
-    Handles five-way (GRETIL/SC/VRI/BJT/Thai), three-way (GRETIL/SC/VRI), and
-    two-way (GRETIL/SC) collation. BJT and Thai are used in classification
-    decisions to refine confidence scores and identify majority readings.
-    """
-    has_vri = collation.get('has_vri', True)
-    has_bjt = collation.get('has_bjt', False)
-    has_thai = collation.get('has_thai', False)
-
-    for i, pos in enumerate(alignment):
-        g = pos.get('gretil')
-        s = pos.get('sc')
-        v = pos.get('vri')
-        b = pos.get('bjt')
-        t = pos.get('thai')
-
-        # Check for match - all available witnesses must agree
-        all_match = pos.get('sc_match') == 'match'
-        if has_vri:
-            all_match = all_match and pos.get('vri_match') == 'match'
-        if has_bjt:
-            all_match = all_match and pos.get('bjt_match') == 'match'
-        if has_thai:
-            all_match = all_match and pos.get('thai_match') == 'match'
-        if all_match:
-            collation['stats']['match'] += 1
-            continue
-
-        if has_vri:
-            # Three/four/five-way classification
-            classification = classify_variant(g, s, v, b, t)
-            var_type = classification['type']
-
-            if var_type == 'orthographic':
-                collation['stats']['orthographic'] += 1
-            elif var_type == 'error':
-                collation['stats']['errors'] += 1
-                if len(collation['errors']) < max_variants:
-                    collation['errors'].append({
-                        'position': i,
-                        'gretil': g,
-                        'sc': s,
-                        'vri': v,
-                        'bjt': b,
-                        'thai': t,
-                        **classification
-                    })
-            elif var_type == 'variant':
-                collation['stats']['variants'] += 1
-                if len(collation['variants']) < max_variants:
-                    collation['variants'].append({
-                        'position': i,
-                        'gretil': g,
-                        'sc': s,
-                        'vri': v,
-                        'bjt': b,
-                        'thai': t,
-                        **classification
-                    })
-            elif var_type in ('uncertain', 'pts_omission', 'pts_addition'):
-                collation['stats']['uncertain'] += 1
-                if len(collation['uncertain']) < max_variants:
-                    collation['uncertain'].append({
-                        'position': i,
-                        'gretil': g,
-                        'sc': s,
-                        'vri': v,
-                        'bjt': b,
-                        'thai': t,
-                        **classification
-                    })
-            elif var_type in ('alignment_artifact', 'fragment'):
-                collation['stats']['other'] += 1
-            else:
-                collation['stats']['other'] += 1
-        else:
-            # Two-way classification (GRETIL vs SC, no VRI)
-            g_norm = normalize_for_comparison(g) if g else None
-            s_norm = normalize_for_comparison(s) if s else None
-            b_norm = normalize_for_comparison(b) if b else None
-            t_norm = normalize_for_comparison(t) if t else None
-
-            if g_norm == s_norm:
-                collation['stats']['orthographic'] += 1
-            elif g and s:
-                g_valid = is_valid_word(g)
-                s_valid = is_valid_word(s)
-                bjt_with_sc = b_norm is not None and b_norm == s_norm
-                bjt_with_pts = b_norm is not None and b_norm == g_norm
-                thai_with_sc = t_norm is not None and t_norm == s_norm
-                thai_with_pts = t_norm is not None and t_norm == g_norm
-                if s_valid and not g_valid:
-                    # PTS (GRETIL) error, SC is correct
-                    sc_supporters = ['SC']
-                    if bjt_with_sc:
-                        sc_supporters.append('BJT')
-                    if thai_with_sc:
-                        sc_supporters.append('Thai')
-                    conf = min(0.98, 0.85 + 0.05 * len(sc_supporters))
-                    others = '/'.join(sc_supporters)
-                    extra_notes = []
-                    if bjt_with_pts:
-                        extra_notes.append('BJT agrees with PTS')
-                    if thai_with_pts:
-                        extra_notes.append('Thai agrees with PTS')
-                    note_suffix = ', ' + ', '.join(extra_notes) if extra_notes else ''
-                    collation['stats']['errors'] += 1
-                    if len(collation['errors']) < max_variants:
-                        collation['errors'].append({
-                            'position': i,
-                            'gretil': g,
-                            'sc': s,
-                            'vri': None,
-                            'bjt': b,
-                            'thai': t,
-                            'type': 'error',
-                            'confidence': conf,
-                            'preferred': s,
-                            'notes': f'PTS "{g}" not in DPD, {others} "{s}" is valid{note_suffix}'
-                        })
-                elif g_valid and not s_valid:
-                    # SC error, PTS (GRETIL) is correct
-                    pts_supporters = ['PTS']
-                    if bjt_with_pts:
-                        pts_supporters.append('BJT')
-                    if thai_with_pts:
-                        pts_supporters.append('Thai')
-                    conf = min(0.98, 0.85 + 0.05 * len(pts_supporters))
-                    others = '/'.join(pts_supporters)
-                    extra_notes = []
-                    if bjt_with_sc:
-                        extra_notes.append('BJT agrees with SC')
-                    if thai_with_sc:
-                        extra_notes.append('Thai agrees with SC')
-                    note_suffix = ', ' + ', '.join(extra_notes) if extra_notes else ''
-                    collation['stats']['errors'] += 1
-                    if len(collation['errors']) < max_variants:
-                        collation['errors'].append({
-                            'position': i,
-                            'gretil': g,
-                            'sc': s,
-                            'vri': None,
-                            'bjt': b,
-                            'thai': t,
-                            'type': 'sc_error',
-                            'confidence': conf,
-                            'preferred': g,
-                            'notes': f'SC "{s}" not in DPD, {others} "{g}" is valid{note_suffix}'
-                        })
-                elif g_valid and s_valid:
-                    # Both valid - textual variant
-                    extra = []
-                    if bjt_with_sc:
-                        extra.append('BJT agrees with SC')
-                    elif bjt_with_pts:
-                        extra.append('BJT agrees with PTS')
-                    if thai_with_sc:
-                        extra.append('Thai agrees with SC')
-                    elif thai_with_pts:
-                        extra.append('Thai agrees with PTS')
-                    note_suffix = ' (' + ', '.join(extra) + ')' if extra else ''
-                    collation['stats']['variants'] += 1
-                    if len(collation['variants']) < max_variants:
-                        collation['variants'].append({
-                            'position': i,
-                            'gretil': g,
-                            'sc': s,
-                            'vri': None,
-                            'bjt': b,
-                            'thai': t,
-                            'type': 'variant',
-                            'notes': f'Textual variant: PTS "{g}" vs SC "{s}"{note_suffix}'
-                        })
-                else:
-                    # Neither valid
-                    collation['stats']['uncertain'] += 1
-                    if len(collation['uncertain']) < max_variants:
-                        collation['uncertain'].append({
-                            'position': i,
-                            'gretil': g,
-                            'sc': s,
-                            'vri': None,
-                            'bjt': b,
-                            'thai': t,
-                            'type': 'uncertain',
-                            'notes': f'Neither reading validated: PTS "{g}" vs SC "{s}"'
-                        })
-            else:
-                # One is missing
-                collation['stats']['uncertain'] += 1
-                if len(collation['uncertain']) < max_variants:
-                    collation['uncertain'].append({
-                        'position': i,
-                        'gretil': g,
-                        'sc': s,
-                        'vri': None,
-                        'bjt': b,
-                        'thai': t,
-                        'type': 'missing',
-                        'notes': 'One reading missing'
-                    })
-
-    return collation
-
-
-def main_sn(output_dir: Path):
-    """Main function for collating SN (Saṃyutta Nikāya)."""
-    sutta_ids = get_sn_sutta_ids()
-    total_suttas = len(sutta_ids)
-
-    print("=" * 70)
-    print(f"Collating Variants: SN ({total_suttas} suttas)")
-    print("=" * 70)
-    print()
-
-    dpd = load_dpd_words()
-    print(f"DPD words loaded: {len(dpd):,}")
-    print()
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    results = []
-    skipped = []
-    processed = 0
-    with_bjt = 0
-    without_bjt = 0
-    with_thai = 0
-    without_thai = 0
-
-    for sutta_id in sutta_ids:
-        processed += 1
-        if processed % 100 == 0 or processed <= 10:
-            print(f"Collating {sutta_id} ({processed}/{total_suttas})...", end=" ")
-
-        collation = collate_sutta_sn(sutta_id)
-
-        if 'error' in collation:
-            if processed % 100 == 0 or processed <= 10:
-                print(f"SKIPPED: {collation['error']}")
-            skipped.append(sutta_id)
-            continue
-
-        if collation.get('has_bjt'):
-            with_bjt += 1
-        else:
-            without_bjt += 1
-        if collation.get('has_thai'):
-            with_thai += 1
-        else:
-            without_thai += 1
-
-        stats = collation['stats']
-        total = stats['total_positions']
-        match_pct = stats['match'] / total * 100 if total > 0 else 0
-
-        if processed % 100 == 0 or processed <= 10:
-            markers = ""
-            if collation.get('has_bjt'):
-                markers += " [+BJT]"
-            if collation.get('has_thai'):
-                markers += " [+Thai]"
-            print(f"Match: {match_pct:.1f}%, Errors: {stats['errors']}, Variants: {stats['variants']}{markers}")
-
-        # Save collation - convert sn1.1 to sn1_1 for filename
-        safe_id = sutta_id.replace('.', '_')
-        output_file = output_dir / f"{safe_id}_collation.json"
-        with open(output_file, 'w', encoding='utf-8') as f:
-            json.dump(collation, f, indent=2, ensure_ascii=False)
-
-        results.append({
-            'sutta': sutta_id,
-            'has_bjt': collation.get('has_bjt', False),
-            'has_thai': collation.get('has_thai', False),
-            'stats': stats
-        })
-
-    # Summary
-    print()
-    print("-" * 70)
-    print("Summary:")
-
-    total_errors = sum(r['stats']['errors'] for r in results)
-    total_variants = sum(r['stats']['variants'] for r in results)
-    total_uncertain = sum(r['stats']['uncertain'] for r in results)
-
-    print(f"  Suttas processed: {len(results)}/{total_suttas}")
-    print(f"    With BJT: {with_bjt}")
-    print(f"    Without BJT: {without_bjt}")
-    print(f"    With Thai: {with_thai}")
-    print(f"    Without Thai: {without_thai}")
-    if skipped:
-        print(f"  Skipped (missing data): {len(skipped)} suttas")
-    print(f"  Total errors found: {total_errors}")
-    print(f"  Total variants recorded: {total_variants}")
-    print(f"  Total uncertain: {total_uncertain}")
-
-    # Save summary
-    summary_file = output_dir / "_collation_summary.json"
-    with open(summary_file, 'w', encoding='utf-8') as f:
-        json.dump({
-            'nikaya': 'SN',
-            'editions': {
-                'primary': 'PTS (GRETIL)',
-                'witnesses': ['SC (Mahāsaṅgīti)', 'VRI (CST)',
-                              'BJT (Buddha Jayanti)', 'Thai (Syām Raṭṭha)']
-            },
-            'dpd_words': len(dpd),
-            'suttas_processed': len(results),
-            'suttas_with_bjt': with_bjt,
-            'suttas_without_bjt': without_bjt,
-            'suttas_with_thai': with_thai,
-            'suttas_without_thai': without_thai,
-            'suttas_skipped': len(skipped),
-            'skipped_ids': skipped[:100],
-            'suttas': results,
-            'totals': {
-                'errors': total_errors,
-                'variants': total_variants,
-                'uncertain': total_uncertain
-            }
-        }, f, indent=2, ensure_ascii=False)
-
-    print(f"\nOutput: {output_dir}")
-
-
-def main():
-    if len(sys.argv) < 2:
-        print("Usage: python collate_nikaya.py <collection>")
-        print("  Sutta Piṭaka: dn, mn, sn, an, kn")
-        print("  Other: vinaya, abhidhamma")
-        sys.exit(1)
-
-    nikaya = sys.argv[1].lower()
-    if nikaya not in NIKAYAS:
-        print(f"Unknown nikaya: {nikaya}")
-        print(f"Available: {', '.join(NIKAYAS.keys())}")
-        sys.exit(1)
-
-    nikaya_code, structure = NIKAYAS[nikaya]
-    output_dir = DATA_DIR / f"collation/{nikaya}"
-
-    # Handle SN/AN with special structure
-    if structure == 'samyutta':
-        main_sn(output_dir)
-        return
-    elif structure == 'nipata':
-        main_an(output_dir)
-        return
-    elif structure == 'khuddaka':
-        main_kn(output_dir)
-        return
-    elif structure == 'vinaya':
-        main_vinaya(output_dir)
-        return
-    elif structure == 'abhidhamma':
-        main_abhidhamma(output_dir)
-        return
-
-    num_suttas = structure
-
-    print("=" * 70)
-    print(f"Collating Variants: {nikaya.upper()} (1-{num_suttas})")
-    print("=" * 70)
-    print()
-
-    dpd = load_dpd_words()
-    print(f"DPD words loaded: {len(dpd):,}")
-    print()
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    results = []
-    skipped = []
-    with_bjt = 0
-    without_bjt = 0
-    with_thai = 0
-    without_thai = 0
-
-    for sutta_num in range(1, num_suttas + 1):
-        print(f"Collating {nikaya.upper()} {sutta_num}...", end=" ")
-
-        collation = collate_sutta(nikaya, sutta_num)
-
-        if 'error' in collation:
-            print(f"SKIPPED: {collation['error']}")
-            skipped.append(sutta_num)
-            continue
-
-        if collation.get('has_bjt'):
-            with_bjt += 1
-        else:
-            without_bjt += 1
-        if collation.get('has_thai'):
-            with_thai += 1
-        else:
-            without_thai += 1
-
-        stats = collation['stats']
-        total = stats['total_positions']
-        match_pct = stats['match'] / total * 100 if total > 0 else 0
-
-        markers = ""
-        if collation.get('has_bjt'):
-            markers += " [+BJT]"
-        if collation.get('has_thai'):
-            markers += " [+Thai]"
-        print(f"Match: {match_pct:.1f}%, Errors: {stats['errors']}, Variants: {stats['variants']}{markers}")
-
-        # Save collation
-        output_file = output_dir / f"{nikaya}{sutta_num}_collation.json"
-        with open(output_file, 'w', encoding='utf-8') as f:
-            json.dump(collation, f, indent=2, ensure_ascii=False)
-
-        results.append({
-            'sutta': sutta_num,
-            'has_bjt': collation.get('has_bjt', False),
-            'has_thai': collation.get('has_thai', False),
-            'stats': stats
-        })
-
-    # Summary
-    print()
-    print("-" * 70)
-    print("Summary:")
-
-    total_errors = sum(r['stats']['errors'] for r in results)
-    total_variants = sum(r['stats']['variants'] for r in results)
-    total_uncertain = sum(r['stats']['uncertain'] for r in results)
-
-    print(f"  Suttas processed: {len(results)}/{num_suttas}")
-    print(f"    With BJT: {with_bjt}")
-    print(f"    Without BJT: {without_bjt}")
-    print(f"    With Thai: {with_thai}")
-    print(f"    Without Thai: {without_thai}")
-    if skipped:
-        print(f"  Skipped (missing data): {skipped}")
-    print(f"  Total errors found: {total_errors}")
-    print(f"  Total variants recorded: {total_variants}")
-    print(f"  Total uncertain: {total_uncertain}")
-
-    # Save summary
-    summary_file = output_dir / "_collation_summary.json"
-    with open(summary_file, 'w', encoding='utf-8') as f:
-        json.dump({
-            'nikaya': nikaya.upper(),
-            'editions': {
-                'primary': 'PTS (GRETIL)',
-                'witnesses': ['SC (Mahāsaṅgīti)', 'VRI (CST)',
-                              'BJT (Buddha Jayanti)', 'Thai (Syām Raṭṭha)']
-            },
-            'dpd_words': len(dpd),
-            'suttas_processed': len(results),
-            'suttas_with_bjt': with_bjt,
-            'suttas_without_bjt': without_bjt,
-            'suttas_with_thai': with_thai,
-            'suttas_without_thai': without_thai,
-            'suttas_skipped': skipped,
-            'suttas': results,
-            'totals': {
-                'errors': total_errors,
-                'variants': total_variants,
-                'uncertain': total_uncertain
-            }
-        }, f, indent=2, ensure_ascii=False)
-
-    print(f"\nOutput saved to: {output_dir}")
+    summary["skipped"] = skipped
+    (out_dir / "_collation_summary.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{collection}: {len(texts)} texts collated, {len(skipped)} skipped; "
+          f"entries {sum(by_cat.values()):,}", flush=True)
+    return summary
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("collections", nargs="+", help=f"{', '.join(COLLECTIONS)} or all")
+    ap.add_argument("--force", action="store_true", help="recollate texts already current")
+    ap.add_argument("--only", nargs="*", help="only these text ids (e.g. dn1 sn1_1)")
+    ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--out", type=Path, default=None, help="output root (default <data>/collation)")
+    args = ap.parse_args(argv)
+    colls = list(COLLECTIONS) if args.collections == ["all"] else [c.lower() for c in args.collections]
+    for c in colls:
+        if c not in COLLECTIONS:
+            ap.error(f"unknown collection {c}")
+    for c in colls:
+        run_collection(c, args.out, force=args.force, only=args.only, workers=args.workers)
 
 
 if __name__ == "__main__":

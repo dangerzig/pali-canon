@@ -1,628 +1,229 @@
 {
-  "sutta": "sn40.2",
-  "nikaya": "SN",
-  "word_counts": {
-    "gretil": 144,
-    "sc": 132,
-    "vri": 132,
-    "bjt": 126,
-    "thai": 62
+ "schema": "collation/2",
+ "algorithm_version": "2.9.6",
+ "sc_segments_realigned": false,
+ "id": "sn40_2",
+ "collection": "sn",
+ "base": "pts",
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "bjt",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "bjt": "Ce",
+  "thai": "Se"
+ },
+ "word_counts": {
+  "pts": 132,
+  "sc": 127,
+  "vri": 127,
+  "bjt": 125,
+  "thai": 116
+ },
+ "pts_page_breaks": 2,
+ "alignment": {
+  "sc": {
+   "tokens": 127,
+   "identical_rate": 0.6288,
+   "pairs": 113,
+   "identical": 83,
+   "merges": 11,
+   "low_similarity_pairs": 1,
+   "base_unpaired": 0,
+   "witness_unpaired": 0,
+   "unanchored_base_tokens": 0
   },
-  "has_bjt": true,
-  "has_thai": true,
-  "stats": {
-    "total_positions": 144,
-    "orthographic": 58,
-    "errors": 27,
-    "variants": 8,
-    "uncertain": 15,
-    "match": 4,
-    "other": 32
+  "vri": {
+   "tokens": 127,
+   "identical_rate": 0.6288,
+   "pairs": 113,
+   "identical": 83,
+   "merges": 11,
+   "low_similarity_pairs": 1,
+   "base_unpaired": 0,
+   "witness_unpaired": 0,
+   "unanchored_base_tokens": 0
   },
-  "errors": [
-    {
-      "position": 11,
-      "gretil": "mayham",
-      "sc": "mayhaṃ",
-      "vri": "mayhaṃ",
-      "bjt": "mayhaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "mayhaṃ",
-      "notes": "PTS \"mayham\" not in DPD, SC/VRI/BJT \"mayhaṃ\" is valid"
-    },
-    {
-      "position": 22,
-      "gretil": "ekodibhāvam",
-      "sc": "ekodibhāvaṃ",
-      "vri": "ekodibhāvaṃ",
-      "bjt": "ekodibhāvaṃ",
-      "thai": "cittaṃ",
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "ekodibhāvaṃ",
-      "notes": "PTS \"ekodibhāvam\" not in DPD, SC/VRI/BJT \"ekodibhāvaṃ\" is valid, Thai has \"cittaṃ\""
-    },
-    {
-      "position": 23,
-      "gretil": "avitakkam",
-      "sc": "avitakkaṃ",
-      "vri": "avitakkaṃ",
-      "bjt": "avitakkaṃ",
-      "thai": "parisodheti",
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "avitakkaṃ",
-      "notes": "PTS \"avitakkam\" not in DPD, SC/VRI/BJT \"avitakkaṃ\" is valid, Thai has \"parisodheti\""
-    },
-    {
-      "position": 25,
-      "gretil": "samādhijam",
-      "sc": "samādhijaṃ",
-      "vri": "samādhijaṃ",
-      "bjt": "samādhijaṃ",
-      "thai": "paṭhamaṃ",
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "samādhijaṃ",
-      "notes": "PTS \"samādhijam\" not in DPD, SC/VRI/BJT \"samādhijaṃ\" is valid, Thai has \"paṭhamaṃ\""
-    },
-    {
-      "position": 28,
-      "gretil": "jhānam",
-      "sc": "jhānaṃ",
-      "vri": "jhānaṃ",
-      "bjt": "jhānaṃ",
-      "thai": "nisajjāya",
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "jhānaṃ",
-      "notes": "PTS \"jhānam\" not in DPD, SC/VRI/BJT \"jhānaṃ\" is valid, Thai has \"nisajjāya\""
-    },
-    {
-      "position": 50,
-      "gretil": "khvāham",
-      "sc": "khvāhaṃ",
-      "vri": "khvāhaṃ",
-      "bjt": "khvāhaṃ",
-      "thai": "paccuṭṭhāya",
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "khvāhaṃ",
-      "notes": "PTS \"khvāham\" not in DPD, SC/VRI/BJT \"khvāhaṃ\" is valid, Thai has \"paccuṭṭhāya\""
-    },
-    {
-      "position": 54,
-      "gretil": "ajjhattam",
-      "sc": "ajjhattaṃ",
-      "vri": "ajjhattaṃ",
-      "bjt": "ajhattaṃ",
-      "thai": "hoti",
-      "type": "error",
-      "confidence": 0.9,
-      "preferred": "ajjhattaṃ",
-      "notes": "PTS \"ajjhattam\" not in DPD, SC/VRI \"ajjhattaṃ\" is valid, BJT has \"ajhattaṃ\", Thai has \"hoti\""
-    },
-    {
-      "position": 57,
-      "gretil": "ekodibhāvam",
-      "sc": "ekodibhāvaṃ",
-      "vri": "ekodibhāvaṃ",
-      "bjt": "ekodibhāvaṃ",
-      "thai": "sikkhitabbaṃ",
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "ekodibhāvaṃ",
-      "notes": "PTS \"ekodibhāvam\" not in DPD, SC/VRI/BJT \"ekodibhāvaṃ\" is valid, Thai has \"sikkhitabbaṃ\""
-    },
-    {
-      "position": 58,
-      "gretil": "avitakkam",
-      "sc": "avitakkaṃ",
-      "vri": "avitakkaṃ",
-      "bjt": "avitakkaṃ",
-      "thai": "indriyesu",
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "avitakkaṃ",
-      "notes": "PTS \"avitakkam\" not in DPD, SC/VRI/BJT \"avitakkaṃ\" is valid, Thai has \"indriyesu\""
-    },
-    {
-      "position": 60,
-      "gretil": "samādhijam",
-      "sc": "samādhijaṃ",
-      "vri": "samādhijaṃ",
-      "bjt": "samādhijaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "samādhijaṃ",
-      "notes": "PTS \"samādhijam\" not in DPD, SC/VRI/BJT \"samādhijaṃ\" is valid"
-    },
-    {
-      "position": 61,
-      "gretil": "pītisukham",
-      "sc": "pītisukhaṃ",
-      "vri": "pītisukhaṃ",
-      "bjt": "pītisukhaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "pītisukhaṃ",
-      "notes": "PTS \"pītisukham\" not in DPD, SC/VRI/BJT \"pītisukhaṃ\" is valid"
-    },
-    {
-      "position": 63,
-      "gretil": "jhānam",
-      "sc": "jhānaṃ",
-      "vri": "jhānaṃ",
-      "bjt": "jhānaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "jhānaṃ",
-      "notes": "PTS \"jhānam\" not in DPD, SC/VRI/BJT \"jhānaṃ\" is valid"
-    },
-    {
-      "position": 67,
-      "gretil": "mayham",
-      "sc": "mayhaṃ",
-      "vri": "mayhaṃ",
-      "bjt": "mayhaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "mayhaṃ",
-      "notes": "PTS \"mayham\" not in DPD, SC/VRI/BJT \"mayhaṃ\" is valid"
-    },
-    {
-      "position": 78,
-      "gretil": "mam",
-      "sc": "maṃ",
-      "vri": "maṃ",
-      "bjt": "maṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "maṃ",
-      "notes": "PTS \"mam\" not in DPD, SC/VRI/BJT \"maṃ\" is valid"
-    },
-    {
-      "position": 88,
-      "gretil": "brāhmana",
-      "sc": "brāhmaṇa",
-      "vri": "brāhmaṇa",
-      "bjt": "brāhmaṇa",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "brāhmaṇa",
-      "notes": "PTS \"brāhmana\" not in DPD, SC/VRI/BJT \"brāhmaṇa\" is valid"
-    },
-    {
-      "position": 90,
-      "gretil": "jhānam",
-      "sc": "jhānaṃ",
-      "vri": "jhānaṃ",
-      "bjt": "jhānaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "jhānaṃ",
-      "notes": "PTS \"jhānam\" not in DPD, SC/VRI/BJT \"jhānaṃ\" is valid"
-    },
-    {
-      "position": 98,
-      "gretil": "cittam",
-      "sc": "cittaṃ",
-      "vri": "cittaṃ",
-      "bjt": "cittaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "cittaṃ",
-      "notes": "PTS \"cittam\" not in DPD, SC/VRI/BJT \"cittaṃ\" is valid"
-    },
-    {
-      "position": 106,
-      "gretil": "khvāham",
-      "sc": "khvāhaṃ",
-      "vri": "khvāhaṃ",
-      "bjt": "khvāhaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "khvāhaṃ",
-      "notes": "PTS \"khvāham\" not in DPD, SC/VRI/BJT \"khvāhaṃ\" is valid"
-    },
-    {
-      "position": 113,
-      "gretil": "sampasādanam",
-      "sc": "sampasādanaṃ",
-      "vri": "sampasādanaṃ",
-      "bjt": "sampasādanaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "sampasādanaṃ",
-      "notes": "PTS \"sampasādanam\" not in DPD, SC/VRI/BJT \"sampasādanaṃ\" is valid"
-    },
-    {
-      "position": 115,
-      "gretil": "ekodibhāvam",
-      "sc": "ekodibhāvaṃ",
-      "vri": "ekodibhāvaṃ",
-      "bjt": "ekodibhāvaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "ekodibhāvaṃ",
-      "notes": "PTS \"ekodibhāvam\" not in DPD, SC/VRI/BJT \"ekodibhāvaṃ\" is valid"
-    },
-    {
-      "position": 116,
-      "gretil": "avitakkam",
-      "sc": "avitakkaṃ",
-      "vri": "avitakkaṃ",
-      "bjt": "avitakkaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "avitakkaṃ",
-      "notes": "PTS \"avitakkam\" not in DPD, SC/VRI/BJT \"avitakkaṃ\" is valid"
-    },
-    {
-      "position": 118,
-      "gretil": "samādhijam",
-      "sc": "samādhijaṃ",
-      "vri": "samādhijaṃ",
-      "bjt": "samādhijaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "samādhijaṃ",
-      "notes": "PTS \"samādhijam\" not in DPD, SC/VRI/BJT \"samādhijaṃ\" is valid"
-    },
-    {
-      "position": 121,
-      "gretil": "jhānam",
-      "sc": "jhānaṃ",
-      "vri": "jhānaṃ",
-      "bjt": "jhānaṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "jhānaṃ",
-      "notes": "PTS \"jhānam\" not in DPD, SC/VRI/BJT \"jhānaṃ\" is valid"
-    },
-    {
-      "position": 130,
-      "gretil": "satthāranuggahīto",
-      "sc": "satthārānuggahito",
-      "vri": "satthārānuggahito",
-      "bjt": "satthārānuggahito",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "satthārānuggahito",
-      "notes": "PTS \"satthāranuggahīto\" not in DPD, SC/VRI/BJT \"satthārānuggahito\" is valid"
-    },
-    {
-      "position": 132,
-      "gretil": "mahābhiññatam",
-      "sc": "mahābhiññataṃ",
-      "vri": "mahābhiññataṃ",
-      "bjt": "mahābhiññataṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "mahābhiññataṃ",
-      "notes": "PTS \"mahābhiññatam\" not in DPD, SC/VRI/BJT \"mahābhiññataṃ\" is valid"
-    },
-    {
-      "position": 139,
-      "gretil": "satthārānuggahīto",
-      "sc": "satthārānuggahito",
-      "vri": "satthārānuggahito",
-      "bjt": "satthārānuggahito",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "satthārānuggahito",
-      "notes": "PTS \"satthārānuggahīto\" not in DPD, SC/VRI/BJT \"satthārānuggahito\" is valid"
-    },
-    {
-      "position": 141,
-      "gretil": "mahābhiññatam",
-      "sc": "mahābhiññataṃ",
-      "vri": "mahābhiññataṃ",
-      "bjt": "mahābhiññataṃ",
-      "thai": null,
-      "type": "error",
-      "confidence": 0.95,
-      "preferred": "mahābhiññataṃ",
-      "notes": "PTS \"mahābhiññatam\" not in DPD, SC/VRI/BJT \"mahābhiññataṃ\" is valid"
-    }
+  "bjt": {
+   "tokens": 125,
+   "identical_rate": 0.6439,
+   "pairs": 116,
+   "identical": 85,
+   "merges": 8,
+   "low_similarity_pairs": 0,
+   "base_unpaired": 1,
+   "witness_unpaired": 0,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "tokens": 116,
+   "identical_rate": 0.5152,
+   "pairs": 94,
+   "identical": 68,
+   "merges": 18,
+   "low_similarity_pairs": 0,
+   "base_unpaired": 4,
+   "witness_unpaired": 1,
+   "unanchored_base_tokens": 0
+  }
+ },
+ "alignment_hub": null,
+ "suspect_witnesses": {},
+ "stats": {
+  "base_tokens": 132,
+  "units": 114,
+  "varying_units": 50,
+  "entries": 50,
+  "heading_entries": 2,
+  "heading_entries_by": {
+   "markup": 2
+  },
+  "heading_readings_flagged": 0,
+  "entries_by_category": {
+   "orthographic": 27,
+   "word_division": 19,
+   "morphological": 0,
+   "lexical": 1,
+   "omission": 1,
+   "addition": 0,
+   "peyyala": 0
+  },
+  "readings_by_witness": {
+   "sc": {
+    "agrees_with_base": 8,
+    "orthographic": 29,
+    "word_division": 11
+   },
+   "vri": {
+    "agrees_with_base": 8,
+    "orthographic": 29,
+    "word_division": 11
+   },
+   "bjt": {
+    "agrees_with_base": 9,
+    "orthographic": 31,
+    "word_division": 8
+   },
+   "thai": {
+    "word_division": 18,
+    "orthographic": 25,
+    "agrees_with_base": 3,
+    "lexical": 1,
+    "omission": 1
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 37
+   },
+   "bjt": {
+    "orthographic": 3
+   },
+   "thai": {
+    "word_division": 10,
+    "lexical": 1,
+    "omission": 1
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {},
+   "vri": {},
+   "bjt": {},
+   "thai": {
+    "omitted_base_tokens": 2
+   }
+  },
+  "weak_pairings": {},
+  "base_gap_entries": 0,
+  "boundary_slips_suppressed": 0,
+  "editorial_note_readings": 0,
+  "staggered_units_merged": 0,
+  "duplicate_readings_merged": 0,
+  "peyyala_contiguous_readings": 0,
+  "truncations_without_marker_reclassified": 0,
+  "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
+  "split_word_units_merged": 1,
+  "line_units_merged": 0,
+  "boundary_slip_readings_flagged": 0,
+  "boundary_slip_witnesses_in_merged_readings": 0
+ },
+ "boundary_slips": [],
+ "unit": "sn40.2",
+ "concordance_scores": {
+  "pts": [
+   0.729,
+   0.714
   ],
-  "variants": [
-    {
-      "position": 13,
-      "gretil": "etad",
-      "sc": "etadahosi",
-      "vri": "etadahosi",
-      "bjt": "etadahosi",
-      "thai": "bhojane",
-      "type": "variant",
-      "confidence": 0.8,
-      "preferred": "etad",
-      "notes": "Textual variant: PTS \"etad\" vs SC/VRI/BJT \"etadahosi\", Thai has \"bhojane\""
-    },
-    {
-      "position": 73,
-      "gretil": "saññā",
-      "sc": "saññāmanasikārā",
-      "vri": "saññāmanasikārā",
-      "bjt": "saññāmanasikārā",
-      "thai": null,
-      "type": "variant",
-      "confidence": 0.8,
-      "preferred": "saññā",
-      "notes": "Textual variant: PTS \"saññā\" vs SC/VRI/BJT \"saññāmanasikārā\""
-    },
-    {
-      "position": 83,
-      "gretil": "etad",
-      "sc": "etadavoca",
-      "vri": "etadavoca",
-      "bjt": "etadavoca",
-      "thai": null,
-      "type": "variant",
-      "confidence": 0.8,
-      "preferred": "etad",
-      "notes": "Textual variant: PTS \"etad\" vs SC/VRI/BJT \"etadavoca\""
-    },
-    {
-      "position": 85,
-      "gretil": "moggalāna",
-      "sc": "moggallāna",
-      "vri": "moggallāna",
-      "bjt": "moggallāna",
-      "thai": null,
-      "type": "variant",
-      "confidence": 0.8,
-      "preferred": "moggalāna",
-      "notes": "Textual variant: PTS \"moggalāna\" vs SC/VRI/BJT \"moggallāna\""
-    },
-    {
-      "position": 99,
-      "gretil": "ekodikarohi",
-      "sc": "ekodiṃ",
-      "vri": "ekodiṃ",
-      "bjt": "ekodiṃ",
-      "thai": null,
-      "type": "variant",
-      "confidence": 0.8,
-      "preferred": "ekodikarohi",
-      "notes": "Textual variant: PTS \"ekodikarohi\" vs SC/VRI/BJT \"ekodiṃ\""
-    },
-    {
-      "position": 124,
-      "gretil": "yaṃ",
-      "sc": "yañhi",
-      "vri": "yañhi",
-      "bjt": "yaṃ",
-      "thai": null,
-      "type": "variant",
-      "confidence": 0.6,
-      "preferred": "yaṃ",
-      "notes": "Textual variant: PTS \"yaṃ\" vs SC/VRI \"yañhi\", BJT agrees with PTS"
-    },
-    {
-      "position": 128,
-      "gretil": "sammāvadamāno",
-      "sc": "sammā",
-      "vri": "sammā",
-      "bjt": "sammāvadamāno",
-      "thai": null,
-      "type": "variant",
-      "confidence": 0.6,
-      "preferred": "sammāvadamāno",
-      "notes": "Textual variant: PTS \"sammāvadamāno\" vs SC/VRI \"sammā\", BJT agrees with PTS"
-    },
-    {
-      "position": 137,
-      "gretil": "sammāvadamāno",
-      "sc": "sammā",
-      "vri": "sammā",
-      "bjt": "sammāvadamāno",
-      "thai": null,
-      "type": "variant",
-      "confidence": 0.6,
-      "preferred": "sammāvadamāno",
-      "notes": "Textual variant: PTS \"sammāvadamāno\" vs SC/VRI \"sammā\", BJT agrees with PTS"
-    }
+  "vri": [
+   0.938,
+   0.918
   ],
-  "uncertain": [
-    {
-      "position": 3,
-      "gretil": "jhānanti",
-      "sc": "jhānan",
-      "vri": "jhāna",
-      "bjt": "jhānanti",
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.6,
-      "preferred": "jhānanti",
-      "notes": "PTS/BJT \"jhānanti\" vs SC \"jhānan\", VRI \"jhāna\""
-    },
-    {
-      "position": 14,
-      "gretil": "ahosi",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "mattaññū",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "ahosi",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 31,
-      "gretil": "moggalānasaṃyuttam",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "cittaṃ",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "moggalānasaṃyuttam",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 33,
-      "gretil": "content",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "rattiyā",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "content",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 34,
-      "gretil": "straddling",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "majjhimaṃ",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "straddling",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 35,
-      "gretil": "page",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "yāmaṃ",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "page",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 36,
-      "gretil": "break",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "dakkhiṇena",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "break",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 37,
-      "gretil": "has",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "passena",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "has",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 38,
-      "gretil": "been",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "sīhaseyyaṃ",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "been",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 39,
-      "gretil": "moved",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "kappeti",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "moved",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 41,
-      "gretil": "the",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "pādaṃ",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "the",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 42,
-      "gretil": "page",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "accādhāya",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "page",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 43,
-      "gretil": "above",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "sato",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "above",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 74,
-      "gretil": "manasikārā",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "manasikārā",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 86,
-      "gretil": "moggalāna",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "moggalāna",
-      "notes": "Present in PTS but missing in SC/VRI"
-    }
+  "bjt": [
+   0.75,
+   0.766
+  ],
+  "thai": [
+   0.562,
+   0.614
   ]
+ },
+ "apparatus": [
+{"pts":[0,0],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","bjt"],"base":true},{"text":"pattoti","wits":["thai"],"category":"addition","singular":true,"dpd":["form"]}],"loc":{"sc":[0,0],"vri":[0,0],"bjt":[0,0],"thai":[0,1]},"page":"S iv 263","sc_seg":"sn40.2:1.1","heading":true,"heading_by":"markup","n":1},
+{"pts":[0,2],"base":"Dutiyaṃ jhānaṃ","category":"word_division","categories":["word_division"],"readings":[{"text":"Dutiyaṃ jhānaṃ","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form","form"]},{"text":"dutiyajjhānaṃ","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["form"]}],"loc":{"sc":[0,2],"vri":[0,2],"bjt":[0,2],"thai":[1,2]},"page":"S iv 263","sc_seg":"sn40.2:1.1","n":2},
+{"pts":[2,4],"base":"dutiyaṃ jhānanti","category":"word_division","categories":["word_division"],"readings":[{"text":"dutiyaṃ jhānanti","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form","form"]},{"text":"dutiyajjhānanti","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["form"]}],"loc":{"sc":[2,4],"vri":[2,4],"bjt":[2,4],"thai":[2,3]},"page":"S iv 263","sc_seg":"sn40.2:1.1","n":3},
+{"pts":[8,10],"base":"dutiyaṃ jhānanti","category":"word_division","categories":["word_division"],"readings":[{"text":"dutiyaṃ jhānanti","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form","form"]},{"text":"dutiyajjhānanti","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["form"]}],"loc":{"sc":[8,10],"vri":[8,10],"bjt":[8,10],"thai":[7,8]},"page":"S iv 263","sc_seg":"sn40.2:1.2","n":4},
+{"pts":[11,12],"base":"mayham","category":"orthographic","categories":["orthographic"],"readings":[{"text":"mayham","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"mayhaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[11,12],"vri":[11,12],"bjt":[11,12],"thai":[9,10]},"page":"S iv 263","sc_seg":"sn40.2:1.3","n":5},
+{"pts":[13,15],"base":"etad ahosi","category":"word_division","categories":["word_division"],"readings":[{"text":"etad ahosi","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"etadahosi","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[13,14],"vri":[13,14],"bjt":[13,14],"thai":[11,12]},"page":"S iv 263","sc_seg":"sn40.2:1.3","n":6},
+{"pts":[19,20],"base":"ajjhattaṃ","category":"orthographic","categories":["orthographic"],"readings":[{"text":"ajjhattaṃ","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"ajhattaṃ","wits":["bjt"],"category":"orthographic","features":["gemination"],"singular":true,"dpd":[null]}],"loc":{"sc":[18,19],"vri":[18,19],"bjt":[18,19],"thai":[16,17]},"page":"S iv 263","sc_seg":"sn40.2:1.4","n":7},
+{"pts":[22,23],"base":"ekodibhāvam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"ekodibhāvam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"ekodibhāvaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[21,22],"vri":[21,22],"bjt":[21,22],"thai":[19,20]},"page":"S iv 263","sc_seg":"sn40.2:1.4","n":8},
+{"pts":[23,24],"base":"avitakkam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"avitakkam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"avitakkaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[22,23],"vri":[22,23],"bjt":[22,23],"thai":[20,21]},"page":"S iv 263","sc_seg":"sn40.2:1.4","n":9},
+{"pts":[25,26],"base":"samādhijam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"samādhijam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"samādhijaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[24,25],"vri":[24,25],"bjt":[24,25],"thai":[22,23]},"page":"S iv 263","sc_seg":"sn40.2:1.4","n":10},
+{"pts":[27,29],"base":"dutiyaṃ jhānam","category":"word_division","categories":["word_division","orthographic"],"readings":[{"text":"dutiyaṃ jhānam","wits":["pts"],"base":true,"singular":true,"dpd":["form",null]},{"text":"dutiyaṃ jhānaṃ","wits":["sc","vri","bjt"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"dutiyajjhānaṃ","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["form"]}],"loc":{"sc":[26,28],"vri":[26,28],"bjt":[26,28],"thai":[24,25]},"page":"S iv 263","sc_seg":"sn40.2:1.4","n":11},
+{"pts":[33,36],"base":"dutiyaṃ jhānan ti","category":"word_division","categories":["word_division"],"readings":[{"text":"dutiyaṃ jhānan ti","wits":["pts"],"base":true,"singular":true,"dpd":["form",null,"form"]},{"text":"dutiyaṃ jhānan’ti","wits":["sc","vri","bjt"],"category":"word_division","dpd":["form","form"]},{"text":"dutiyajjhānanti","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["form"]}],"loc":{"sc":[32,34],"vri":[32,34],"bjt":[32,34],"thai":[29,30]},"page":"S iv 264","sc_seg":"sn40.2:1.5","n":12},
+{"pts":[37,38],"base":"khvāham","category":"orthographic","categories":["orthographic"],"readings":[{"text":"khvāham","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"khvāhaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[35,36],"vri":[35,36],"bjt":[35,36],"thai":[31,32]},"page":"S iv 264","sc_seg":"sn40.2:1.6","n":13},
+{"pts":[41,42],"base":"ajjhattam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"ajjhattam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"ajjhattaṃ","wits":["sc","vri","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]},{"text":"ajhattaṃ","wits":["bjt"],"category":"orthographic","features":["nasal","gemination"],"singular":true,"dpd":[null]}],"loc":{"sc":[39,40],"vri":[39,40],"bjt":[39,40],"thai":[35,36]},"page":"S iv 264","sc_seg":"sn40.2:1.6","n":14},
+{"pts":[44,45],"base":"ekodibhāvam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"ekodibhāvam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"ekodibhāvaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[42,43],"vri":[42,43],"bjt":[42,43],"thai":[38,39]},"page":"S iv 264","sc_seg":"sn40.2:1.6","n":15},
+{"pts":[45,46],"base":"avitakkam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"avitakkam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"avitakkaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[43,44],"vri":[43,44],"bjt":[43,44],"thai":[39,40]},"page":"S iv 264","sc_seg":"sn40.2:1.6","n":16},
+{"pts":[47,48],"base":"samādhijam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"samādhijam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"samādhijaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[45,46],"vri":[45,46],"bjt":[45,46],"thai":[41,42]},"page":"S iv 264","sc_seg":"sn40.2:1.6","n":17},
+{"pts":[48,49],"base":"pītisukham","category":"orthographic","categories":["orthographic"],"readings":[{"text":"pītisukham","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"pītisukhaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[46,47],"vri":[46,47],"bjt":[46,47],"thai":[42,43]},"page":"S iv 264","sc_seg":"sn40.2:1.6","n":18},
+{"pts":[49,51],"base":"dutiyaṃ jhānam","category":"word_division","categories":["word_division","orthographic"],"readings":[{"text":"dutiyaṃ jhānam","wits":["pts"],"base":true,"singular":true,"dpd":["form",null]},{"text":"dutiyaṃ jhānaṃ","wits":["sc","vri","bjt"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"dutiyajjhānaṃ","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["form"]}],"loc":{"sc":[47,49],"vri":[47,49],"bjt":[47,49],"thai":[43,44]},"page":"S iv 264","sc_seg":"sn40.2:1.6","n":19},
+{"pts":[54,55],"base":"mayham","category":"orthographic","categories":["orthographic"],"readings":[{"text":"mayham","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"mayhaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[52,53],"vri":[52,53],"bjt":[52,53],"thai":[47,48]},"page":"S iv 264","sc_seg":"sn40.2:1.7","n":20},
+{"pts":[60,62],"base":"saññā manasikārā","category":"word_division","categories":["word_division"],"readings":[{"text":"saññā manasikārā","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"saññāmanasikārā","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[58,59],"vri":[58,59],"bjt":[58,59],"thai":[53,54]},"page":"S iv 264","sc_seg":"sn40.2:1.7","n":21},
+{"pts":[65,66],"base":"mam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"mam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"maṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[62,63],"vri":[62,63],"bjt":[62,63],"thai":[57,58]},"page":"S iv 264","sc_seg":"sn40.2:2.1","n":22},
+{"pts":[70,72],"base":"etad avoca","category":"word_division","categories":["word_division"],"readings":[{"text":"etad avoca","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"etadavoca","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[67,68],"vri":[67,68],"bjt":[67,68],"thai":[62,63]},"page":"S iv 264","sc_seg":"sn40.2:2.1","n":23},
+{"pts":[72,73],"base":"Moggalāna","category":"orthographic","categories":["orthographic"],"readings":[{"text":"Moggalāna","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"moggallāna","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["gemination"],"dpd":["form"]}],"loc":{"sc":[68,69],"vri":[68,69],"bjt":[68,69],"thai":[63,64]},"page":"S iv 264","sc_seg":"sn40.2:2.2","n":24},
+{"pts":[73,74],"base":"Moggalāna","category":"orthographic","categories":["orthographic"],"readings":[{"text":"Moggalāna","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"moggallāna","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["gemination"],"dpd":["form"]}],"loc":{"sc":[69,70],"vri":[69,70],"bjt":[69,70],"thai":[64,65]},"page":"S iv 264","sc_seg":"sn40.2:2.2","n":25},
+{"pts":[75,76],"base":"brāhmana","category":"orthographic","categories":["orthographic"],"readings":[{"text":"brāhmana","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"brāhmaṇa","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["retroflex_dental"],"dpd":["form"]}],"loc":{"sc":[71,72],"vri":[71,72],"bjt":[71,72],"thai":[66,67]},"page":"S iv 264","sc_seg":"sn40.2:2.3","n":26},
+{"pts":[76,78],"base":"dutiyaṃ jhānam","category":"lexical","categories":["lexical","orthographic"],"readings":[{"text":"dutiyaṃ jhānam","wits":["pts"],"base":true,"singular":true,"dpd":["form",null]},{"text":"dutiyaṃ jhānaṃ","wits":["sc","vri","bjt"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"dutiyajjhānaṃma","wits":["thai"],"category":"lexical","features":["lexical","word_division"],"sim":0.846,"singular":true,"dpd":[null]}],"loc":{"sc":[72,74],"vri":[72,74],"bjt":[72,74],"thai":[67,68]},"page":"S iv 264","sc_seg":"sn40.2:2.3","n":27},
+{"pts":[79,81],"base":"dutiye jhāne","category":"word_division","categories":["word_division"],"readings":[{"text":"dutiye jhāne","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form","form"]},{"text":"dutiyajjhāne","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["form"]}],"loc":{"sc":[75,77],"vri":[75,77],"bjt":[75,77],"thai":[69,70]},"page":"S iv 264","sc_seg":"sn40.2:2.3","n":28},
+{"pts":[83,85],"base":"dutiye jhāne","category":"word_division","categories":["word_division"],"readings":[{"text":"dutiye jhāne","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form","form"]},{"text":"dutiyajjhāne","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["form"]}],"loc":{"sc":[79,81],"vri":[79,81],"bjt":[79,81],"thai":[72,73]},"page":"S iv 264","sc_seg":"sn40.2:2.3","n":29},
+{"pts":[85,86],"base":"cittam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"cittam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"cittaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[81,82],"vri":[81,82],"bjt":[81,82],"thai":[73,74]},"page":"S iv 264","sc_seg":"sn40.2:2.3","n":30},
+{"pts":[86,87],"base":"ekodikarohi","category":"word_division","categories":["word_division"],"readings":[{"text":"ekodikarohi","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"ekodiṃ karohi","wits":["sc","vri","bjt","thai"],"category":"word_division","features":["word_division","sandhi"],"dpd":["form","form"]}],"loc":{"sc":[82,84],"vri":[82,84],"bjt":[82,84],"thai":[74,76]},"page":"S iv 264","sc_seg":"sn40.2:2.3","n":31},
+{"pts":[87,89],"base":"dutiye jhāne","category":"word_division","categories":["word_division"],"readings":[{"text":"dutiye jhāne","wits":["pts","sc","vri","bjt"],"base":true,"dpd":["form","form"]},{"text":"dutiyajjhāne","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["form"]}],"loc":{"sc":[84,86],"vri":[84,86],"bjt":[84,86],"thai":[76,77]},"page":"S iv 264","sc_seg":"sn40.2:2.3","n":32},
+{"pts":[90,92],"base":"samādahā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"samādahā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"samādahā’ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[87,88],"vri":[87,88],"bjt":[87,88],"thai":[78,79]},"page":"S iv 264","sc_seg":"sn40.2:2.3","n":33},
+{"pts":[93,94],"base":"khvāham","category":"orthographic","categories":["orthographic"],"readings":[{"text":"khvāham","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"khvāhaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[89,90],"vri":[89,90],"bjt":[89,90],"thai":[80,81]},"page":"S iv 264","sc_seg":"sn40.2:2.4","n":34},
+{"pts":[99,100],"base":"ajjhattaṃ","category":"orthographic","categories":["orthographic"],"readings":[{"text":"ajjhattaṃ","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"ajhattaṃ","wits":["bjt"],"category":"orthographic","features":["gemination"],"singular":true,"dpd":[null]}],"loc":{"sc":[95,96],"vri":[95,96],"bjt":[95,96],"thai":[86,87]},"page":"S iv 264","sc_seg":"sn40.2:2.4","n":35},
+{"pts":[100,101],"base":"sampasādanam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"sampasādanam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"sampasādanaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[96,97],"vri":[96,97],"bjt":[96,97],"thai":[87,88]},"page":"S iv 264","sc_seg":"sn40.2:2.4","n":36},
+{"pts":[102,103],"base":"ekodibhāvam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"ekodibhāvam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"ekodibhāvaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[98,99],"vri":[98,99],"bjt":[98,99],"thai":[89,90]},"page":"S iv 264","sc_seg":"sn40.2:2.4","n":37},
+{"pts":[103,104],"base":"avitakkam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"avitakkam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"avitakkaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[99,100],"vri":[99,100],"bjt":[99,100],"thai":[90,91]},"page":"S iv 264","sc_seg":"sn40.2:2.4","n":38},
+{"pts":[105,106],"base":"samādhijam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"samādhijam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"samādhijaṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[101,102],"vri":[101,102],"bjt":[101,102],"thai":[92,93]},"page":"S iv 264","sc_seg":"sn40.2:2.4","n":39},
+{"pts":[107,109],"base":"dutiyaṃ jhānam","category":"word_division","categories":["word_division","orthographic"],"readings":[{"text":"dutiyaṃ jhānam","wits":["pts"],"base":true,"singular":true,"dpd":["form",null]},{"text":"dutiyaṃ jhānaṃ","wits":["sc","vri","bjt"],"category":"orthographic","features":["nasal"],"dpd":["form","form"]},{"text":"dutiyajjhānaṃ","wits":["thai"],"category":"word_division","features":["word_division","sandhi"],"singular":true,"dpd":["form"]}],"loc":{"sc":[103,105],"vri":[103,105],"bjt":[103,105],"thai":[94,95]},"page":"S iv 264","sc_seg":"sn40.2:2.4","n":40},
+{"pts":[111,113],"base":"Yaṃ hi","category":"word_division","categories":["word_division"],"readings":[{"text":"Yaṃ hi","wits":["pts","bjt","thai"],"base":true,"dpd":["form","form"]},{"text":"Yañhi","wits":["sc","vri"],"category":"word_division","features":["word_division","orthographic"],"dpd":["form"]}],"loc":{"sc":[107,108],"vri":[107,108],"bjt":[107,109],"thai":[97,99]},"page":"S iv 264","sc_seg":"sn40.2:2.5","n":41},
+{"pts":[115,116],"base":"sammāvadamāno","category":"word_division","categories":["word_division"],"readings":[{"text":"sammāvadamāno","wits":["pts","bjt"],"base":true,"dpd":["sandhi"]},{"text":"sammā vadamāno","wits":["sc","vri","thai"],"category":"word_division","dpd":["form","form"]}],"loc":{"sc":[110,112],"vri":[110,112],"bjt":[111,112],"thai":[101,103]},"page":"S iv 264","sc_seg":"sn40.2:2.5","n":42},
+{"pts":[117,118],"base":"Satthāranuggahīto","category":"orthographic","categories":["orthographic"],"readings":[{"text":"Satthāranuggahīto","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"satthārānuggahito","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["vowel_length"],"dpd":["form"]}],"loc":{"sc":[113,114],"vri":[113,114],"bjt":[113,114],"thai":[104,105]},"page":"S iv 264","sc_seg":"sn40.2:2.6","n":43},
+{"pts":[119,120],"base":"mahābhiññatam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"mahābhiññatam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"mahābhiññataṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[115,116],"vri":[115,116],"bjt":[115,116],"thai":[106,107]},"page":"S iv 264","sc_seg":"sn40.2:2.6","n":44},
+{"pts":[120,122],"base":"patto ti","category":"word_division","categories":["word_division"],"readings":[{"text":"patto ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"patto’ti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[116,117],"vri":[116,117],"bjt":[116,117],"thai":[107,108]},"page":"S iv 264","sc_seg":"sn40.2:2.6","n":45},
+{"pts":[124,125],"base":"sammāvadamāno","category":"word_division","categories":["word_division"],"readings":[{"text":"sammāvadamāno","wits":["pts","bjt"],"base":true,"dpd":["sandhi"]},{"text":"sammā vadamāno","wits":["sc","vri","thai"],"category":"word_division","dpd":["form","form"]}],"loc":{"sc":[119,121],"vri":[119,121],"bjt":[119,120],"thai":[110,112]},"page":"S iv 264","sc_seg":"sn40.2:2.6","n":46},
+{"pts":[126,127],"base":"Satthārānuggahīto","category":"orthographic","categories":["orthographic"],"readings":[{"text":"Satthārānuggahīto","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"satthārānuggahito","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["vowel_length"],"dpd":["form"]}],"loc":{"sc":[122,123],"vri":[122,123],"bjt":[121,122],"thai":[113,114]},"page":"S iv 264","sc_seg":"sn40.2:2.7","n":47},
+{"pts":[128,129],"base":"mahābhiññatam","category":"orthographic","categories":["orthographic"],"readings":[{"text":"mahābhiññatam","wits":["pts"],"base":true,"singular":true,"dpd":[null]},{"text":"mahābhiññataṃ","wits":["sc","vri","bjt","thai"],"category":"orthographic","features":["nasal"],"dpd":["form"]}],"loc":{"sc":[124,125],"vri":[124,125],"bjt":[123,124],"thai":[115,116]},"page":"S iv 264","sc_seg":"sn40.2:2.7","n":48},
+{"pts":[129,131],"base":"patto ti","category":"omission","categories":["omission","word_division"],"readings":[{"text":"patto ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"patto’”ti","wits":["sc","vri","bjt"],"category":"word_division","dpd":["form"]},{"text":"","wits":["thai"],"category":"omission","singular":true}],"loc":{"sc":[125,126],"vri":[125,126],"bjt":[124,125],"thai":[116,116]},"page":"S iv 264","sc_seg":"sn40.2:2.7","n":49},
+{"pts":[131,132],"base":"Sukhena","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Sukhena","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Dutiyaṃ","wits":["sc","vri"],"category":"lexical","sim":0.143,"weak_pairing":true,"dpd":["form"],"heading":true},{"text":"","wits":["bjt","thai"],"category":"omission","heading":true}],"loc":{"sc":[126,127],"vri":[126,127],"bjt":[125,125],"thai":[116,116]},"page":"S iv 264","sc_seg":"sn40.2:2.8","heading":true,"heading_by":"markup","n":50}
+ ]
 }

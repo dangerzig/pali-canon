@@ -1,1022 +1,273 @@
 {
-  "sutta": "sn35.157",
-  "nikaya": "SN",
-  "word_counts": {
-    "gretil": 100,
-    "sc": 46,
-    "vri": 51,
-    "bjt": 151,
-    "thai": 11
+ "schema": "collation/2",
+ "algorithm_version": "2.9.6",
+ "sc_segments_realigned": false,
+ "id": "sn35_157",
+ "collection": "sn",
+ "base": "pts",
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "bjt",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "bjt": "Ce",
+  "thai": "Se"
+ },
+ "word_counts": {
+  "pts": 24,
+  "sc": 45,
+  "vri": 45,
+  "bjt": 120,
+  "thai": 45
+ },
+ "pts_page_breaks": 1,
+ "alignment": {
+  "sc": {
+   "tokens": 45,
+   "identical_rate": 0.75,
+   "pairs": 21,
+   "identical": 18,
+   "merges": 2,
+   "low_similarity_pairs": 2,
+   "base_unpaired": 0,
+   "witness_unpaired": 21,
+   "unanchored_base_tokens": 0
   },
-  "has_bjt": true,
-  "has_thai": true,
-  "stats": {
-    "total_positions": 100,
-    "orthographic": 2,
-    "errors": 0,
-    "variants": 0,
-    "uncertain": 83,
-    "match": 0,
-    "other": 15
+  "vri": {
+   "tokens": 45,
+   "identical_rate": 0.75,
+   "pairs": 21,
+   "identical": 18,
+   "merges": 2,
+   "low_similarity_pairs": 2,
+   "base_unpaired": 0,
+   "witness_unpaired": 21,
+   "unanchored_base_tokens": 0
   },
-  "errors": [],
-  "variants": [],
-  "uncertain": [
-    {
-      "position": 0,
-      "gretil": "ekaṃ",
-      "sc": "anicceyeva",
-      "vri": "yaṃ",
-      "bjt": "ajjhattanandikkhayayonisosuttaṃ",
-      "thai": "vajjigāmo",
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "ekaṃ",
-      "notes": "Multi-way disagreement: PTS \"ekaṃ\", SC \"anicceyeva\", VRI \"yaṃ\", BJT \"ajjhattanandikkhayayonisosuttaṃ\", Thai \"vajjigāmo\""
-    },
-    {
-      "position": 1,
-      "gretil": "samayaṃ",
-      "sc": null,
-      "vri": "bhikkhave",
-      "bjt": "cakkhuṃ",
-      "thai": "tatthāyasmato",
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "samayaṃ",
-      "notes": "Multi-way disagreement: PTS \"samayaṃ\", SC \"None\", VRI \"bhikkhave\", BJT \"cakkhuṃ\", Thai \"tatthāyasmato\""
-    },
-    {
-      "position": 2,
-      "gretil": "bhagavā",
-      "sc": null,
-      "vri": "dukkhaṃ",
-      "bjt": null,
-      "thai": "channassa",
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "bhagavā",
-      "notes": "Multi-way disagreement: PTS \"bhagavā\", SC \"None\", VRI \"dukkhaṃ\", Thai \"channassa\""
-    },
-    {
-      "position": 3,
-      "gretil": "rājagahe",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "mittakulāni",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "rājagahe",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 4,
-      "gretil": "viharati",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "suhajjakulāni",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "viharati",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 5,
-      "gretil": "jīvakambavane",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": "upavajjakulānīti",
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "jīvakambavane",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 7,
-      "gretil": "kho",
-      "sc": null,
-      "vri": "vo",
-      "bjt": null,
-      "thai": "hete",
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "kho",
-      "notes": "Multi-way disagreement: PTS \"kho\", SC \"None\", VRI \"vo\", Thai \"hete\""
-    },
-    {
-      "position": 8,
-      "gretil": "bhagavā",
-      "sc": null,
-      "vri": "chando",
-      "bjt": null,
-      "thai": "sārīputta",
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "bhagavā",
-      "notes": "Multi-way disagreement: PTS \"bhagavā\", SC \"None\", VRI \"chando\", Thai \"sārīputta\""
-    },
-    {
-      "position": 9,
-      "gretil": "bhikkhū",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": null,
-      "thai": "channassa",
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "bhikkhū",
-      "notes": "Multi-way disagreement: PTS \"bhikkhū\", SC \"None\", VRI \"pahātabbo\", Thai \"channassa\""
-    },
-    {
-      "position": 10,
-      "gretil": "amantesi",
-      "sc": null,
-      "vri": "rāgo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "rāgo",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 11,
-      "gretil": "bhikkhavoti",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "bhikkhavoti",
-      "notes": "Multi-way disagreement: PTS \"bhikkhavoti\", SC \"None\", VRI \"pahātabbo\""
-    },
-    {
-      "position": 13,
-      "gretil": "samādhim",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "pahātabbo",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 18,
-      "gretil": "bhikkhuno",
-      "sc": "bhikkhu",
-      "vri": "dukkhā",
-      "bjt": "bhikkhu",
-      "thai": "bhikkhuno",
-      "type": "uncertain",
-      "confidence": 0.6,
-      "preferred": "bhikkhuno",
-      "notes": "PTS/Thai \"bhikkhuno\" vs SC \"bhikkhu\", VRI \"dukkhā\", BJT \"bhikkhu\""
-    },
-    {
-      "position": 24,
-      "gretil": "straddling",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": "cakkhusmimpi",
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "pahātabbo",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 25,
-      "gretil": "page",
-      "sc": null,
-      "vri": "chandarāgo",
-      "bjt": "nibbindati",
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "page",
-      "notes": "Multi-way disagreement: PTS \"page\", SC \"None\", VRI \"chandarāgo\", BJT \"nibbindati\""
-    },
-    {
-      "position": 26,
-      "gretil": "break",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": "nandikkhayā",
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "break",
-      "notes": "Multi-way disagreement: PTS \"break\", SC \"None\", VRI \"pahātabbo\", BJT \"nandikkhayā\""
-    },
-    {
-      "position": 27,
-      "gretil": "has",
-      "sc": null,
-      "vri": "saddā",
-      "bjt": "rāgakkhayo",
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "has",
-      "notes": "Multi-way disagreement: PTS \"has\", SC \"None\", VRI \"saddā\", BJT \"rāgakkhayo\""
-    },
-    {
-      "position": 28,
-      "gretil": "been",
-      "sc": null,
-      "vri": "gandhā",
-      "bjt": "rāgakkhayā",
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "gandhā",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 29,
-      "gretil": "moved",
-      "sc": null,
-      "vri": "rasā",
-      "bjt": "nandikkhayo",
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "moved",
-      "notes": "Multi-way disagreement: PTS \"moved\", SC \"None\", VRI \"rasā\", BJT \"nandikkhayo\""
-    },
-    {
-      "position": 31,
-      "gretil": "the",
-      "sc": null,
-      "vri": null,
-      "bjt": "cittaṃ",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "the",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 32,
-      "gretil": "page",
-      "sc": null,
-      "vri": null,
-      "bjt": "suvimuttanti",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "page",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 33,
-      "gretil": "above",
-      "sc": null,
-      "vri": null,
-      "bjt": "vuccati",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "above",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 34,
-      "gretil": "kiñca",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "kiñca",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 35,
-      "gretil": "yathābhūtam",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "yathābhūtam",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 36,
-      "gretil": "okkhāyati",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "okkhāyati",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 37,
-      "gretil": "cakkhum",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "cakkhum",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 38,
-      "gretil": "aniccanti",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "aniccanti",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 39,
-      "gretil": "yathābhūtam",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "yathābhūtam",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 40,
-      "gretil": "okkhāyati",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "okkhāyati",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 41,
-      "gretil": "rupā",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "rupā",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 43,
-      "gretil": "yathābhūtam",
-      "sc": "passati",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "passati",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 44,
-      "gretil": "okkhāyati",
-      "sc": "sāssa",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "okkhāyati",
-      "notes": "Multi-way disagreement: PTS \"okkhāyati\", SC \"sāssa\", VRI \"None\""
-    },
-    {
-      "position": 45,
-      "gretil": "cakkhuviññāṇam",
-      "sc": "hoti",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "hoti",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 46,
-      "gretil": "aniccanti",
-      "sc": "sammādiṭṭhi",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "aniccanti",
-      "notes": "Multi-way disagreement: PTS \"aniccanti\", SC \"sammādiṭṭhi\", VRI \"None\""
-    },
-    {
-      "position": 47,
-      "gretil": "yathābhūtam",
-      "sc": "sammā",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "sammā",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 48,
-      "gretil": "okkhāyati",
-      "sc": "passaṃ",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "okkhāyati",
-      "notes": "Multi-way disagreement: PTS \"okkhāyati\", SC \"passaṃ\", VRI \"None\""
-    },
-    {
-      "position": 49,
-      "gretil": "cakkhusamphasso",
-      "sc": "nibbindati",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "cakkhusamphasso",
-      "notes": "Multi-way disagreement: PTS \"cakkhusamphasso\", SC \"nibbindati\", VRI \"None\""
-    },
-    {
-      "position": 50,
-      "gretil": "aniccoti",
-      "sc": "nandikkhayā",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "aniccoti",
-      "notes": "Multi-way disagreement: PTS \"aniccoti\", SC \"nandikkhayā\", VRI \"None\""
-    },
-    {
-      "position": 51,
-      "gretil": "yathābhūtam",
-      "sc": "rāgakkhayo",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "rāgakkhayo",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 52,
-      "gretil": "okkhāyati",
-      "sc": "rāgakkhayā",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "okkhāyati",
-      "notes": "Multi-way disagreement: PTS \"okkhāyati\", SC \"rāgakkhayā\", VRI \"None\""
-    },
-    {
-      "position": 53,
-      "gretil": "yam",
-      "sc": "nandikkhayo",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "yam",
-      "notes": "Multi-way disagreement: PTS \"yam\", SC \"nandikkhayo\", VRI \"None\""
-    },
-    {
-      "position": 54,
-      "gretil": "pidaṃ",
-      "sc": "nandirāgakkhayā",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "pidaṃ",
-      "notes": "Multi-way disagreement: PTS \"pidaṃ\", SC \"nandirāgakkhayā\", VRI \"None\""
-    },
-    {
-      "position": 55,
-      "gretil": "cakkhusamphassapaccayā",
-      "sc": "cittaṃ",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "cakkhusamphassapaccayā",
-      "notes": "Multi-way disagreement: PTS \"cakkhusamphassapaccayā\", SC \"cittaṃ\", VRI \"None\""
-    },
-    {
-      "position": 56,
-      "gretil": "uppajjati",
-      "sc": "suvimuttanti",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "uppajjati",
-      "notes": "Multi-way disagreement: PTS \"uppajjati\", SC \"suvimuttanti\", VRI \"None\""
-    },
-    {
-      "position": 57,
-      "gretil": "vedayitam",
-      "sc": "vuccatī",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "vuccatī",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 59,
-      "gretil": "tam",
-      "sc": "dutiyaṃ",
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "tam",
-      "notes": "Multi-way disagreement: PTS \"tam\", SC \"dutiyaṃ\", VRI \"None\""
-    },
-    {
-      "position": 60,
-      "gretil": "pi",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "pi",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 61,
-      "gretil": "aniccanti",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "aniccanti",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 62,
-      "gretil": "yathābhūtam",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "yathābhūtam",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 63,
-      "gretil": "okkhāyati",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "okkhāyati",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 64,
-      "gretil": "sotaṃ",
-      "sc": null,
-      "vri": null,
-      "bjt": "sotaṃ",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "sotaṃ",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 65,
-      "gretil": "ghānaṃ",
-      "sc": null,
-      "vri": null,
-      "bjt": "ghānaṃ",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "ghānaṃ",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 66,
-      "gretil": "jivhā",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "jivhā",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 67,
-      "gretil": "kāyo",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "kāyo",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 68,
-      "gretil": "mano",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "mano",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 69,
-      "gretil": "aniccoti",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "aniccoti",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 70,
-      "gretil": "yathābhutam",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "yathābhutam",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 71,
-      "gretil": "okkhāyati",
-      "sc": null,
-      "vri": null,
-      "bjt": null,
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "okkhāyati",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 73,
-      "gretil": "aniccāti",
-      "sc": null,
-      "vri": "dukkhā",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "aniccāti",
-      "notes": "Multi-way disagreement: PTS \"aniccāti\", SC \"None\", VRI \"dukkhā\""
-    },
-    {
-      "position": 74,
-      "gretil": "yathābhūtam",
-      "sc": null,
-      "vri": "tatra",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "tatra",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 75,
-      "gretil": "okkhāyati",
-      "sc": null,
-      "vri": "vo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "okkhāyati",
-      "notes": "Multi-way disagreement: PTS \"okkhāyati\", SC \"None\", VRI \"vo\""
-    },
-    {
-      "position": 77,
-      "gretil": "yam",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "yam",
-      "notes": "Multi-way disagreement: PTS \"yam\", SC \"None\", VRI \"pahātabbo\""
-    },
-    {
-      "position": 78,
-      "gretil": "pidam",
-      "sc": null,
-      "vri": "rāgo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "rāgo",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 79,
-      "gretil": "mano",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "mano",
-      "notes": "Multi-way disagreement: PTS \"mano\", SC \"None\", VRI \"pahātabbo\""
-    },
-    {
-      "position": 80,
-      "gretil": "samphassapaccayā",
-      "sc": null,
-      "vri": "chandarāgo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "samphassapaccayā",
-      "notes": "Multi-way disagreement: PTS \"samphassapaccayā\", SC \"None\", VRI \"chandarāgo\""
-    },
-    {
-      "position": 81,
-      "gretil": "uppajjati",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "uppajjati",
-      "notes": "Multi-way disagreement: PTS \"uppajjati\", SC \"None\", VRI \"pahātabbo\""
-    },
-    {
-      "position": 82,
-      "gretil": "sukkhaṃ",
-      "sc": null,
-      "vri": "yaṃ",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "sukkhaṃ",
-      "notes": "Multi-way disagreement: PTS \"sukkhaṃ\", SC \"None\", VRI \"yaṃ\""
-    },
-    {
-      "position": 83,
-      "gretil": "vā",
-      "sc": null,
-      "vri": "bhikkhave",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "vā",
-      "notes": "Multi-way disagreement: PTS \"vā\", SC \"None\", VRI \"bhikkhave\""
-    },
-    {
-      "position": 85,
-      "gretil": "vā",
-      "sc": null,
-      "vri": "tatra",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "vā",
-      "notes": "Multi-way disagreement: PTS \"vā\", SC \"None\", VRI \"tatra\""
-    },
-    {
-      "position": 86,
-      "gretil": "adukkhamasukhaṃ",
-      "sc": null,
-      "vri": "vo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "adukkhamasukhaṃ",
-      "notes": "Multi-way disagreement: PTS \"adukkhamasukhaṃ\", SC \"None\", VRI \"vo\""
-    },
-    {
-      "position": 87,
-      "gretil": "vā",
-      "sc": null,
-      "vri": "chando",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "vā",
-      "notes": "Multi-way disagreement: PTS \"vā\", SC \"None\", VRI \"chando\""
-    },
-    {
-      "position": 88,
-      "gretil": "tam",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "tam",
-      "notes": "Multi-way disagreement: PTS \"tam\", SC \"None\", VRI \"pahātabbo\""
-    },
-    {
-      "position": 89,
-      "gretil": "pi",
-      "sc": null,
-      "vri": "rāgo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "pi",
-      "notes": "Multi-way disagreement: PTS \"pi\", SC \"None\", VRI \"rāgo\""
-    },
-    {
-      "position": 90,
-      "gretil": "aniccanti",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "aniccanti",
-      "notes": "Multi-way disagreement: PTS \"aniccanti\", SC \"None\", VRI \"pahātabbo\""
-    },
-    {
-      "position": 91,
-      "gretil": "yathābhūtam",
-      "sc": null,
-      "vri": "chandarāgo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "chandarāgo",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 92,
-      "gretil": "okkhāyati",
-      "sc": null,
-      "vri": "pahātabbo",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.3,
-      "preferred": "okkhāyati",
-      "notes": "Multi-way disagreement: PTS \"okkhāyati\", SC \"None\", VRI \"pahātabbo\""
-    },
-    {
-      "position": 93,
-      "gretil": "samādhim",
-      "sc": null,
-      "vri": "ti",
-      "bjt": null,
-      "thai": null,
-      "type": "uncertain",
-      "confidence": 0.5,
-      "preferred": "ti",
-      "notes": "Multi-way disagreement, one valid reading"
-    },
-    {
-      "position": 94,
-      "gretil": "bhikkhave",
-      "sc": null,
-      "vri": null,
-      "bjt": "bhikkhave",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "bhikkhave",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 95,
-      "gretil": "bhāvetha",
-      "sc": null,
-      "vri": null,
-      "bjt": "yoniso",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "bhāvetha",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 96,
-      "gretil": "samāhitassa",
-      "sc": null,
-      "vri": null,
-      "bjt": "manasikarotha",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "samāhitassa",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 97,
-      "gretil": "bhikkhuno",
-      "sc": null,
-      "vri": null,
-      "bjt": "ghānāniccatañca",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "bhikkhuno",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 98,
-      "gretil": "yathābhūtam",
-      "sc": null,
-      "vri": null,
-      "bjt": "yathābhūtaṃ",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "yathābhūtam",
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 99,
-      "gretil": "okkhāyatīti",
-      "sc": null,
-      "vri": null,
-      "bjt": "samanupassatha",
-      "thai": null,
-      "type": "pts_addition",
-      "confidence": 0.7,
-      "preferred": "okkhāyatīti",
-      "notes": "Present in PTS but missing in SC/VRI"
+  "bjt": {
+   "tokens": 120,
+   "identical_rate": 0.7083,
+   "pairs": 20,
+   "identical": 17,
+   "merges": 2,
+   "low_similarity_pairs": 1,
+   "base_unpaired": 1,
+   "witness_unpaired": 97,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "tokens": 45,
+   "identical_rate": 0.75,
+   "pairs": 21,
+   "identical": 18,
+   "merges": 2,
+   "low_similarity_pairs": 2,
+   "base_unpaired": 0,
+   "witness_unpaired": 21,
+   "unanchored_base_tokens": 0
+  }
+ },
+ "alignment_hub": null,
+ "suspect_witnesses": {},
+ "stats": {
+  "base_tokens": 24,
+  "units": 29,
+  "varying_units": 12,
+  "entries": 11,
+  "heading_entries": 1,
+  "heading_entries_by": {
+   "markup": 1
+  },
+  "heading_readings_flagged": 0,
+  "entries_by_category": {
+   "orthographic": 0,
+   "word_division": 2,
+   "morphological": 0,
+   "lexical": 2,
+   "omission": 1,
+   "addition": 5,
+   "peyyala": 0
+  },
+  "readings_by_witness": {
+   "sc": {
+    "lexical": 2,
+    "addition": 1,
+    "agrees_with_base": 5,
+    "word_division": 2
+   },
+   "vri": {
+    "lexical": 2,
+    "addition": 1,
+    "agrees_with_base": 5,
+    "word_division": 2
+   },
+   "bjt": {
+    "lexical": 2,
+    "addition": 5,
+    "word_division": 2,
+    "omission": 1
+   },
+   "thai": {
+    "lexical": 2,
+    "addition": 1,
+    "agrees_with_base": 5,
+    "word_division": 2
+   }
+  },
+  "singular_readings": {
+   "pts": {
+    "base_reading": 5
+   },
+   "bjt": {
+    "addition": 4,
+    "omission": 1
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {
+    "added_tokens": 1
+   },
+   "vri": {
+    "added_tokens": 1
+   },
+   "bjt": {
+    "added_tokens": 77,
+    "omitted_base_tokens": 1
+   },
+   "thai": {
+    "added_tokens": 1
+   }
+  },
+  "weak_pairings": {
+   "sc": 1,
+   "vri": 1,
+   "bjt": 1,
+   "thai": 1
+  },
+  "base_gap_entries": 0,
+  "boundary_slips_suppressed": 1,
+  "editorial_note_readings": 0,
+  "staggered_units_merged": 0,
+  "duplicate_readings_merged": 0,
+  "peyyala_contiguous_readings": 0,
+  "truncations_without_marker_reclassified": 0,
+  "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
+  "split_word_units_merged": 0,
+  "line_units_merged": 0,
+  "boundary_slip_readings_flagged": 0,
+  "boundary_slip_witnesses_in_merged_readings": 0
+ },
+ "boundary_slips": [
+  {
+   "pts": [
+    0,
+    0
+   ],
+   "base": "",
+   "category": null,
+   "categories": [],
+   "readings": [
+    {
+     "text": "",
+     "wits": [
+      "pts"
+     ],
+     "base": true,
+     "singular": true
+    },
+    {
+     "text": "Anicceyeva bhikkhave bhikkhu rūpe aniccāti passati sāssa hoti sammādiṭṭhi Sammā passaṃ nibbindati Nandikkhayā rāgakkhayo rāgakkhayā nandikkhayo Nandirāgakkhayā cittaṃ suvimuttanti vuccati",
+     "wits": [
+      "sc",
+      "vri",
+      "bjt",
+      "thai"
+     ],
+     "category": "addition",
+     "dpd": [
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form",
+      "form"
+     ],
+     "boundary_slip": true
     }
+   ],
+   "loc": {
+    "sc": [
+     0,
+     20
+    ],
+    "vri": [
+     0,
+     20
+    ],
+    "bjt": [
+     0,
+     20
+    ],
+    "thai": [
+     0,
+     20
+    ]
+   },
+   "page": "S iv 142",
+   "sc_seg": "sn35.157:1.1"
+  }
+ ],
+ "unit": "sn35.157",
+ "concordance_scores": {
+  "pts": [
+   0.31,
+   0.409
+  ],
+  "vri": [
+   1.0,
+   0.967
+  ],
+  "bjt": [
+   0.759,
+   0.611
+  ],
+  "thai": [
+   0.931,
+   0.931
   ]
+ },
+ "apparatus": [
+{"pts":[0,1],"base":"yeva","category":"lexical","categories":["lexical"],"readings":[{"text":"yeva","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Anicceyeva","wits":["sc","vri","bjt","thai"],"category":"lexical","sim":0.444,"weak_pairing":true,"dpd":["form"]}],"loc":{"sc":[20,21],"vri":[20,21],"bjt":[20,21],"thai":[20,21]},"page":"S iv 142","sc_seg":"sn35.157:1.6","n":1},
+{"pts":[2,2],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts"],"base":true,"singular":true},{"text":"bhikkhu","wits":["sc","vri","bjt","thai"],"category":"addition","dpd":["form"]}],"loc":{"sc":[22,23],"vri":[22,23],"bjt":[22,23],"thai":[22,23]},"page":"S iv 142","sc_seg":"sn35.157:1.6","n":2},
+{"pts":[3,3],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"aniccāti passati Sāssa hoti sammādiṭṭhi sammā passaṃ nibbindati nandikkhayā rāgakkhayo rāgakkhayā nandikkhayo nandirāgakkhayā cittaṃ suvimuttanti vuccati Anicceyeva bhikkhave bhikkhu","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"]}],"loc":{"sc":[24,24],"vri":[24,24],"bjt":[24,43],"thai":[24,24]},"page":"S iv 142","sc_seg":"sn35.157:1.7","n":3},
+{"pts":[4,4],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"aniccāti passati Sāssa hoti sammādiṭṭhi sammā passaṃ nibbindati nandikkhayā rāgakkhayo rāgakkhayā nandikkhayo nandirāgakkhayā cittaṃ suvimuttanti vuccati Anicceyeva bhikkhave bhikkhu","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"]}],"loc":{"sc":[25,25],"vri":[25,25],"bjt":[44,63],"thai":[25,25]},"page":"S iv 142","sc_seg":"sn35.157:1.8","n":4},
+{"pts":[5,5],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"aniccāti passati Sāssa hoti sammādiṭṭhi sammā passaṃ nibbindati nandikkhayā rāgakkhayo rāgakkhayā nandikkhayo nandirāgakkhayā cittaṃ suvimuttanti vuccati Anicceyeva bhikkhave bhikkhu","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"]}],"loc":{"sc":[26,26],"vri":[26,26],"bjt":[64,83],"thai":[26,26]},"page":"S iv 142","sc_seg":"sn35.157:1.9","n":5},
+{"pts":[6,6],"base":"","category":"addition","categories":["addition"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"aniccāti passati Sāssa hoti sammādiṭṭhi sammā passaṃ nibbindati nandikkhayā rāgakkhayo rāgakkhayā nandikkhayo nandirāgakkhayā cittaṃ suvimuttanti vuccati Anicceyeva bhikkhave bhikkhu","wits":["bjt"],"category":"addition","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"]}],"loc":{"sc":[27,27],"vri":[27,27],"bjt":[84,103],"thai":[27,27]},"page":"S iv 142","sc_seg":"sn35.157:1.10","n":6},
+{"pts":[7,9],"base":"Aniccā ti","category":"word_division","categories":["word_division"],"readings":[{"text":"Aniccā ti","wits":["pts"],"base":true,"singular":true,"dpd":["form","form"]},{"text":"aniccāti","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form"]}],"loc":{"sc":[28,29],"vri":[28,29],"bjt":[104,105],"thai":[28,29]},"page":"S iv 142","sc_seg":"sn35.157:1.10","n":7},
+{"pts":[10,11],"base":"sāyaṃ","category":"lexical","categories":["lexical"],"readings":[{"text":"sāyaṃ","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"sāssa","wits":["sc","vri","bjt","thai"],"category":"lexical","sim":0.6,"dpd":["form"]}],"loc":{"sc":[30,31],"vri":[30,31],"bjt":[106,107],"thai":[30,31]},"page":"S iv 142","sc_seg":"sn35.157:1.10","n":8},
+{"pts":[13,14],"base":"sammāpassaṃ","category":"word_division","categories":["word_division"],"readings":[{"text":"sammāpassaṃ","wits":["pts"],"base":true,"singular":true,"dpd":["sandhi"]},{"text":"Sammā passaṃ","wits":["sc","vri","bjt","thai"],"category":"word_division","dpd":["form","form"]}],"loc":{"sc":[33,35],"vri":[33,35],"bjt":[109,111],"thai":[33,35]},"page":"S iv 142","sc_seg":"sn35.157:1.11","n":9},
+{"pts":[22,23],"base":"vuccatīti","category":"omission","categories":["omission"],"readings":[{"text":"vuccatīti","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"vuccati","wits":["bjt"],"category":"omission","features":["omission","particle"],"singular":true,"dpd":["form"]}],"loc":{"sc":[43,44],"vri":[43,44],"bjt":[119,120],"thai":[43,44]},"page":"S iv 142","sc_seg":"sn35.157:1.14","n":10},
+{"pts":[23,24],"base":"Nandikkhaya","category":"lexical","categories":["lexical","omission"],"readings":[{"text":"Nandikkhaya","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Dutiyaṃ","wits":["sc","vri","thai"],"category":"lexical","sim":0.2,"weak_pairing":true,"dpd":["form"],"heading":true},{"text":"","wits":["bjt"],"category":"omission","singular":true,"heading":true}],"loc":{"sc":[44,45],"vri":[44,45],"bjt":[120,120],"thai":[44,45]},"page":"S iv 142","sc_seg":"sn35.157:1.15","heading":true,"heading_by":"markup","n":11}
+ ]
 }

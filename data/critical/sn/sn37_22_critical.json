@@ -1,91 +1,146 @@
 {
-  "id": "sn37_22",
-  "schema_version": 1,
-  "nikaya": "SN",
-  "witnesses": [
-    "GRETIL/PTS",
-    "SC",
-    "VRI",
-    "BJT",
-    "Thai"
-  ],
-  "word_counts": {
-    "gretil": 10,
-    "sc": 8,
-    "vri": 8,
-    "bjt": 88,
-    "thai": 62
+ "id": "sn37_22",
+ "schema_version": 2,
+ "collection": "sn",
+ "base": "pts",
+ "apparatus_status": "final",
+ "excluded_from_stats": null,
+ "witnesses": [
+  "pts",
+  "sc",
+  "vri",
+  "bjt",
+  "thai"
+ ],
+ "sigla": {
+  "pts": "Ee",
+  "sc": "M",
+  "vri": "Be",
+  "bjt": "Ce",
+  "thai": "Se"
+ },
+ "witness_names": {
+  "pts": "PTS edition (Ee), GRETIL digitization",
+  "sc": "Mahāsaṅgīti Tipiṭaka (M), SuttaCentral root text",
+  "vri": "Chaṭṭha Saṅgāyana (Be), VRI CST",
+  "bjt": "Buddha Jayanti Tripiṭaka (Ce)",
+  "thai": "Syāmaraṭṭhassa Tepiṭakaṃ (Se), BUDSIR digitization"
+ },
+ "word_counts": {
+  "pts": 8,
+  "sc": 8,
+  "vri": 8,
+  "bjt": 43,
+  "thai": 7
+ },
+ "suspect_witnesses": {},
+ "categories": [
+  "orthographic",
+  "word_division",
+  "morphological",
+  "lexical",
+  "omission",
+  "addition",
+  "peyyala"
+ ],
+ "apparatus_count": 6,
+ "stats": {
+  "base_tokens": 8,
+  "units": 11,
+  "varying_units": 6,
+  "entries": 6,
+  "heading_entries": 3,
+  "heading_entries_by": {
+   "markup": 3
   },
-  "apparatus_count": 3,
-  "apparatus": [
-    {
-      "position": 0,
-      "type": "variant",
-      "selected": "āraddhaviriyo",
-      "confidence": 0.6,
-      "witnesses": {
-        "gretil": "āraddhaviriyo",
-        "sc": "āraddhavīriyo",
-        "vri": "āraddhavīriyo",
-        "bjt": "āraddhaviriyo",
-        "thai": "sākhāpalāse"
-      },
-      "rejected": [
-        "sākhāpalāse",
-        "āraddhavīriyo"
-      ],
-      "notes": "Textual variant: PTS \"āraddhaviriyo\" vs SC/VRI \"āraddhavīriyo\", BJT agrees with PTS, Thai has \"sākhāpalāse\""
-    },
-    {
-      "position": 8,
-      "type": "pts_addition",
-      "selected": "peyyālavaggo",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "peyyālavaggo",
-        "sc": null,
-        "vri": null,
-        "bjt": "bhikkhave",
-        "thai": "sammukhībhūtaṃ"
-      },
-      "rejected": [
-        "bhikkhave",
-        "sammukhībhūtaṃ"
-      ],
-      "notes": "Present in PTS but missing in SC/VRI"
-    },
-    {
-      "position": 9,
-      "type": "pts_addition",
-      "selected": "dutiyo",
-      "confidence": 0.7,
-      "witnesses": {
-        "gretil": "dutiyo",
-        "sc": null,
-        "vri": null,
-        "bjt": "pañcahi",
-        "thai": "bhagavantaṃ"
-      },
-      "rejected": [
-        "bhagavantaṃ",
-        "pañcahi"
-      ],
-      "notes": "Present in PTS but missing in SC/VRI"
-    }
-  ],
-  "provenance": {
-    "generated_at": "2026-06-29T14:02:39.852925+00:00",
-    "builder": "build_critical_edition.py",
-    "collation_source": "data/collation/sn/sn37_22_collation.json",
-    "dpd_validation_source": "data/dpd/dpd_headwords.json",
-    "collation_stats": {
-      "total_positions": 10,
-      "orthographic": 0,
-      "errors": 0,
-      "variants": 1,
-      "uncertain": 2,
-      "match": 0,
-      "other": 7
-    }
+  "heading_readings_flagged": 0,
+  "entries_by_category": {
+   "orthographic": 1,
+   "word_division": 0,
+   "morphological": 0,
+   "lexical": 0,
+   "omission": 0,
+   "addition": 0,
+   "peyyala": 2
+  },
+  "readings_by_witness": {
+   "sc": {
+    "orthographic": 1,
+    "agrees_with_base": 2
+   },
+   "vri": {
+    "orthographic": 1,
+    "agrees_with_base": 2
+   },
+   "bjt": {
+    "agrees_with_base": 1,
+    "peyyala": 2
+   },
+   "thai": {
+    "agrees_with_base": 3
+   }
+  },
+  "singular_readings": {
+   "bjt": {
+    "peyyala": 2
+   }
+  },
+  "tokens_by_witness": {
+   "sc": {},
+   "vri": {},
+   "bjt": {},
+   "thai": {}
+  },
+  "weak_pairings": {},
+  "base_gap_entries": 0,
+  "boundary_slips_suppressed": 0,
+  "editorial_note_readings": 0,
+  "staggered_units_merged": 0,
+  "duplicate_readings_merged": 0,
+  "peyyala_contiguous_readings": 0,
+  "truncations_without_marker_reclassified": 0,
+  "displaced_formula_repairs": 0,
+  "displaced_addition_repairs": 0,
+  "split_word_units_merged": 0,
+  "line_units_merged": 0,
+  "boundary_slip_readings_flagged": 0,
+  "boundary_slip_witnesses_in_merged_readings": 0
+ },
+ "alignment_quality": {
+  "sc": {
+   "identical_rate": 0.75,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
+  },
+  "vri": {
+   "identical_rate": 0.75,
+   "low_similarity_pairs": 1,
+   "unanchored_base_tokens": 0
+  },
+  "bjt": {
+   "identical_rate": 0.75,
+   "low_similarity_pairs": 2,
+   "unanchored_base_tokens": 0
+  },
+  "thai": {
+   "identical_rate": 0.875,
+   "low_similarity_pairs": 0,
+   "unanchored_base_tokens": 0
   }
+ },
+ "provenance": {
+  "generated_at": "2026-11-21T04:26:58.036508+00:00",
+  "builder": "build_critical_edition.py",
+  "collation_source": "data/collation/sn/sn37_22_collation.json",
+  "collation_algorithm_version": "2.9.6",
+  "dpd_source": "DPD v0.4.20261026 (dpd.db sha256 dbb082026f4c121c3b2682d7cf2b8e4e282333fac8e64e2b6e66fbaa888a7631)"
+ },
+ "apparatus": [
+{"pts":[0,1],"base":"āraddhaviriyo","category":"orthographic","categories":["orthographic"],"readings":[{"text":"āraddhaviriyo","wits":["pts","bjt","thai"],"base":true,"dpd":["form"]},{"text":"Āraddhavīriyo","wits":["sc","vri"],"category":"orthographic","features":["vowel_length"],"dpd":["form"]}],"loc":{"sc":[0,1],"vri":[0,1],"bjt":[0,1],"thai":[0,1]},"page":"S iv 244","sc_seg":"sn37.22:1.1","n":1},
+{"pts":[6,6],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"Imehi kho bhikkhave pañcahi dhammehi samannāgato mātugāmo kāyassa","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form"],"features":["addition","expansion"]}],"loc":{"sc":[6,6],"vri":[6,6],"bjt":[6,14],"thai":[6,6]},"page":"S iv 244","sc_seg":"sn37.22:1.1","n":2},
+{"pts":[6,7],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts","sc","vri","thai"],"base":true,"dpd":["form"]},{"text":"bhedā","wits":["bjt"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"]}],"loc":{"sc":[6,7],"vri":[6,7],"bjt":[14,15],"thai":[6,7]},"page":"S iv 244","sc_seg":"sn37.22:1.1","n":3},
+{"pts":[7,7],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"parammaraṇā sugatiṃ saggaṃ lokaṃ upapajjatīti Pañcahi bhikkhave dhammehi samannāgato mātugāmo kāyassa","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[7,7],"vri":[7,7],"bjt":[15,26],"thai":[7,7]},"page":"S iv 245","sc_seg":"sn37.22:1.2","heading":true,"heading_by":"markup","n":4},
+{"pts":[7,8],"base":"…pe…","category":"peyyala","categories":["peyyala"],"readings":[{"text":"…pe…","wits":["pts"],"base":true,"singular":true,"dpd":["form"]},{"text":"Aṭṭhamaṃ","wits":["sc","vri"],"category":"peyyala","features":["expansion"],"dpd":["form"],"heading":true},{"text":"bhedā","wits":["bjt"],"category":"peyyala","features":["expansion"],"singular":true,"dpd":["form"],"heading":true},{"text":"","wits":["thai"],"category":"peyyala","singular":true,"heading":true}],"loc":{"sc":[7,8],"vri":[7,8],"bjt":[26,27],"thai":[7,7]},"page":"S iv 245","sc_seg":"sn37.22:1.2","heading":true,"heading_by":"markup","n":5},
+{"pts":[8,8],"base":"","category":"peyyala","categories":["peyyala"],"readings":[{"text":"","wits":["pts","sc","vri","thai"],"base":true},{"text":"parammaraṇā sugatiṃ saggaṃ lokaṃ upapajjati Katamehi pañcahi saddho ca hoti hirimā ca hoti ottāpī ca hoti","wits":["bjt"],"category":"peyyala","singular":true,"dpd":["form","form","form","form","form","form","form","form","form","form","form","form","form","form","form","form"],"features":["addition","expansion"],"heading":true}],"loc":{"sc":[8,8],"vri":[8,8],"bjt":[27,43],"thai":[7,7]},"page":"S iv 245","sc_seg":"sn37.22:1.2","heading":true,"heading_by":"markup","n":6}
+ ]
 }

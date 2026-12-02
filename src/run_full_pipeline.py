@@ -64,13 +64,13 @@ def process_dn():
             return True
 
     log("DN: Running pipeline...")
-    # Import and run DN pipeline. collate_variants now delegates DPD validation
-    # to the fail-closed loader; the critical edition is built with the apparatus
-    # builder (build_critical_edition), not the superseded summary builder.
-    from collate_variants import main as collate_main
+    # Collate with the five-witness collator (collation_core via collate_nikaya)
+    # and build the apparatus editions. The three-witness DN pilot
+    # (align_editions.py / collate_variants.py) is archived.
+    from collate_nikaya import run_collection
     from build_critical_edition import build as build_critical
 
-    collate_main()
+    run_collection('dn')
     build_critical()
     return True
 
