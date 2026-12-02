@@ -1,11 +1,12 @@
 # Pāli Canon Critical Edition
 
-> **Known issues (November 2026).** A review of this release found errors that affect some of the data here. A corrected, tagged release will follow. Until then:
+> **November 2026 revision (merged 2026-12-02).** The errors found in the November review are corrected in this version:
 >
-> - **Thai witness:** a romanization bug corrupts about 13,500 words in the Thai text (for example, *dve* appears as *deva* and *tumhe* as *tumeha*). All Thai readings and Thai statistics are unreliable.
-> - **Collation and critical apparatus (`data/critical/`):** apparatus lists were capped at 1,000 entries per category per text, so they are incomplete. Some witness files are matched to the wrong text: the BJT Vinaya books, much of the Aṅguttara Nikāya (sutta numbering differs between editions), Thai Saṃyutta Nikāya, and the PTS Jātaka, which includes its commentary. Readings found in only one non-PTS witness are not recorded. The Dīgha and Majjhima Nikāyas are the most reliable.
-> - **Lemmas:** lemmatization takes the Digital Pāli Dictionary's first reading for each form, so some lemmas are inflected forms (*bhikkhave*, *bhagavato*) or the wrong homonym (*araha* for *arahaṃ*). An improved lemmatizer is in progress.
-> - **Licensing:** the licence statement in this README is being revised. Source texts and the Digital Pāli Dictionary keep their own licences.
+> - **Thai witness:** the romanization bug (pre-posed vowels, about 13,500 corrupted words) is fixed and the Thai text regenerated.
+> - **Collation and critical apparatus (`data/critical/`):** regenerated at algorithm 2.9.6 with no apparatus cap; the witness/text mismatches (BJT Vinaya, Aṅguttara numbering, Thai Saṃyutta, PTS Jātaka) are fixed, with a content-verified unit concordance for DN, MN, SN, and AN.
+> - **Lemmas:** lemmatizer v2.5 replaces the DPD first-reading heuristic; the canon is re-lemmatized.
+>
+> Still open: the licence statement below is being revised. Source texts and the Digital Pāli Dictionary keep their own licences.
 
 A digital critical edition of the complete Pāli Tipiṭaka with multi-witness collation, lemmatization, and analysis tools.
 
