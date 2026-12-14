@@ -160,6 +160,8 @@ class Exporter:
         title: Optional[str] = None,
         include_variants: bool = True,
         include_refs: bool = True,
+        with_categories: bool = False,
+        segments: Optional[tuple] = None,
     ) -> str:
         """Generate LaTeX for one or more suttas.
 
@@ -207,6 +209,7 @@ class Exporter:
         return typeset_critical.generate_document(
             collection, sutta_ids, title=title,
             include_variants=include_variants, include_refs=include_refs,
+            with_categories=with_categories, segment_range=segments,
             data_dir=Path(self.data_dir), strict=True)
 
     def _get_collection(self, sutta_id: str) -> str:
@@ -282,6 +285,8 @@ class Exporter:
         title: Optional[str] = None,
         include_variants: bool = True,
         include_refs: bool = True,
+        with_categories: bool = False,
+        segments: Optional[tuple] = None,
     ) -> None:
         """Export sutta(s) to LaTeX file (see to_latex).
 
@@ -296,7 +301,8 @@ class Exporter:
             canon.export_latex("dn1", "dn1.tex")
             canon.export_latex(["dn1", "dn2"], "dn_selection.tex")
         """
-        latex = self.to_latex(sutta_ids, title, include_variants, include_refs)
+        latex = self.to_latex(sutta_ids, title, include_variants, include_refs,
+                              with_categories, segments)
         Path(output_path).write_text(latex, encoding='utf-8')
 
     def export_pdf(
@@ -307,6 +313,8 @@ class Exporter:
         keep_tex: bool = False,
         include_variants: bool = True,
         include_refs: bool = True,
+        with_categories: bool = False,
+        segments: Optional[tuple] = None,
     ) -> bool:
         """Export sutta(s) to PDF.
 
@@ -329,7 +337,8 @@ class Exporter:
 
         # Generate LaTeX
         try:
-            latex = self.to_latex(sutta_ids, title, include_variants, include_refs)
+            latex = self.to_latex(sutta_ids, title, include_variants, include_refs,
+                                  with_categories, segments)
         except FileNotFoundError as e:
             logger.error("%s", e)
             return False

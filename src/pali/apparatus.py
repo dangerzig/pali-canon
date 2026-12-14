@@ -127,8 +127,10 @@ def note_for_witness_text(entry: dict, lemma_witness: str = "sc", with_category:
             continue
         tag = ""
         if with_category:
-            cat = r.get("category") or _inverse_category(entry, lemma)
-            tag = f" [{CATEGORY_ABBREV.get(cat, cat)}]" if cat else ""
+            cats = (_witness_categories(r) if lemma.get("base")
+                    else (_category_against(lemma, r, lemma_witness) or "").split("/"))
+            cats = [c for c in cats if c]
+            tag = f" [{'/'.join(CATEGORY_ABBREV.get(c, c) for c in cats)}]" if cats else ""
         if r["text"]:
             parts.append(f"{r['text']} {_sig(r['wits'])}{tag}")
         else:
@@ -141,6 +143,70 @@ def note_for_witness_text(entry: dict, lemma_witness: str = "sc", with_category:
     return f"{lemma_text or lemma['text']}] {body}"
 
 
-def _inverse_category(entry, lemma):
-    # the base reading has no category of its own; describe it from the lemma's side
-    return lemma.get("category")
+def _witness_categories(r: dict) -> list:
+    """The stored categories of reading `r` (relative to Ee) for its witnesses,
+    in order and without repeats, as the collation's statistics count them
+    (collation_core.witness_category): peyyala for a witness whose words are an
+    abbreviation effect ('expansion_wits'), nothing for a boundary slip."""
+    exp = set(r.get("expansion_wits") or ())
+    slip = set(r.get("slip_wits") or ())
+    out = []
+    for w in r.get("wits", []):
+        if r.get("boundary_slip") or w in slip:
+            continue
+        c = "peyyala" if w in exp else r.get("category")
+        if c and c not in out:
+            out.append(c)
+    return out
+
+
+def _category_against(lemma: dict, r: dict, lemma_witness: str = "sc") -> Optional[str]:
+    """Category(ies) of reading `r` relative to the printed reading `lemma`.
+
+    Stored categories describe each reading against Ee, the base of the
+    collation; when another witness's text is printed, the difference between
+    its reading and `r` is classified afresh, witness by witness, with the
+    collation's own rules. Where one side has no text and the other side's words
+    are an abbreviation effect for its witness (peyyala), the difference is
+    peyyala, as the collation records it; two written-out texts are compared as
+    texts. Without the collation code (an installed package ships only `pali`),
+    no category is given rather than a wrong one. Several categories are joined
+    with '/'."""
+    import sys
+    src = str(Path(__file__).resolve().parent.parent)
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    try:
+        from collation_core import classify_reading, tokenize_witness
+    except ImportError:
+        return None
+    if r.get("boundary_slip") or lemma.get("boundary_slip") or lemma_witness in (lemma.get("slip_wits") or ()):
+        return None
+    keys = lambda t: tuple(tokenize_witness(t or "", "sc").keys)
+    lemma_exp = lemma_witness in (lemma.get("expansion_wits") or ())
+    exp = set(r.get("expansion_wits") or ())
+    slip = set(r.get("slip_wits") or ())
+    cats = []
+    # The collation classified the printed reading against Ee in context (an
+    # abbreviated formula, say); against Ee's own reading that classification
+    # is used, seen from the other side.
+    flip = {"addition": "omission", "omission": "addition"}
+    for w in r.get("wits", []):
+        if w in slip:
+            continue
+        if r.get("base") and lemma.get("category"):
+            c = "peyyala" if lemma_exp else flip.get(lemma["category"], lemma["category"])
+            if c not in cats:
+                cats.append(c)
+            continue
+        lemma_pey = lemma_exp or lemma.get("category") == "peyyala"
+        r_pey = w in exp or r.get("category") == "peyyala"
+        if (not r.get("text") and (lemma_pey or w in exp)) or (not lemma.get("text") and (r_pey or lemma_pey)):
+            c = "peyyala"
+        else:
+            # two written-out texts: compared as texts (no truncation shortcut,
+            # which needs the context the collator had)
+            c, _ = classify_reading(keys(lemma.get("text")), keys(r.get("text")), allow_truncation=False)
+        if c and c not in cats:
+            cats.append(c)
+    return "/".join(cats) if cats else None

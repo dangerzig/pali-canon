@@ -5,8 +5,6 @@
 > - **Thai witness:** the romanization bug (pre-posed vowels, about 13,500 corrupted words) is fixed and the Thai text regenerated.
 > - **Collation and critical apparatus (`data/critical/`):** regenerated at algorithm 2.9.6 with no apparatus cap; the witness/text mismatches (BJT Vinaya, Aṅguttara numbering, Thai Saṃyutta, PTS Jātaka) are fixed, with a content-verified unit concordance for DN, MN, SN, and AN.
 > - **Lemmas:** lemmatizer v2.5 replaces the DPD first-reading heuristic; the canon is re-lemmatized.
->
-> Still open: the licence statement below is being revised. Source texts and the Digital Pāli Dictionary keep their own licences.
 
 A digital critical edition of the complete Pāli Tipiṭaka with multi-witness collation, lemmatization, and analysis tools.
 
@@ -87,8 +85,16 @@ PYTHONPATH=src python -c "from pali import Canon; print(Canon().list_nikayas())"
 
 ### External data
 
-The pipeline needs external data (the DPD database, sandhi rules, etc.). Check
-what is present and what is missing:
+The raw source texts are not redistributed here (see `LICENSE-DATA.md`).
+Retrieve them from their distributors, at the versions used, with checksums
+verified against `data/sources/manifest.json`:
+
+```bash
+python scripts/fetch_sources.py            # SuttaCentral, GRETIL, VRI; Thai by hand
+```
+
+The pipeline also needs other external data (the DPD database, sandhi rules,
+etc.). Check what is present and what is missing:
 
 ```bash
 pali-check-data            # after pip install
@@ -202,7 +208,13 @@ The `export_tipitaka_data` generates 7 CSV files covering all three piṭakas. T
 
 ## License
 
-Data sources retain their original licenses. Code is available under MIT license.
+The code is under the MIT License (`LICENSE`). The data are licensed layer by
+layer (`LICENSE-DATA.md`): the critical apparatus under CC BY-SA 4.0, as an
+adaptation of the GRETIL digitization of the PTS edition, with the readings of
+the VRI and Thai editions marked as third-party material under their own terms;
+the lemma and part-of-speech annotations under CC BY-NC-SA 4.0, as derived from
+the Digital Pāli Dictionary; and the parsed source editions under their
+sources' terms. The raw source texts are not redistributed.
 
 ## Acknowledgments
 

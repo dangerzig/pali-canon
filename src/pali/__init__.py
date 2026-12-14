@@ -432,6 +432,8 @@ class Canon:
         title: Optional[str] = None,
         include_variants: bool = True,
         include_refs: bool = True,
+        with_categories: bool = False,
+        segments: Optional[tuple] = None,
     ) -> str:
         """Generate LaTeX for one or more suttas.
 
@@ -439,12 +441,17 @@ class Canon:
         - Title page
         - Table of contents (for multiple suttas)
         - Properly formatted Pāli text with diacritics
-        - Verse detection and formatting
+        - Paragraphs, verse lines, and headings as SuttaCentral marks them
         - reledmac package for critical edition features
 
         Args:
             sutta_ids: Single sutta ID or list of IDs
             title: Custom document title
+            include_variants: Include the critical apparatus as footnotes
+            include_refs: Include Ee (PTS) page references in the margin
+            with_categories: Tag each reading with its category (orth., div., ...)
+            segments: (first_id, last_id) to print only that passage of one
+                sutta, with no title page
 
         Returns:
             Complete LaTeX document as string
@@ -453,7 +460,8 @@ class Canon:
             latex = canon.to_latex("dn1")
             latex = canon.to_latex(["dn1", "dn2"], title="Selected Suttas")
         """
-        return self._get_exporter().to_latex(sutta_ids, title, include_variants, include_refs)
+        return self._get_exporter().to_latex(sutta_ids, title, include_variants, include_refs,
+                                             with_categories, segments)
 
     def export_latex(
         self,
@@ -462,6 +470,8 @@ class Canon:
         title: Optional[str] = None,
         include_variants: bool = True,
         include_refs: bool = True,
+        with_categories: bool = False,
+        segments: Optional[tuple] = None,
     ) -> None:
         """Export sutta(s) to LaTeX file.
 
@@ -471,13 +481,17 @@ class Canon:
             title: Custom document title
             include_variants: Include the critical apparatus as footnotes
             include_refs: Include Ee (PTS) page references in the margin
+            with_categories: Tag each reading with its category (orth., div., ...)
+            segments: (first_id, last_id) to print only that passage of one
+                sutta, with no title page
 
         Example:
             canon.export_latex("dn1", "dn1.tex")
             canon.export_latex(["dn1", "dn2"], "dn_selection.tex")
         """
         self._get_exporter().export_latex(sutta_ids, output_path, title,
-                                          include_variants, include_refs)
+                                          include_variants, include_refs,
+                                          with_categories, segments)
 
     def export_pdf(
         self,
@@ -485,6 +499,10 @@ class Canon:
         output_path: str,
         title: Optional[str] = None,
         keep_tex: bool = False,
+        include_variants: bool = True,
+        include_refs: bool = True,
+        with_categories: bool = False,
+        segments: Optional[tuple] = None,
     ) -> bool:
         """Export sutta(s) to PDF.
 
@@ -503,7 +521,9 @@ class Canon:
             canon.export_pdf("dn1", "dn1.pdf")
             canon.export_pdf("dn", "digha_nikaya.pdf", title="Dīgha Nikāya")
         """
-        return self._get_exporter().export_pdf(sutta_ids, output_path, title, keep_tex)
+        return self._get_exporter().export_pdf(sutta_ids, output_path, title, keep_tex,
+                                               include_variants, include_refs,
+                                               with_categories, segments)
 
     # -------------------------------------------------------------------------
     # Tipitaka R package export methods

@@ -1,6 +1,7 @@
 """Tests for pali.export — LaTeX generation."""
 
 import pytest
+from pathlib import Path
 from conftest import requires_data, slow
 
 from pali.export import escape_latex, is_verse, format_verse, Exporter
@@ -130,6 +131,102 @@ class TestExporterToLatex:
         for sid in ("sn1.1", "an4.1", "dhp"):
             assert "\\edtext{" in exporter.to_latex(sid)
 
+
+    @pytest.mark.skipif(not (Path(__file__).resolve().parents[1] / "data" / "bilara-data" / "html").is_dir(),
+                        reason="needs SuttaCentral's HTML markup (scripts/fetch_sources.py sc)")
+    def test_layout_follows_sc_markup(self, exporter):
+        body = exporter.to_latex("dn1").split("\\begin{document}", 1)[1]
+        # collated section headings are headings, with no notes on them
+        assert "\\subsection*{2. Sīla}" in body
+        assert "\\edtext{Sīla}" not in body
+        # prose with many commas is not broken at each comma (the old verse guess)
+        assert "\\vin" not in body
+        # an SC paragraph of several segments is one numbered paragraph
+        assert "karaṇīyaṃ.\nMamaṃ vā, bhikkhave, pare vaṇṇaṃ" in body
+        # verse lines end with a line break
+        verse = exporter.to_latex("sn1.1").split("\\begin{document}", 1)[1]
+        assert " \\\\\n" in verse
+
+    def test_segment_range(self, exporter):
+        full = exporter.to_latex("dn1", with_categories=True)
+        part = exporter.to_latex("dn1", with_categories=True,
+                                 segments=("dn1:1.6.3", "dn1:1.6.4"))
+        body = part.split("\\begin{document}", 1)[1]
+        assert "\\begin{titlepage}" not in body
+        assert body.count("\\edtext{") == 8
+        # the passage's notes are those of the full text
+        for note in ("\\edtext{uppilāvitā}{\\Afootnote{ubbillāvitā Ee [lex.]; ubbilāvino Ce [lex.]; ubbilāvitattā Se [lex.]}}",
+                     "\\edtext{tumhehi}{\\Afootnote{tumhe Ee [morph.]}}"):
+            assert note in body and note in full
+        assert "\\ledsidenote{D~\\textsc{i}~3}" in body
+        # categories are relative to the printed M text, not to Ee: Ce/Se
+        # ubbil- against M uppil- differs in voicing, which is lexical
+        assert "ubbilāvitattaṃ Ce Se [lex.]" in body
+        assert "Brahmajālasutta dn1:1.6.3--1.6.4" in body
+
+    def test_notes_sit_on_their_reading(self, exporter):
+        # inline HTML in the SC text (<b>...</b>) is removed before tokenizing,
+        # so no note lands on a tag letter
+        body = exporter.to_latex("mnd").split("\\begin{document}", 1)[1]
+        assert "\\edtext{b}" not in body and "\\edtext{/b}" not in body
+
+    def test_every_note_starts_on_its_m_reading(self, data_dir):
+        # notes are placed from the collator's own token stream: the anchored
+        # words are the start of the entry's M reading, and an addition follows
+        # the M word before the gap (DN 7 joins words across segments)
+        import typeset_critical as tc
+        from collation_core import tokenize_witness
+        from pali.apparatus import load_critical
+        keys = lambda t: tuple(tokenize_witness(t or "", "sc").keys)
+        for coll, sid in (("dn", "dn1"), ("dn", "dn7"), ("dn", "dn27")):
+            segs = tc.resolve_unit(coll, sid, data_dir)["segments"]
+            placed, dropped, reason = tc._placements(segs, load_critical(data_dir, coll, sid),
+                                                     tc._collator_order(coll, sid, data_dir),
+                                                     tc._heading_index(data_dir))
+            assert reason is None
+            text = {s["id"]: keys(tc._strip_tags(s.get("pali", "") or "")) for s in segs}
+            for seg_id, lst in placed.items():
+                for a, b, e, mode in lst:
+                    if mode == "post":
+                        continue
+                    m = keys(next(r for r in e["readings"] if "sc" in r["wits"])["text"])
+                    got = text[seg_id][a:b]
+                    # the anchored words are the reading's opening words, or,
+                    # after a heading it begins on, its first words of text
+                    assert any(m[i:i + len(got)] == got for i in range(len(m))), (sid, seg_id, m)
+            assert dropped <= 5
+
+    def test_yamaka_volumes_get_the_combined_apparatus(self, exporter):
+        body = exporter.to_latex("yamaka2").split("\\begin{document}", 1)[1]
+        assert body.count("\\edtext{") > 1000
+
+    def test_segment_range_empty_endpoints(self, exporter):
+        # sn35.24:1.5 has no text: the passage ends there, not at the end of the sutta
+        body = exporter.to_latex("sn35.24", segments=("sn35.24:1.4", "sn35.24:1.5")).split("\\begin{document}", 1)[1]
+        assert body.count("\\pstart") >= 1
+        full = exporter.to_latex("sn35.24").split("\\begin{document}", 1)[1]
+        assert len(body) < len(full) / 2
+
+    def test_segment_range_heading_only(self, exporter):
+        with pytest.raises(ValueError, match="no text"):
+            exporter.to_latex("dn1", segments=("dn1:1.7.0.1", "dn1:1.7.0.1"))
+
+    @pytest.mark.skipif(not (Path(__file__).resolve().parents[1] / "data" / "bilara-data" / "html").is_dir(),
+                        reason="needs SuttaCentral's HTML markup (scripts/fetch_sources.py sc)")
+    def test_grouped_markup_files(self, exporter):
+        # dhp1-20_html.json holds the templates of dhp1: its stanza keeps its lines
+        body = exporter.to_latex("dhp", segments=("dhp1:1", "dhp1:4")).split("\\begin{document}", 1)[1]
+        assert body.count(" \\\\\n") >= 3
+
+    def test_segment_range_errors(self, exporter):
+        with pytest.raises(ValueError):
+            exporter.to_latex("dn1", segments=("dn1:1.6.4", "dn1:1.6.3"))
+        with pytest.raises(ValueError):
+            exporter.to_latex("dn1", segments=("dn1:1.6.3", "dn1:999.1"))
+        with pytest.raises(ValueError):
+            exporter.to_latex(["dn1", "dn2"], segments=("dn1:1.6.3", "dn1:1.6.4"))
+        with pytest.raises(ValueError):
+            exporter.to_latex("dn1", segments=())
 
 # =========================================================================
 # Exporter.export_latex()
