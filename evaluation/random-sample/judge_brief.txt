@@ -1,0 +1,17 @@
+You are judging the lemmatization of single word tokens in a Pāli corpus (the Pāli Canon, SuttaCentral Mahāsaṅgīti text). For each item you get:
+- the token (`word`) and its segment of text, plus up to two segments either side (`context`);
+- the corpus's analysis: `lemma`, `pos`, `root` (sometimes), `components` (for a word split by sandhi or compounding: a list of parts, each with its own lemma), and `lemma_alternatives` (other DPD lemmas the form could have; information only).
+
+Lemmas follow the Digital Pāli Dictionary (DPD) headword conventions. Verbs are cited by the present 3rd singular (karoti, gacchati), even for aorists and futures. Nouns are cited by their stem as DPD gives it (bhikkhu, bhagavant, rāja, satthar). Pronouns are cited by base: ima for ayaṃ/idaṃ/imassa; ta for so/te/taṃ; tvaṃ for te "you", tumhe; ahaṃ for me, mayaṃ. Indeclinables are cited as themselves. The quotative ti is cited as iti, and the editorial abbreviation pe as peyyāla. Participles have their own headwords (gata, karonta, sutvā is an absolutive of suṇāti and is cited suṇāti). DPD homonym numbers are dropped.
+
+Verdict for each item (judge the token in its context):
+- CORRECT: the lemma is the right word in this context, cited as above. If the token was split (components), every component's lemma is right and the split itself is right.
+- ACCEPTABLE: the right word, but a defensible different citation. Examples: a spelling variant of the same headword (saṃkilesa/saṅkilesa); the masculine vs feminine stem of the same word; a participle's own headword vs its verb; a tense form's own headword where DPD lists one.
+- WRONG: a different word (a homonym), a wrong split or a missed one that changes the analysis, or a wrong component lemma.
+
+You may check DPD read-only: `sqlite3 ~/pali-canon-integration/data/dpd/dpd.db`. The tables are `lookup` (key = surface form; headwords = JSON list of headword ids; deconstructor = sandhi splits) and `dpd_headwords` (id, lemma_1, pos, grammar, meaning_1). Do not read any other file, code, or directory, and never open anything in the project folder except your input and output files.
+
+Output CSV columns: item,verdict,correct_lemma,note
+- correct_lemma: your lemma if the verdict is not CORRECT, else empty.
+- note: one short phrase.
+Judge independently. Do not try to infer how the corpus was produced.

@@ -1,0 +1,38 @@
+JUDGE BRIEF: blind apparatus evaluation v6 (identical for every parallel judge)
+
+Data: ~/pali-canon-integration at 9e3ba8ca8 (collation algorithm 2.9.6). READ ONLY: never modify anything there.
+Working folder: [the evaluation's working folder] (EVAL below).
+
+BLINDNESS
+- Do NOT read anything in [the folders of evaluations 1 to 5], [the project's review folder], [the project's notes folder], [the collation run folder], or any other evaluation report or judgement file. NEVER open [the held-out lemma test set].
+- For category rules you may read ~/pali-canon-integration/docs/collation_method.md sections 2, 4, 5, and 9 and docs/critical_edition_schema.md. Do not read collation_method.md sections 10-16 (they summarize earlier evaluations).
+- Judge each item from the witness texts themselves. Do not drop or skip items; if an item cannot be judged, record it (verdict UNJUDGEABLE for Part 1, or diff=unjudgeable for Part 2) with the reason.
+
+CONTEXT
+- Context windows are in EVAL/ctx/ (apparatus_<stratum>.txt, positions_<stratum>.txt), built with the repo's loaders, cleaning, and tokenizer (dump.py). Witness sigla: Ee = PTS (base), M = SuttaCentral (Mahāsaṅgīti), Be = VRI, Ce = BJT, Se = Thai. "= X" means the window is identical to X's. [[...]] marks the entry's span (Ee) or the aligned span (each witness loc).
+- When ±15 words is not enough (repeated formulas, expansions, peyyāla), widen it yourself:
+    cd EVAL && python3 -c "import context as C; s=C.streams('COLL','TID'); print(' '.join(s['WIT'][0][A:B]))"
+  (WIT is pts/sc/vri/bjt/thai; C.critical(coll,tid)['apparatus'][i] gives the full entry, with 'loc' per witness.) python3 context.py COLL TID IDX prints an entry with context. Streams are cached in EVAL/cache/.
+- Suspect witnesses (SUSPECT=[...]) are excluded from the headline counts; judge the entry on the non-suspect witnesses but note anything glaring.
+
+PART 1 RUBRIC (apparatus entries; precision)
+- CORRECT: all witnesses aligned correctly (each witness's reading is what that witness has at this place), readings and sigla right, and the stored primary category (cat=) right.
+- PARTLY: the difference is real and the reading that sets the category is right, but some witness is misaligned or misgrouped, or the category is wrong on a correct alignment.
+- WRONG: the reading that sets the category is misaligned, spurious, or misdescribed.
+- category_right: yes/no, whether the stored primary category (cat=) describes the difference correctly by the method's rules.
+- Conventions: retroflex/dental and vy/by count as orthographic. Repeated blocks: placement at either copy is accepted. Staggered additions: PARTLY. Non-text tokens (editorial words, page numbers, markup debris) as readings: WRONG.
+- Single-witness fragments (convention fixed in advance for v6): when ONE witness's expansion or addition is split over consecutive entries, and each fragment is aligned with its own base span, the entry is CORRECT. Staggering ACROSS witnesses (witnesses grouped at different entries for the same words), or a fragment placed at the wrong base span, is PARTLY.
+- fragment: yes/no, whether this entry belongs to such a single-witness fragment run (one witness's expansion or addition split over consecutive entries), whatever the verdict. Check the neighbouring entries (C.critical(coll,tid)['apparatus'][i-1], [i+1]) when in doubt.
+- Row (one JSON object per line): {"id","stratum","text_id","entry_index","category","verdict","category_right","fragment","reason"}; fragment = yes/no; category = the stored cat=; reason = one concise sentence (say what is wrong when not CORRECT).
+
+PART 2 RUBRIC (Ee positions; recall)
+- For each sampled Ee word, decide whether some non-suspect non-Ee witness differs from Ee at this word, in any way the apparatus is meant to record (orthographic, word division including hyphenation and quotative ti spacing, morphological, lexical, omission, abbreviation/peyyāla, an addition adjacent to the word). Differences the tokenizer folds (case, punctuation, quote marks) are not differences.
+- diff: yes/no. covered: yes/no (an entry spans the word; COVER lines list entries; an addition at the adjacent gap counts for an addition). covered_by: entry index(es) or blank. heading_wrong: yes if the covering entry is flagged heading but the text is not a heading, no if it is flagged heading and correctly so, blank otherwise. treated_ok: yes if the difference is covered AND the entry records it correctly (right readings for the witnesses that differ, right category); no otherwise; blank if diff=no.
+- "<<MAPPED WORD NOT IDENTICAL>>" means the position-mapping heuristic may be off; widen the context and find the true parallel before deciding.
+- Row: {"id","stratum","text_id","base_index","base_word","diff","covered","covered_by","heading_wrong","treated_ok","reason"}.
+
+SAVING (disconnections are common)
+- Append rows in small batches (5 or fewer items at a time) as you go:
+    cd EVAL && python3 append_rows.py parts/<YOURFILE>.csv judgements|positions < batch.jsonl
+  (append_rows skips ids already present, so a restart resumes). Before starting, check which ids are already in your part file and continue from there.
+- Write batch files in your scratchpad directory, not in EVAL.

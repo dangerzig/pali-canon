@@ -136,6 +136,7 @@ pali/
 │   ├── thai-parsed/       # Parsed Thai Royal Edition texts
 │   ├── critical/          # Critical edition output
 │   └── collation/         # Collation results
+├── evaluation/            # Evaluation samples, briefs, verdicts, and scores
 └── docs/
     ├── methodology.md     # Scholarly methodology
     └── ARCHITECTURE.md    # Technical architecture
@@ -146,6 +147,7 @@ pali/
 - **[Methodology](docs/methodology.md)** - Scholarly approach and editorial decisions
 - **[Architecture](docs/ARCHITECTURE.md)** - Technical design and data flow
 - **[Critical Edition Summary](CRITICAL_EDITION_SUMMARY.md)** - Complete statistics
+- **[Evaluation data](evaluation/README.md)** - Samples, judge briefs, verdicts, and score reports for the lemma and apparatus evaluations
 
 ## Key Features
 

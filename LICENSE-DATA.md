@@ -20,6 +20,7 @@ Licence texts:
 | PTS edition (GRETIL digitization), parsed | `data/gretil-parsed/`, `data/pts-parsed/` | CC BY-SA 4.0, © Pali Text Society and Dhammakaya Foundation | GRETIL's terms |
 | Buddha Jayanti Tipiṭaka (Sri Lanka Tripitaka Project), parsed | `data/bjt-parsed/` | Public domain, as distributed by the Sri Lanka Tripitaka Project | SLTP's terms |
 | Chaṭṭha Saṅgāyana (Vipassana Research Institute), parsed | `data/vri-parsed/`, `data/pts-canon/`, `data/pts-commentary/` | VRI's terms: free for non-commercial use, with attribution to the Vipassana Research Institute | VRI's terms; these files are not covered by a Creative Commons licence |
+| Evaluation data | `evaluation/` | Per folder: CC BY-NC-SA 4.0 (`heldout-dpd/`, `random-sample/`), CC BY-SA 4.0 with third-party readings as below (`apparatus/`); scripts MIT | See `evaluation/README.md` |
 | Our own data | `data/concordance/`, `data/aligned/`, `data/alignment/`, `data/unknown_words_report/`, `data/sources/`, `data/typeset/`, `data/dppn/proper_names.json`, `data/*.json` | CC BY 4.0 | Our work; the DPPN file is a list of names (facts), with attribution to G. P. Malalasekera's *Dictionary of Pāli Proper Names* |
 
 ## Third-party readings in the apparatus
